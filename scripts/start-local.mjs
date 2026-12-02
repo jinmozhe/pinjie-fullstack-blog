@@ -185,9 +185,59 @@ function sleep(milliseconds) {
 }
 
 /**
+ * Windows 下通过 PowerShell Start-Process（ShellExecute）拉起 Docker Desktop
+ */
+function launchDockerDesktopOnWindows(dockerDesktopPath) {
+  runCommandSync(
+    "powershell.exe",
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Start-Process -FilePath $env:PINJIE_DOCKER_DESKTOP_PATH",
+    ],
+    {
+      env: {
+        ...process.env,
+        PINJIE_DOCKER_DESKTOP_PATH: dockerDesktopPath,
+      },
+    },
+  );
+}
+
+/**
+ * 等待 Redis 容器完成监听并响应 PING（有限重试，超限后明确失败）
+ */
+async function waitForRedisPing(maxAttempts = 10, intervalMs = 1000) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const isLastAttempt = attempt === maxAttempts;
+    const status = runCommandSync(
+      "docker",
+      ["compose", "exec", "-T", "redis", "redis-cli", "ping"],
+      {
+        silent: !isLastAttempt,
+        allowFailure: !isLastAttempt,
+      },
+    );
+    if (status === 0) {
+      if (!isLastAttempt) {
+        process.stdout.write("[pinjie-blog] Redis 探活成功：PONG\n");
+      }
+      return;
+    }
+    await sleep(intervalMs);
+  }
+}
+
+/**
  * 确保本机 Docker Desktop 与博客专属 Redis 容器正常运行
  */
 async function ensureLocalRedis() {
+  const maxAttempts = 60;
+  const pollIntervalMs = 2000;
+  const totalWaitSeconds = (maxAttempts * pollIntervalMs) / 1000;
+
   if (!isDockerReady()) {
     if (process.platform === "win32") {
       const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
@@ -196,33 +246,34 @@ async function ensureLocalRedis() {
         throw new Error(`未找到 Docker Desktop：${dockerDesktop}`);
       }
       process.stdout.write("[pinjie-blog] 正在拉起 Docker Desktop，等待引擎就绪...\n");
-      const launcher = spawn(dockerDesktop, [], {
-        detached: true,
-        stdio: "ignore",
-        shell: false,
-      });
-      launcher.unref();
+      launchDockerDesktopOnWindows(dockerDesktop);
     } else {
       throw new Error("Docker Engine 未启动，请先启动 Docker 后重试。");
     }
   }
 
   let ready = false;
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     if (isDockerReady()) {
       ready = true;
       break;
     }
-    await sleep(2000);
+    if (attempt % 5 === 0) {
+      const elapsedSeconds = (attempt * pollIntervalMs) / 1000;
+      process.stdout.write(
+        `[pinjie-blog] 仍在等待 Docker Engine 就绪（${elapsedSeconds}s / ${totalWaitSeconds}s）...\n`,
+      );
+    }
+    await sleep(pollIntervalMs);
   }
 
   if (!ready) {
-    throw new Error("Docker Engine 启动超时，请检查 Docker Desktop 状态。");
+    throw new Error("Docker Engine 启动超时，请检查 Docker Desktop 界面状态。");
   }
 
   runCommandSync("docker", ["compose", "up", "-d", "redis"]);
   runCommandSync("docker", ["compose", "ps", "redis"]);
-  runCommandSync("docker", ["compose", "exec", "-T", "redis", "redis-cli", "ping"]);
+  await waitForRedisPing();
 }
 
 /**
