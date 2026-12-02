@@ -5,6 +5,9 @@
   "scripts": {
     "generate-api": "cd packages/api-client && pnpm run generate",
     "dev": "turbo run dev --filter=./apps/*",
+    "dev:backend": "node scripts/start-local.mjs backend",
+    "dev:admin": "node scripts/start-local.mjs admin",
+    "dev:web": "node scripts/start-local.mjs web",
     "build": "turbo run build",
     "check:boundaries": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/check-module-boundaries.ps1 && node scripts/ci/check-typescript-boundaries.mjs",
     "check:governance": "pnpm check:text && pnpm lint:md && pnpm check:documents && pnpm check:workspace && pnpm check:dependencies && pnpm check:boundaries && pnpm check:production-config && pnpm check:guards",
