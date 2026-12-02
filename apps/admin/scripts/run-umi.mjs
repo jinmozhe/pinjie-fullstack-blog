@@ -16,8 +16,8 @@ const maxCLI = resolve(
 export function createUmiEnvironment(environment = process.env) {
   return {
     ...environment,
-    HOST: environment.HOST ?? "localhost",
-    PORT: environment.PORT ?? "3001",
+    HOST: environment.HOST ?? "127.0.0.1",
+    PORT: environment.PORT ?? "3002",
   };
 }
 

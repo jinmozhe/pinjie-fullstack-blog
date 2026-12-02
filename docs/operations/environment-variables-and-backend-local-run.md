@@ -106,7 +106,7 @@ Web 生产容器通过 Compose 的 `BACKEND_INTERNAL_URL=http://backend:8100` �
 
 Admin 使用 Umi Max，`VITE_*` 变量会进入浏览器可读的静态 JavaScript，主要在构建阶段由 `config/config.ts` 注入。修改已构建容器中的 `.env.local` 通常不能改变现有静态产物。
 
-Admin 使用同域相对路径 `/api/v1`，开发服务器和生产 Nginx 都代理到 Backend。Admin 本地或 CI 开发服务器可通过 `BACKEND_INTERNAL_URL` 指定 Backend 地址，默认使用 `http://localhost:8000`；代理保留浏览器 `Origin`，以满足 Backend 的严格来源校验。日常浏览器统一使用 localhost，避免与 127.0.0.1 混用造成 Cookie 和来源校验失败。
+Admin 使用同域相对路径 `/api/v1`，开发服务器和生产 Nginx 都代理到 Backend。开发代理默认指向 `http://127.0.0.1:18169`，可通过 `BACKEND_INTERNAL_URL` 覆盖。代理保留浏览器 `Origin`，本地浏览器统一使用 `127.0.0.1`。
 
 Admin 生产镜像不依赖运行时公开 API 环境变量，代理目标由容器网络中的 `backend` 服务名确定。
 
@@ -162,8 +162,10 @@ Copy-Item .env.example .env
 ENVIRONMENT=local
 DEBUG=true
 DATABASE_URL=postgresql+asyncpg://pinjie_blog:<本地密码>@localhost:5432/pinjie_blog_dev
-REDIS_URL=redis://127.0.0.1:6381/0
+REDIS_URL=redis://127.0.0.1:6382/0
 REDIS_MODE=required
+WEB_ORIGINS=["http://127.0.0.1:3000"]
+ADMIN_ORIGINS=["http://127.0.0.1:3002"]
 ```
 
 还必须为 `WEB_JWT_SECRET`、`ADMIN_JWT_SECRET`、`WEB_TOKEN_HMAC_KEY` 和 `ADMIN_TOKEN_HMAC_KEY` 设置四个彼此不同、至少 32 个 UTF-8 字节的随机值。生产值由 Secret 管理系统生成和注入；本地值也不能沿用模板、写入截图、Issue、聊天记录或 Git。
@@ -189,17 +191,7 @@ uv run python -m scripts.sync_permissions --check --confirm-database pinjie_blog
 3. 权限同步脚本把源码权限目录写入数据库。日常核对使用 `--check`，只有明确需要同步时才使用 `--apply`。
 4. 同步后再次 `--check`，确认没有权限目录漂移；不必重新创建已有管理员。博客第二阶段的具体启用步骤见 [博客后台启用与写作](blog-writing.md)。
 
-日常启动只执行以下命令，不自动迁移或同步权限：
-
-```powershell
-uv run uvicorn app.main:app --reload --host localhost --port 8000
-```
-
-启动后访问：
-
-```text
-http://localhost:8000
-```
+日常启动使用 [VS Code 本地运行指南](local-dev-environment.md#六日常启动) 中的 Backend 命令。服务启动后可访问 [Backend 接口文档](http://127.0.0.1:18169/docs)。
 
 运维探针为 `/health/live` 和 `/health/ready`，业务中立状态接口为 `/api/v1/system/status`。
 
@@ -237,7 +229,7 @@ uv run python -c "from app.main import app; print('APP_IMPORT_OK', len(app.opena
 pytest、测试数据库迁移和测试 Redis 不由日常开发、`$git-sync` 或 GitHub Actions 自动执行。用户在当前任务中明确授权 Backend 测试后，才追加 `uv run pytest tests/ -v` 或被点名的测试范围。
 
 经授权且涉及数据库的测试必须连接名称以 `_test` 结尾的独立测试数据库。禁止使用开发数据库或生产数据库充当自动化测试数据库。
-集成测试同时使用 `TEST_REDIS_URL=redis://127.0.0.1:6381/15` 隔离 Redis 数据；测试 DB 15 不得与开发用途混用。
+本机专项集成测试使用 `TEST_REDIS_URL=redis://127.0.0.1:6382/15` 隔离 Redis 数据，开发使用逻辑库 0。
 pytest 配置会同时统计 `app` 的行与分支覆盖率，综合结果低于 90% 时命令失败；日常 Backend CI 不运行 pytest。
 
 涉及迁移且用户明确授权真实数据库验证时，在隔离 `_test` 数据库执行两次升级与一致性检查：

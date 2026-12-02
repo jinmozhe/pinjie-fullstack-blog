@@ -5,8 +5,8 @@ import { createUmiEnvironment } from "./run-umi.mjs";
 
 test("defaults the Admin development server to the loopback interface", () => {
   const environment = createUmiEnvironment({ PATH: "test-path" });
-  assert.equal(environment.HOST, "localhost");
-  assert.equal(environment.PORT, "3001");
+  assert.equal(environment.HOST, "127.0.0.1");
+  assert.equal(environment.PORT, "3002");
   assert.equal(environment.PATH, "test-path");
 });
 

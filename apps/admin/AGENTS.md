@@ -56,7 +56,7 @@
 
 - 路由、布局、运行时生命周期和客户端 Access 只通过 `@umijs/max`、Umi 配置与插件公开入口使用。禁止直接声明、接管或绕过 Umi 管理的 React Router、Bundler、Babel、esbuild 和运行时内部依赖，禁止通过 override 强制升级到 Umi 尚未支持的主版本；精确内部版本只属于当前锁文件事实，不写成永久规则。
 - Admin Access 只负责路由、菜单和控件的客户端体验，不是安全边界；所有授权、CSRF、资源状态校验和审计仍由 Backend 最终执行。
-- Admin 开发服务使用 `scripts/run-umi.mjs` 通过 `HOST=localhost`、`PORT=3001` 启动；底层 Umi Webpack host 补丁必须保留。不要使用 `max dev --port` 替代项目脚本；直接调用 Umi 时必须从 `apps/admin` 目录运行并显式绑定 `localhost`。
+- Admin 开发服务使用 `scripts/run-umi.mjs`，默认绑定 `127.0.0.1:3002`。底层 Umi Webpack host 补丁必须保留。端口覆盖使用 `PORT` 环境变量，直接调用 Umi 时从 `apps/admin` 目录运行并显式绑定 `127.0.0.1`。
 - Umi 的 `process.env.VITE_API_URL`、`initialState: {}` 和生成目录清理是运行时约束；不得在浏览器代码中直接使用 Vite 的 `import.meta.env`，不得提交 `src/.umi` 或 `src/.umi-production`。详细排障见 `docs/operations/admin-local-development-and-validation-troubleshooting.md`。
 
 ## 依赖准入

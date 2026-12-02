@@ -47,29 +47,7 @@
 
 ## 日常启动
 
-PostgreSQL 与项目 Redis 应已启动。三个独立 VS Code PowerShell 终端分别执行：
-
-```powershell
-# 终端一：Backend
-Set-Location E:\fastapi\pinjie-fullstack-blog\apps\backend
-uv run uvicorn app.main:app --reload --host localhost --port 8000
-```
-
-```powershell
-# 终端二：Admin
-Set-Location E:\fastapi\pinjie-fullstack-blog
-pnpm --filter @pinjie/admin dev
-```
-
-```powershell
-# 终端三：Web，需要查看现有网站时启动
-Set-Location E:\fastapi\pinjie-fullstack-blog
-pnpm --filter @pinjie/web dev
-```
-
-访问 [后台文章管理](http://localhost:3001/blog/posts)、[Backend 接口文档](http://localhost:8000/docs) 和 [Web](http://localhost:3000)。日常启动不必重复迁移或权限同步。
-
-如果沿用旧本地配置，手工对照三端 `.env.example` 更新 Backend 的 `WEB_ORIGINS`、`ADMIN_ORIGINS`，以及 Admin/Web 的 `BACKEND_INTERNAL_URL` 和 Web 的 `WEB_PUBLIC_ORIGIN`；分别使用 localhost 的 3000、3001、8000。保留自己现有的数据库和密钥。不要混用 localhost 与 127.0.0.1，修改配置后重启对应服务。生产端口策略见 [本地开发手册](local-dev-environment.md)。
+已有数据库和管理员时，在 VS Code 按 [本地运行指南的日常启动](local-dev-environment.md#六日常启动)运行 Redis 和三端。使用现有管理员登录 [后台文章管理](http://127.0.0.1:3002/blog/posts)，用 [公开博客](http://127.0.0.1:3000/)检查发布结果。
 
 ## 写作操作
 
