@@ -15,7 +15,7 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm --filter @pinjie/web dev   # http://localhost:3000
+pnpm --filter @pinjie/web dev   # http://127.0.0.1:3000
 ```
 
 公开页面通过生成 SDK 在服务端读取 `BACKEND_INTERNAL_URL`；现有浏览器请求代理仍使用同域 `/api/v1`。必须配置有效的 `BACKEND_INTERNAL_URL` 与 `WEB_PUBLIC_ORIGIN`，模板见 `.env.example`；配置或站点读取失败显示明确错误，不返回示例站点数据。

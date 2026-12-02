@@ -11,7 +11,7 @@ Admin 是 Umi Max 应用。日常命令从仓库根目录执行：
 pnpm --filter @pinjie/admin dev
 ```
 
-开发服务默认只监听 `http://localhost:3001`。`apps/admin/scripts/run-umi.mjs` 注入 `HOST=localhost` 和 `PORT=3001`，Umi Webpack 精确补丁确保底层 `listen` 调用实际使用该 host。需要局域网访问时必须显式设置 `HOST`，并先评估开发服务暴露风险。直接调用 Umi 时，工作目录必须是 `apps/admin` 且显式设置 `HOST=localhost`，避免绕过端口和监听边界。
+开发服务默认监听 `http://127.0.0.1:3002`。`apps/admin/scripts/run-umi.mjs` 为 Umi 提供 `HOST` 和 `PORT`，由 Webpack 补丁传给底层监听调用。直接调用 Umi 时使用 `apps/admin` 工作目录和 `HOST=127.0.0.1`。VS Code 中三端联调的命令见 [本地运行指南](local-dev-environment.md#六日常启动)。
 
 预览和构建使用仓库已有脚本：
 
@@ -57,7 +57,7 @@ Windows 环境下，Playwright CLI 包装器可能因依赖 bash 不可用，可
 1. Docker Desktop Linux engine 已启动。
 2. 本机 PostgreSQL 已启动，且使用独立 `_test` 数据库。
 3. Redis 容器已启动并可通过 `redis-cli ping` 返回 `PONG`。
-4. E2E 专用 Backend 已完成测试库迁移并监听 `8100`；日常开发使用 `localhost:8000`，不混用环境。
+4. E2E 专用 Backend 已完成测试库迁移并监听 `8100`。日常开发使用 `127.0.0.1:18169`。
 
 Admin 默认只自动执行 typecheck 和 lint。Vitest、production build、局部浏览器冒烟和完整跨栈验证都需要用户在当前任务中明确授权；缺少完整环境时必须列出未执行项，不能用 MSW 或假数据替代真实 Backend、PostgreSQL 和 Redis 的跨栈测试。
 
@@ -65,7 +65,7 @@ Admin 默认只自动执行 typecheck 和 lint。Vitest、production build、局
 
 | 现象 | 根因 | 处理方式 |
 | --- | --- | --- |
-| `max dev --port 3001` 未按预期固定端口 | Umi Max 读取 `PORT` 环境变量，CLI 参数不能作为本项目端口契约 | 统一通过 `run-umi.mjs` 设置 `PORT=3001` |
+| `max dev --port` 未按预期固定端口 | Umi Max 读取 `PORT` 环境变量 | 通过 `run-umi.mjs` 启动，默认 `PORT=3002` |
 | 登录页读取到空 API 地址 | Umi 浏览器运行时没有 Vite 的 `import.meta.env` | 改用 `process.env.VITE_API_URL` 并在 Umi 配置中注入 |
 | 启动时报 `invalid key getInitialState` | Umi initial-state 插件未启用 | 在配置中启用 `initialState: {}` |
 | jsdom 测试在登录后挂起 | 测试环境执行了真实 `window.location.reload()` | 测试模式下跳过真实 reload，浏览器 E2E 仍覆盖真实跳转 |

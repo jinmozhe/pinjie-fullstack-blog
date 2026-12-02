@@ -2,6 +2,8 @@
 
 ## 博客未发布
 
+- 调整本地开发端口为 Backend `18169`、Admin `3002`、Web `3000`、Redis `6382`，统一使用 IPv4 环回地址。提供 VS Code PowerShell 启动、检查和停止步骤，继续使用已有开发库与 Redis 数据卷。
+
 - 完成第三阶段公开阅读源码：首页、分类页、标签页、文章详情及标题摘要搜索；统一 public 且未删除过滤、匿名 DTO、生成 SDK、按请求服务端读取、独立 Metadata/canonical、文章 JSON-LD 与分片站点地图。Web 已接通 Tailwind 3、CSS 变量、shadcn 本地基础组件、Radix 与 Lucide，关闭读者页面与公开注册，保留后台认证。数据库迁移、业务测试、构建及浏览器验收未执行，尚未发布部署。
 - 建立 [Web 统一设计标准](docs/architecture/web-design-standard.md)，集中维护配色、字体、间距、组件、响应式、正文排版与可访问性规则，并由 Web AGENTS 强制引用。同步文档入口及首版标题摘要搜索需求，随后第三阶段实现已按该标准接入。
 - 精确修复 Markdown 检查工具的 smol-toml 间接依赖，升级至 1.7.1 以处理高危拒绝服务漏洞 GHSA-7w5x-hrqm-74c2，保留 markdownlint-cli2 版本与规则。

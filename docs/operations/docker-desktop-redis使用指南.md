@@ -122,24 +122,24 @@ Backend 安全子系统对 Redis 的依赖矩阵
 ```dotenv
 # Redis 安全模式：required 表示启动时强依赖，探活失败则拒绝启动
 REDIS_MODE=required
-REDIS_URL=redis://127.0.0.1:6381/0
+REDIS_URL=redis://127.0.0.1:6382/0
 ```
 
 - `REDIS_MODE=required`：在 local、test 和 production 环境下，后端启动阶段会主动执行 `redis.ping()`。若无法连接，后端会立即拒绝启动并报错，防止在无会话保护的裸奔状态下对外提供服务。
-- `REDIS_URL=redis://127.0.0.1:6381/0`：指定连接博客独立 Redis 宿主 6381 端口的 **0 号数据库**。
+- `REDIS_URL=redis://127.0.0.1:6382/0` 连接博客独立 Redis 宿主 `6382` 端口的 **0 号数据库**。
 
 ---
 
 ## 四、多项目共存与本地数据隔离规则
 
-博客使用独立 Compose 项目 pinjie-fullstack-blog-local 和独立数据卷，宿主绑定 127.0.0.1:6381，容器内部保持 6379。其他项目的 Redis 不参与博客本地运行。
+博客使用独立 Compose 项目 `pinjie-fullstack-blog-local` 和独立数据卷，宿主绑定 `127.0.0.1:6382`，容器内部监听 `6379`。
 
 ### 1. 开发和测试隔离
 
 | 数据库编号 | 用途 | 连接模板 |
 | --- | --- | --- |
-| 0 | 博客本地开发 | `REDIS_URL=redis://127.0.0.1:6381/0` |
-| 15 | 博客专项测试 | `TEST_REDIS_URL=redis://127.0.0.1:6381/15` |
+| 0 | 博客本地开发 | `REDIS_URL=redis://127.0.0.1:6382/0` |
+| 15 | 博客专项测试 | `TEST_REDIS_URL=redis://127.0.0.1:6382/15` |
 
 测试命令只有明确授权后执行，必须核验主机、端口、数据库编号及环境，不能仅凭逻辑库编号就执行清空。生产使用单独配置和凭据，不复用本机开发或测试实例。
 
@@ -198,7 +198,7 @@ REDIS_URL=redis://127.0.0.1:6381/0
 - **排查步骤**：
   1. 运行 `docker compose ps`，确认 redis 容器处于 `Up` 状态。
   2. 运行 `docker compose exec redis redis-cli ping`，确认能收到 `PONG`。
-  3. 打开 `apps/backend/.env`，核对 `REDIS_URL` 是否拼写为 `redis://127.0.0.1:6381/0`，不要写成容器内部域名 `redis://redis:6379/0`（后者仅在容器网络互联时有效）。
+  3. 核对 Backend 启动终端或 `apps/backend/.env` 中的 `REDIS_URL` 是否使用 `redis://127.0.0.1:6382/0`。
 
 ### 4. 磁盘与构建缓存清理（节省磁盘空间）
 
@@ -224,7 +224,7 @@ docker system df
 | 关注维度 | 本地开发（Docker Desktop） | 生产部署（1Panel / OpenResty / Docker Compose） |
 | --- | --- | --- |
 | **网络隔离** | 映射到宿主机 `localhost:6379` | 容器专有内部网络，**严禁向公网开放 6379 端口** |
-| **容器互联地址** | `redis://127.0.0.1:6381/0` | `redis://:生产强密码@redis:6379/0`（使用容器服务名 `redis`） |
+| **Backend 连接地址** | `redis://127.0.0.1:6382/0` | `redis://:生产强密码@redis:6379/0`（使用容器服务名 `redis`） |
 | **访问凭据** | 免密访问（快速开发） | 强制配置 `requirepass` 强密码认证 |
 | **持久化机制** | RDB 快照 | RDB 快照 + AOF（`appendonly yes`）持久化双保险 |
 | **高危命令禁用** | 开放所有命令 | 生产通过 `rename-command` 禁用 `FLUSHALL`、`FLUSHDB`、`KEYS`、`CONFIG` |

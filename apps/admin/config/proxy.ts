@@ -1,4 +1,4 @@
-const backendURL = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
+const backendURL = process.env.BACKEND_INTERNAL_URL ?? "http://127.0.0.1:18169";
 
 export default {
   dev: {

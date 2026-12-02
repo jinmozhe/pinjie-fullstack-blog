@@ -23,7 +23,7 @@
 
 ## 本地开始
 
-按 [本地开发手册](docs/operations/local-dev-environment.md)安装锁定依赖，创建博客独立环境。真实配置、数据库密码和认证密钥不得提交。
+按 [Windows 与 VS Code 本地运行指南](docs/operations/local-dev-environment.md)初始化环境并启动三端。已有开发库和管理员的工作区可以直接执行指南的日常启动命令。
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -31,7 +31,7 @@ Set-Location apps/backend
 uv sync --locked
 ```
 
-三端环境、初始化管理员与启动顺序见 [环境变量与 Backend 手册](docs/operations/environment-variables-and-backend-local-run.md)。本地统一使用 localhost：Web 3000、Admin 3001、Backend 8000，博客 Redis 宿主端口 6381；PostgreSQL 使用本机 5432 上的独立数据库和账号。同一时刻启动多个项目时需调整冲突端口。生产沿用容器内部端口，各项目分配不同宿主映射端口，再由域名反代分流。
+本机应用统一使用 `127.0.0.1`。Web 使用 `3000`，Admin 使用 `3002`，Backend 使用 `18169`，Redis 宿主端口为 `6382`。PostgreSQL 使用本机 `5432` 上的独立数据库和账号。环境变量和初始化管理员见 [环境变量与 Backend 手册](docs/operations/environment-variables-and-backend-local-run.md)。
 
 已有本地环境启用文章后台的增量迁移、权限同步和日常写作步骤见 [博客后台启用与写作](docs/operations/blog-writing.md)。
 

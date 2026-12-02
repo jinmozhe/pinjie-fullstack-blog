@@ -1,4 +1,4 @@
-# Windows 本地开发环境手册
+# Windows 与 VS Code 本地运行指南
 
 > 文档归属：`docs/operations/local-dev-environment.md`
 > 适用仓库：独立博客 `pinjie-fullstack-blog`
@@ -13,22 +13,22 @@
 
 ```text
 Windows 本机
-├── Backend：uv + 标准 CPython 3.14 + 项目 .venv，localhost:8000
-├── Web：pnpm + Next.js，localhost:3000
-├── Admin：pnpm + Umi Max，localhost:3001
+├── Backend：uv + 标准 CPython 3.14 + 项目 .venv，127.0.0.1:18169
+├── Web：pnpm + Next.js，127.0.0.1:3000
+├── Admin：pnpm + Umi Max，127.0.0.1:3002
 └── PostgreSQL：本机服务，端口 5432
 
 Docker Desktop
-└── Redis 8.10.0：根目录 compose.yml，宿主端口 6381（容器内 6379）
+└── Redis 8.10.0：根目录 compose.yml，宿主端口 6382（容器内 6379）
 ```
 
 Anaconda 或 Miniconda 不属于本项目的前置依赖。日常后端命令统一使用 `uv sync` 和 `uv run`，不要在主流程中混用 Conda 环境。
 
-博客 Compose 使用独立项目名 `pinjie-fullstack-blog-local`，不复用其他项目 Redis 容器或卷。Web/Admin 默认使用 `localhost`；地址必须与 Backend 的精确 Origin 配置一致。同一时刻启动多个本地项目时，端口不能重复绑定，需要停止不使用的项目或显式调整端口与 Origin。
+博客 Compose 使用独立项目名 `pinjie-fullstack-blog-local` 和独立 Redis 卷。浏览器统一使用 `127.0.0.1`，与 Backend 的精确 Origin 配置一致。该端口安排避开同机服务使用的 `18168`、`3001` 和 `6381`。已有依赖、开发库和管理员的工作区直接从[日常启动](#六日常启动)开始。
 
 ## 二、本地与生产环境区别
 
-博客尚未配置生产目标。生产保持容器内部端口 Backend 8100、Web 3100、Admin 80；不同 Compose 项目可以复用内部端口。同一服务器的宿主映射端口必须逐项目分配，不得冲突，OpenResty 域名反代填写各项目的宿主映射地址。本地 8000/3000/3001 不会自动改变生产映射。
+博客尚未配置生产目标。生产容器端口为 Backend `8100`、Web `3100`、Admin `3101`。同一服务器按项目分配宿主映射端口，并将映射地址配置为 OpenResty 的代理上游。
 
 以下是保留的 Linux x86_64 / 1Panel 部署参考拓扑，其中 8100/3100/3101 是该项目示例宿主映射端口，实际部署必须按博客发布计划重新核对：
 
@@ -47,8 +47,8 @@ Anaconda 或 Miniconda 不属于本项目的前置依赖。日常后端命令统
 | --- | --- | --- |
 | 应用运行方式 | Windows 本机进程 | Docker 应用容器 |
 | PostgreSQL | 本机安装，`localhost:5432` | 1Panel 共享 PostgreSQL 18.4，通过外部网络访问 |
-| Redis | Docker Desktop，`127.0.0.1:6381` | 1Panel 共享 Redis 8.10.0，通过外部网络访问 |
-| HTTP 入口 | 直接访问 localhost | OpenResty 域名反向代理 |
+| Redis | Docker Desktop，`127.0.0.1:6382` | 1Panel 共享 Redis 8.10.0，通过外部网络访问 |
+| HTTP 入口 | 直接访问 `127.0.0.1` | OpenResty 域名反向代理 |
 | TLS | 不启用 | 1Panel 自动管理证书 |
 | 环境变量 | 应用目录内本地文件 | 1Panel 或 Compose 注入 |
 | 数据用途 | 开发和自动化测试 | 真实业务数据 |
@@ -115,7 +115,7 @@ docker compose version
 
 ## 五、首次初始化
 
-以下命令默认从仓库根目录 `pinjie-fullstack-blog` 开始执行。
+新工作区先用 VS Code 打开仓库文件夹，在集成终端选择 PowerShell。以下首次初始化命令默认从仓库根目录执行。已有环境只补齐缺失项。
 
 ### 1. 安装前端依赖
 
@@ -172,9 +172,15 @@ GRANT ALL PRIVILEGES ON DATABASE pinjie_blog_test TO pinjie_blog_test;
 ### 4. 创建应用环境变量文件
 
 ```powershell
-Copy-Item apps/backend/.env.example apps/backend/.env
-Copy-Item apps/web/.env.example apps/web/.env.local
-Copy-Item apps/admin/.env.example apps/admin/.env.local
+if (-not (Test-Path apps/backend/.env)) {
+    Copy-Item apps/backend/.env.example apps/backend/.env
+}
+if (-not (Test-Path apps/web/.env.local)) {
+    Copy-Item apps/web/.env.example apps/web/.env.local
+}
+if (-not (Test-Path apps/admin/.env.local)) {
+    Copy-Item apps/admin/.env.example apps/admin/.env.local
+}
 ```
 
 后端 `apps/backend/.env` 至少确认：
@@ -182,8 +188,10 @@ Copy-Item apps/admin/.env.example apps/admin/.env.local
 ```dotenv
 DATABASE_URL=postgresql+asyncpg://pinjie_blog:your_local_password@localhost:5432/pinjie_blog_dev
 TEST_DATABASE_URL=postgresql+asyncpg://pinjie_blog_test:your_test_password@localhost:5432/pinjie_blog_test
-REDIS_URL=redis://127.0.0.1:6381/0
-TEST_REDIS_URL=redis://127.0.0.1:6381/15
+REDIS_URL=redis://127.0.0.1:6382/0
+TEST_REDIS_URL=redis://127.0.0.1:6382/15
+WEB_ORIGINS=["http://127.0.0.1:3000"]
+ADMIN_ORIGINS=["http://127.0.0.1:3002"]
 ```
 
 前端公开变量会进入浏览器构建产物，禁止在 `NEXT_PUBLIC_` 或 `VITE_` 变量中保存密钥。
@@ -206,34 +214,60 @@ PONG
 
 ## 六、日常启动
 
-建议使用三个独立 PowerShell 终端。Redis 由 Docker Desktop 后台运行。
+在 VS Code 打开 `E:\fastapi\pinjie-fullstack-blog`，用“终端 → 新建终端”打开 PowerShell。按下面的顺序运行，每个应用使用独立终端并保持打开。`$env:` 设置只对当前终端和子进程生效，会覆盖本地环境文件里的旧端口设置。数据库连接和认证密钥继续从已有 Backend `.env` 读取。
 
-### 终端一：Backend
-
-```powershell
-Set-Location apps/backend
-uv run uvicorn app.main:app --reload --host localhost --port 8000
-```
-
-访问地址：`http://localhost:8000`
-
-### 终端二：Web
+### 准备终端：检查端口并启动 Redis
 
 ```powershell
-pnpm --filter @pinjie/web dev
+Set-Location 'E:\fastapi\pinjie-fullstack-blog'
+Get-NetTCPConnection -State Listen |
+    Where-Object { $_.LocalPort -in 18169, 3002, 3000, 6382 } |
+    Format-Table LocalAddress, LocalPort, OwningProcess
+
+docker compose up -d redis
+docker compose exec redis redis-cli ping
 ```
 
-访问地址：`http://localhost:3000`
+首次启动前，端口检查通常没有输出。若端口已被占用，先根据 `OwningProcess` 确认归属。Redis 返回 `PONG` 后继续。旧博客 Redis 容器更新端口时会沿用原来的命名卷。
 
-### 终端三：Admin
+### 终端一：启动 Backend
 
 ```powershell
-pnpm --filter @pinjie/admin dev
+Set-Location 'E:\fastapi\pinjie-fullstack-blog\apps\backend'
+$env:REDIS_URL = 'redis://127.0.0.1:6382/0'
+$env:WEB_ORIGINS = '["http://127.0.0.1:3000"]'
+$env:ADMIN_ORIGINS = '["http://127.0.0.1:3002"]'
+uv run --no-sync uvicorn app.main:app --reload --host 127.0.0.1 --port 18169
 ```
 
-访问地址：`http://localhost:3001`
+`--no-sync` 使用首次初始化时已安装的依赖。另开终端执行 `Invoke-RestMethod 'http://127.0.0.1:18169/health/ready'`，确认就绪后再启动两个前端。接口见 [Backend Swagger 文档](http://127.0.0.1:18169/docs)。
 
-也可以在根目录运行 `pnpm dev`，由 Turborepo 同时启动 Web 和 Admin。后端仍在独立终端中运行。
+### 终端二：启动 Admin
+
+```powershell
+Set-Location 'E:\fastapi\pinjie-fullstack-blog'
+$env:HOST = '127.0.0.1'
+$env:PORT = '3002'
+$env:BACKEND_INTERNAL_URL = 'http://127.0.0.1:18169'
+node .\apps\admin\scripts\run-umi.mjs
+```
+
+打开 [Admin 文章管理](http://127.0.0.1:3002/blog/posts)，使用已有管理员账号登录。
+
+### 终端三：启动 Web
+
+```powershell
+Set-Location 'E:\fastapi\pinjie-fullstack-blog\apps\web'
+$env:BACKEND_INTERNAL_URL = 'http://127.0.0.1:18169'
+$env:WEB_PUBLIC_ORIGIN = 'http://127.0.0.1:3000'
+node .\node_modules\next\dist\bin\next dev --hostname 127.0.0.1 --port 3000
+```
+
+打开 [公开博客首页](http://127.0.0.1:3000/)。两个前端命令直接使用工作区已安装的开发入口，依赖仍通过根目录的 pnpm workspace 管理。首次安装或依赖异常时，在 VS Code 交互终端执行 `pnpm install --frozen-lockfile`。
+
+### 停止本次运行
+
+在三个应用终端各按一次 `Ctrl+C`。若本次结束后也要停止博客 Redis，在仓库根目录执行 `docker compose stop redis`，数据卷会保留。
 
 ## 七、常用维护命令
 
