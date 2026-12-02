@@ -2,6 +2,8 @@
 
 ## 博客未发布
 
+- 新增本地三端统一启动脚本 `scripts/start-local.mjs`、`scripts/start-local.ps1` 及根快捷命令 `pnpm dev:backend`、`pnpm dev:admin`、`pnpm dev:web`，支持自动拉起 Docker Desktop 与博客 Redis、启动前端口占用检测、进程级端口与 Origin 注入以及可选显式迁移和权限同步开关；同步本地运行指南与 README。
+
 - 调整本地开发端口为 Backend `18169`、Admin `3002`、Web `3000`、Redis `6382`，统一使用 IPv4 环回地址。提供 VS Code PowerShell 启动、检查和停止步骤，继续使用已有开发库与 Redis 数据卷。
 
 - 完成第三阶段公开阅读源码：首页、分类页、标签页、文章详情及标题摘要搜索；统一 public 且未删除过滤、匿名 DTO、生成 SDK、按请求服务端读取、独立 Metadata/canonical、文章 JSON-LD 与分片站点地图。Web 已接通 Tailwind 3、CSS 变量、shadcn 本地基础组件、Radix 与 Lucide，关闭读者页面与公开注册，保留后台认证。数据库迁移、业务测试、构建及浏览器验收未执行，尚未发布部署。

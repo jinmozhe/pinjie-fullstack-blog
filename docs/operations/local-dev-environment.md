@@ -214,7 +214,40 @@ PONG
 
 ## 六、日常启动
 
-在 VS Code 打开 `E:\fastapi\pinjie-fullstack-blog`，用“终端 → 新建终端”打开 PowerShell。按下面的顺序运行，每个应用使用独立终端并保持打开。`$env:` 设置只对当前终端和子进程生效，会覆盖本地环境文件里的旧端口设置。数据库连接和认证密钥继续从已有 Backend `.env` 读取。
+在 VS Code 打开 `E:\fastapi\pinjie-fullstack-blog`，用“终端 → 新建终端”打开 PowerShell。按下面的顺序在三个独立终端分别启动三端，每个终端保持打开即可。脚本只在当前子进程注入默认端口和 Origin，不会改写 `apps/backend/.env` 中的数据库连接与密钥。
+
+### 快捷命令（推荐）
+
+仓库根目录已提供统一启动脚本 `scripts/start-local.mjs`（配套 PowerShell 入口 `scripts/start-local.ps1`）和对应的根 `package.json` 快捷入口：
+
+```powershell
+# 终端一：自动拉起 Docker Desktop 与博客 Redis（6382），再启动 Backend（127.0.0.1:18169）
+pnpm dev:backend
+
+# 终端二：启动 Admin 管理后台（127.0.0.1:3002）
+pnpm dev:admin
+
+# 终端三：启动 Web 公开阅读站（127.0.0.1:3000）
+pnpm dev:web
+```
+
+也可以在仓库根目录直接运行 PowerShell 脚本并按需传入开关（日常启动默认不执行迁移或改写权限表）：
+
+```powershell
+# 直接启动对应端
+.\scripts\start-local.ps1 backend
+.\scripts\start-local.ps1 admin
+.\scripts\start-local.ps1 web
+
+# 需要时显式执行迁移或权限同步后再启动 Backend
+.\scripts\start-local.ps1 backend -Migrate -ApplyPermissions
+
+# 仅核对权限目录差异或跳过 Redis 检查
+.\scripts\start-local.ps1 backend -CheckPermissions
+.\scripts\start-local.ps1 backend -SkipRedis
+```
+
+三个端启动前都会自动检测目标端口是否已被占用，避免端口冲突。需要排查单步问题时，可按下方手动分步命令执行。
 
 ### 准备终端：检查端口并启动 Redis
 

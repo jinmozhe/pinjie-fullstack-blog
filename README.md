@@ -33,6 +33,14 @@ uv sync --locked
 
 本机应用统一使用 `127.0.0.1`。Web 使用 `3000`，Admin 使用 `3002`，Backend 使用 `18169`，Redis 宿主端口为 `6382`。PostgreSQL 使用本机 `5432` 上的独立数据库和账号。环境变量和初始化管理员见 [环境变量与 Backend 手册](docs/operations/environment-variables-and-backend-local-run.md)。
 
+三个独立 PowerShell 终端可直接运行根快捷命令启动各端（底层入口为 `scripts/start-local.mjs`，同时提供 `scripts/start-local.ps1`）：
+
+```powershell
+pnpm dev:backend
+pnpm dev:admin
+pnpm dev:web
+```
+
 已有本地环境启用文章后台的增量迁移、权限同步和日常写作步骤见 [博客后台启用与写作](docs/operations/blog-writing.md)。
 
 ## 项目导航
