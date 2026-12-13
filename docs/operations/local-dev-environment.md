@@ -313,7 +313,7 @@ $env:BACKEND_INTERNAL_URL = 'http://127.0.0.1:18169'
 node .\apps\admin\scripts\run-umi.mjs
 ```
 
-打开 [Admin 文章管理](http://127.0.0.1:3002/blog/posts)，使用已有管理员账号登录。
+打开 [Admin 管理后台](http://127.0.0.1:3002/)，使用已有管理员账号登录。
 
 ### 终端三：启动 Web
 
