@@ -2,6 +2,8 @@
 
 ## 博客未发布
 
+- 升级本地统一启动脚本 `scripts/start-local.mjs`、`scripts/start-local.ps1` 并将根 `pnpm dev` 切换为单终端全端编排模式（`all`）：前置检测三端端口与本机 PostgreSQL 监听状态、自动拉起 Docker Desktop 与博客 Redis、等待 Backend `/health/ready` 就绪后并行启动 Admin 与 Web、带前缀输出日志并在 `Ctrl+C` 时按本次 PID 树一键清理子进程，同时保留 `pnpm dev:backend`、`pnpm dev:admin`、`pnpm dev:web` 单端入口及可选 `--stop-redis`、`--skip-pg-check`、`--migrate` 等开关。
+
 - 新增本地三端统一启动脚本 `scripts/start-local.mjs`、`scripts/start-local.ps1` 及根快捷命令 `pnpm dev:backend`、`pnpm dev:admin`、`pnpm dev:web`，支持自动拉起 Docker Desktop 与博客 Redis、启动前端口占用检测、进程级端口与 Origin 注入以及可选显式迁移和权限同步开关；同步本地运行指南与 README。
 
 - 调整本地开发端口为 Backend `18169`、Admin `3002`、Web `3000`、Redis `6382`，统一使用 IPv4 环回地址。提供 VS Code PowerShell 启动、检查和停止步骤，继续使用已有开发库与 Redis 数据卷。

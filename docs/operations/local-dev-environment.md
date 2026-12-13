@@ -214,11 +214,35 @@ PONG
 
 ## 六、日常启动
 
-在 VS Code 打开 `E:\fastapi\pinjie-fullstack-blog`，用“终端 → 新建终端”打开 PowerShell。按下面的顺序在三个独立终端分别启动三端，每个终端保持打开即可。脚本只在当前子进程注入默认端口和 Origin，不会改写 `apps/backend/.env` 中的数据库连接与密钥。
+在 VS Code 打开 `E:\fastapi\pinjie-fullstack-blog`，用“终端 → 新建终端”打开 PowerShell。仓库根目录已提供统一编排脚本 `scripts/start-local.mjs`（配套 PowerShell 入口 `scripts/start-local.ps1`），只在当前子进程注入默认端口和 Origin，不会改写 `apps/backend/.env` 中的数据库连接与密钥。
 
-### 快捷命令（推荐）
+### 一键全端启动（推荐）
 
-仓库根目录已提供统一启动脚本 `scripts/start-local.mjs`（配套 PowerShell 入口 `scripts/start-local.ps1`）和对应的根 `package.json` 快捷入口：
+在仓库根目录执行一条命令即可在单终端内完成全链路启动：
+
+```powershell
+pnpm dev
+```
+
+执行顺序如下：
+
+1. 自动检查 `18169`、`3002`、`3000` 端口是否空闲，检查 `apps/backend/.env` 及前端启动入口是否就绪。
+2. 探测本机 PostgreSQL（`127.0.0.1:5432`，可通过环境变量 `LOCAL_PG_HOST` / `LOCAL_PG_PORT` 覆盖）是否处于监听状态；未启动时立即报错并提示检查服务。
+3. 自动检测 Docker Engine，未启动时拉起 Docker Desktop 并等待引擎就绪，随后启动并探活博客 Redis（`6382`）。
+4. 启动 Backend（`127.0.0.1:18169`）并轮询 `/health/ready` 确认就绪，再并行启动 Admin（`127.0.0.1:3002`）与 Web（`127.0.0.1:3000`），三端日志分别带 `[backend]`、`[admin]`、`[web]` 前缀。
+5. 按一次 `Ctrl+C` 一键关闭本次启动的三端进程；若需要退出时一并停止博客 Redis，传入 `--stop-redis`：
+
+```powershell
+# 退出时自动停止博客 Redis 容器（保留数据卷）
+pnpm dev -- --stop-redis
+
+# 需要时显式执行迁移与权限同步后再一键启动三端（日常默认不自动改库）
+pnpm dev -- --migrate --apply-permissions
+```
+
+### 分端快捷命令（按需单端排查）
+
+需要分开观察单端日志或只启动某一端时，可在独立终端分别执行：
 
 ```powershell
 # 终端一：自动拉起 Docker Desktop 与博客 Redis（6382），再启动 Backend（127.0.0.1:18169）
@@ -231,23 +255,27 @@ pnpm dev:admin
 pnpm dev:web
 ```
 
-也可以在仓库根目录直接运行 PowerShell 脚本并按需传入开关（日常启动默认不执行迁移或改写权限表）：
+也可以在仓库根目录直接运行 PowerShell 脚本并按需传入开关（无参数默认执行 `all`）：
 
 ```powershell
-# 直接启动对应端
+# 一键全端或单端启动
+.\scripts\start-local.ps1
 .\scripts\start-local.ps1 backend
 .\scripts\start-local.ps1 admin
 .\scripts\start-local.ps1 web
 
-# 需要时显式执行迁移或权限同步后再启动 Backend
+# 需要时显式执行迁移或权限同步后再启动
+.\scripts\start-local.ps1 all -Migrate -ApplyPermissions
 .\scripts\start-local.ps1 backend -Migrate -ApplyPermissions
 
-# 仅核对权限目录差异或跳过 Redis 检查
+# 仅核对权限目录差异、跳过 Redis 或跳过本机 PostgreSQL 端口预检
 .\scripts\start-local.ps1 backend -CheckPermissions
-.\scripts\start-local.ps1 backend -SkipRedis
+.\scripts\start-local.ps1 all -SkipRedis
+.\scripts\start-local.ps1 all -SkipPgCheck
+.\scripts\start-local.ps1 all -StopRedis
 ```
 
-三个端启动前都会自动检测目标端口是否已被占用，避免端口冲突。需要排查单步问题时，可按下方手动分步命令执行。
+全部启动模式都会在启动前检测目标端口是否已被占用，避免端口冲突。需要排查单步问题时，可按下方手动分步命令执行。
 
 ### 准备终端：检查端口并启动 Redis
 
@@ -300,7 +328,7 @@ node .\node_modules\next\dist\bin\next dev --hostname 127.0.0.1 --port 3000
 
 ### 停止本次运行
 
-在三个应用终端各按一次 `Ctrl+C`。若本次结束后也要停止博客 Redis，在仓库根目录执行 `docker compose stop redis`，数据卷会保留。
+使用 `pnpm dev` 一键启动时，在终端按一次 `Ctrl+C` 即可同时停止三端；若启动时带了 `--stop-redis` 参数，退出时会一并停止博客 Redis。使用分端或手动命令启动时，在三个应用终端各按一次 `Ctrl+C`。如需手动停止博客 Redis，在仓库根目录执行 `docker compose stop redis`，数据卷会保留。
 
 ## 七、常用维护命令
 

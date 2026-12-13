@@ -33,7 +33,13 @@ uv sync --locked
 
 本机应用统一使用 `127.0.0.1`。Web 使用 `3000`，Admin 使用 `3002`，Backend 使用 `18169`，Redis 宿主端口为 `6382`。PostgreSQL 使用本机 `5432` 上的独立数据库和账号。环境变量和初始化管理员见 [环境变量与 Backend 手册](docs/operations/environment-variables-and-backend-local-run.md)。
 
-三个独立 PowerShell 终端可直接运行根快捷命令启动各端（底层入口为 `scripts/start-local.mjs`，同时提供 `scripts/start-local.ps1`）：
+日常本地开发在仓库根目录执行一条命令即可自动检查 PostgreSQL 端口、拉起 Docker Desktop 与博客 Redis、等待 Backend 就绪并并行启动 Admin 与 Web（按一次 `Ctrl+C` 一键停止；底层入口为 `scripts/start-local.mjs`，同时提供 `scripts/start-local.ps1`）：
+
+```powershell
+pnpm dev
+```
+
+需要单独排查某一端时，仍可在独立终端分别执行：
 
 ```powershell
 pnpm dev:backend
