@@ -18,6 +18,7 @@ export class ApiError extends Error {
     message: string,
     public readonly requestId?: string,
     public readonly retryAfter?: string,
+    public readonly source: "request" | "refresh" = "request",
   ) {
     super(message);
     this.name = "ApiError";
@@ -41,6 +42,15 @@ export function isSessionError(error: unknown): error is ApiError {
 }
 
 let refreshPromise: Promise<void> | null = null;
+let sessionExpiredHandler: (() => void) | undefined;
+
+export function setSessionExpiredHandler(handler: (() => void) | undefined): void {
+  sessionExpiredHandler = handler;
+}
+
+function reportSessionExpired(error: unknown): void {
+  if (isSessionError(error)) sessionExpiredHandler?.();
+}
 
 function readCookie(name: string): string | undefined {
   const prefix = `${encodeURIComponent(name)}=`;
@@ -48,10 +58,18 @@ function readCookie(name: string): string | undefined {
   return item ? decodeURIComponent(item.slice(prefix.length)) : undefined;
 }
 
-async function parseError(response: Response): Promise<ApiError> {
+async function parseError(response: Response, source: ApiError["source"] = "request"): Promise<ApiError> {
   let body: ApiErrorBody = {};
   try {
-    body = (await response.json()) as ApiErrorBody;
+    const parsed: unknown = await response.json();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const candidate = parsed as Record<string, unknown>;
+      body = {
+        code: typeof candidate.code === "string" ? candidate.code : undefined,
+        message: typeof candidate.message === "string" ? candidate.message : undefined,
+        request_id: typeof candidate.request_id === "string" ? candidate.request_id : undefined,
+      };
+    }
   } catch {
     body = {};
   }
@@ -61,6 +79,7 @@ async function parseError(response: Response): Promise<ApiError> {
     body.message ?? "请求未完成，请稍后重试",
     body.request_id,
     response.headers.get("retry-after") ?? undefined,
+    source,
   );
 }
 
@@ -73,7 +92,7 @@ async function refreshSession(): Promise<void> {
         credentials: "include",
         headers: csrf ? { "X-CSRF-Token": csrf } : undefined,
       });
-      if (!response.ok) throw await parseError(response);
+      if (!response.ok) throw await parseError(response, "refresh");
     })().finally(() => {
       refreshPromise = null;
     });
@@ -99,13 +118,27 @@ export async function apiRequest<T>(
   if (!response.ok) {
     const error = await parseError(response);
     if (isSessionError(error) && options.retryAuth !== false && !AUTH_RETRY_EXCLUDED.has(path)) {
-      await refreshSession();
+      // 首次访问或 Cookie 已清理时无法刷新，保留服务端的未登录结果。
+      if (!readCookie("pinjie_blog_admin_csrf")) {
+        reportSessionExpired(error);
+        throw error;
+      }
+      try {
+        await refreshSession();
+      } catch (refreshError) {
+        reportSessionExpired(refreshError);
+        throw refreshError;
+      }
       return apiRequest<T>(path, init, { ...options, retryAuth: false });
     }
+    if (path !== "/api/v1/admin/auth/login") reportSessionExpired(error);
     throw error;
   }
-  const payload = (await response.json()) as ApiEnvelope<T>;
-  return payload.data;
+  const parsed: unknown = await response.json();
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !("data" in parsed)) {
+    throw new ApiError(response.status, "INVALID_RESPONSE", "服务返回了无效响应");
+  }
+  return (parsed as ApiEnvelope<T>).data;
 }
 
 export function jsonBody(value: unknown): string {
