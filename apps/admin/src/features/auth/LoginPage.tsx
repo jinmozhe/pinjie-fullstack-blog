@@ -3,15 +3,48 @@ import {
   SafetyCertificateOutlined,
   UserOutlined,
 } from "@ant-design/icons";
+import { history } from "@umijs/max";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Form, Input, Tooltip } from "antd";
 import { useEffect } from "react";
 
 import { adminApi } from "@/lib/api/admin";
 import { errorMessage } from "@/lib/api/http";
-import { navigate } from "@/lib/navigation";
 
 type LoginValues = { username: string; password: string };
+
+function getRecoveryError(state: unknown): { message: string; requestId?: string } | undefined {
+  if (!state || typeof state !== "object" || !("authRecoveryError" in state)) return;
+  const error = state.authRecoveryError;
+  if (!error || typeof error !== "object" || !("message" in error) || typeof error.message !== "string") return;
+  return {
+    message: error.message,
+    requestId: "requestId" in error && typeof error.requestId === "string" ? error.requestId : undefined,
+  };
+}
+
+function getSafeRedirectTarget(): string {
+  if (typeof window === "undefined") return "/welcome";
+  const params = new URLSearchParams(window.location.search);
+  const redirect = params.get("redirect");
+  if (!redirect) return "/welcome";
+  // 仅允许以单个斜杠开头的站内相对路径，防止开放重定向漏洞。
+  const hasUnsafeCharacter = [...redirect].some((character) => {
+    const code = character.charCodeAt(0);
+    return character === "\\" || code < 32 || code === 127;
+  });
+  if (redirect.startsWith("/") && !redirect.startsWith("//") && !hasUnsafeCharacter) {
+    try {
+      const target = new globalThis.URL(redirect, window.location.origin);
+      if (target.origin === window.location.origin && target.pathname.startsWith("/")) {
+        return `${target.pathname}${target.search}${target.hash}`;
+      }
+    } catch {
+      // 非法地址回退到默认工作台入口。
+    }
+  }
+  return "/welcome";
+}
 
 export function LoginPage({
   authenticated = false,
@@ -19,16 +52,19 @@ export function LoginPage({
   authenticated?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const recoveryError = getRecoveryError(history.location.state);
 
   useEffect(() => {
-    if (authenticated) navigate("/welcome");
+    if (authenticated) {
+      history.replace(getSafeRedirectTarget());
+    }
   }, [authenticated]);
 
   const login = useMutation({
     mutationFn: (values: LoginValues) => adminApi.login(values),
     onSuccess: (session) => {
       queryClient.setQueryData(["admin-me"], session.principal);
-      navigate("/welcome");
+      history.replace(getSafeRedirectTarget());
       if (process.env.NODE_ENV !== "test") window.location.reload();
     },
   });
@@ -54,10 +90,28 @@ export function LoginPage({
           </header>
 
           <div className="login-main">
+            {recoveryError && !login.isError && (
+              <Alert
+                className="login-alert"
+                title="登录状态恢复失败，请稍后重试"
+                description={
+                  <>
+                    <div>{recoveryError.message}</div>
+                    <div>错误：503 / SERVICE_UNAVAILABLE</div>
+                    {recoveryError.requestId && <div>请求编号：{recoveryError.requestId}</div>}
+                    {process.env.NODE_ENV === "development" && (
+                      <div>本地开发请检查 Redis 是否启动；服务恢复后可重新登录。</div>
+                    )}
+                  </>
+                }
+                showIcon
+                type="warning"
+              />
+            )}
             {login.isError && (
               <Alert
                 className="login-alert"
-                message={errorMessage(login.error)}
+                title={errorMessage(login.error)}
                 showIcon
                 type="error"
               />
