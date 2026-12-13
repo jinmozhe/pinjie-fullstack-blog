@@ -704,7 +704,7 @@ async function startAll(options) {
             "============================================================",
             "[pinjie-blog] 本地三端已全部启动（按 Ctrl+C 一键停止）：",
             `  - Web 公开阅读站 : ${WEB_ORIGIN}/`,
-            `  - Admin 管理后台 : http://${adminConfig.host}:${adminConfig.port}/blog/posts`,
+            `  - Admin 管理后台 : http://${adminConfig.host}:${adminConfig.port}/`,
             `  - Backend 接口   : ${BACKEND_URL}/docs`,
             "============================================================",
             "",
@@ -765,7 +765,7 @@ async function startAdmin() {
   await assertPortAvailable(adminConfig.host, adminConfig.port, "Admin");
 
   process.stdout.write(
-    `[pinjie-blog] 正在启动 Admin：http://${adminConfig.host}:${adminConfig.port}（文章管理：http://${adminConfig.host}:${adminConfig.port}/blog/posts）\n`,
+    `[pinjie-blog] 正在启动 Admin：http://${adminConfig.host}:${adminConfig.port}/\n`,
   );
   await runLongRunning(adminConfig.command, adminConfig.args, {
     cwd: adminConfig.cwd,
