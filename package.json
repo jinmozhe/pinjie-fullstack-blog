@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "generate-api": "cd packages/api-client && pnpm run generate",
-    "dev": "turbo run dev --filter=./apps/*",
+    "dev": "node scripts/start-local.mjs all",
     "dev:backend": "node scripts/start-local.mjs backend",
     "dev:admin": "node scripts/start-local.mjs admin",
     "dev:web": "node scripts/start-local.mjs web",

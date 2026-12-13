@@ -211,12 +211,12 @@ pnpm generate-api      # 重新生成 api-client（根目录命令）
 两者组合是当前 Monorepo 的最佳实践：
 
 ```powershell
-# 根目录统一运行所有子项目的开发服务器
-pnpm dev
+# 根目录通过 Turborepo 统一运行所有前端子包的类型与代码检查
+pnpm typecheck
+pnpm lint
 
-# Turborepo 读取 pnpm-workspace.yaml，识别所有子包并并行启动
-# admin → Umi Max dev server（Ant Design Pro v6）
-# web   → next dev
+# Turborepo 读取 pnpm-workspace.yaml，按依赖拓扑并行执行并复用缓存
+# 本地日常开发则通过根目录 `pnpm dev` 统一编排 Redis、Backend、Admin 与 Web
 ```
 
 ### 理由 4：严格依赖隔离保障类型安全
@@ -247,7 +247,7 @@ pnpm 的严格模式保证 `admin` 的代码**无法**直接 `import axios`，
 | 操作 | 命令 |
 | --- | --- |
 | 安装所有子包依赖 | `pnpm install` |
-| 启动所有前端开发服务器 | `pnpm dev` |
+| 一键启动本地三端与依赖服务 | `pnpm dev` |
 | 构建所有子包 | `pnpm build` |
 | 全局代码检查 | `pnpm lint` |
 | 全仓库 Markdown 检查 | `pnpm lint:md` |
@@ -346,6 +346,6 @@ npm install -g pnpm
 # 3. 一条命令安装所有前端依赖
 pnpm install
 
-# 4. 启动前端开发服务器
+# 4. 完成本地环境配置后，一键启动本地三端与依赖服务
 pnpm dev
 ```
