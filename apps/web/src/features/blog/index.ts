@@ -1,11 +1,13 @@
 export {
-  HomeReadingPage,
-  homeMetadata,
-  TaxonomyReadingPage,
-  taxonomyMetadata,
-  SearchReadingPage,
+  AboutReadingPage,
   ArticleReadingPage,
   articleMetadata,
+  HomeReadingPage,
+  homeMetadata,
+  SearchReadingPage,
+  TagsIndexReadingPage,
+  TaxonomyReadingPage,
+  taxonomyMetadata,
 } from "./pages";
 export { getBlogSite, getPublicPosts, getTaxonomyPage } from "./data";
 export type { ReadingSearchParams } from "./urls";

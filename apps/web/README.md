@@ -26,7 +26,7 @@ pnpm --filter @pinjie/web dev   # http://127.0.0.1:3000
 
 ## 当前范围
 
-已实现首页 `/`、文章 `/posts/{slug}`、分类 `/categories/{slug}`、标签 `/tags/{slug}` 和标题摘要搜索 `/search?q=...`，分页保存在 URL。公开数据仅包含 public 且未删除的文章。`/login`、`/register` 和 `/account` 返回 404，后台管理员登录不受影响。
+已实现首页 `/`、文章 `/posts/{slug}`、分类 `/categories/{slug}`、标签总览 `/tags`、标签归档 `/tags/{slug}`、关于页 `/about`、标题摘要搜索 `/search?q=...` 与 RSS `/rss.xml`，分页保存在 URL。公开数据仅包含 public 且未删除的文章。`/login`、`/register` 和 `/account` 返回 404，后台管理员登录不受影响。
 
 首页、分类、标签、文章分别生成标题、描述和 canonical；文章提供 BlogPosting JSON-LD，搜索 noindex。`/sitemap.xml` 输出索引，分片按每页 100 项读取公开内容。元信息在流式输出前完成可见性检查，阅读链接使用完整文档导航；HTTP 页面和公开 API 不缓存文章，不承诺撤回用户已下载的历史副本。实现机制见 [博客内容架构](../../docs/architecture/blog-content.md)。
 
@@ -34,7 +34,7 @@ pnpm --filter @pinjie/web dev   # http://127.0.0.1:3000
 
 涉及 UI 的设计、实现、修改和评审必须读取整套 [Web 统一设计标准](../../docs/architecture/web-design-standard.md)，按影响落实统一配色、字体、间距、组件、响应式布局、正文排版及可访问性规则。架构、安全与验证授权继续遵守 [Web 项目规则](AGENTS.md)。
 
-公开页面已接入设计标准；现成组件通过项目源码复用，页面布局使用 Tailwind，正文复杂选择器集中在 globals.css。shadcn 组件采用手工适配的 Radix 方案，保留 MIT 许可；新增组件需要核对当前 Tailwind 3 与变量格式，禁止直接覆盖主题。效果图中的文章和图片不作为真实数据。
+公开页面已按新版“近墨者”[Web 统一设计标准](../../docs/architecture/web-design-standard.md) 完成改版接入；现成组件通过项目源码复用，页面布局使用 Tailwind，正文复杂选择器集中在 globals.css。shadcn 组件采用手工适配的 Radix 方案，保留 MIT 许可；新增组件需要核对当前 Tailwind 3 与变量格式，禁止直接覆盖主题。设计稿中的文章和图片不作为真实数据。
 
 ## 质量检查
 

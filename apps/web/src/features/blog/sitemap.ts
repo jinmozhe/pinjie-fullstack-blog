@@ -84,8 +84,13 @@ export async function sitemapPageResponse(kind: string, rawPage: string) {
       (item) =>
         `<url><loc>${xml(new URL(`/${kind}/${item.slug}`, origin).href)}</loc></url>`,
     );
-    if (kind === "posts" && page === 1)
-      entries.unshift(`<url><loc>${xml(origin.href)}</loc></url>`);
+    if (kind === "posts" && page === 1) {
+      entries.unshift(
+        `<url><loc>${xml(origin.href)}</loc></url>`,
+        `<url><loc>${xml(new URL("/about", origin).href)}</loc></url>`,
+        `<url><loc>${xml(new URL("/tags", origin).href)}</loc></url>`,
+      );
+    }
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join("")}</urlset>`,
       { headers: xmlHeaders },

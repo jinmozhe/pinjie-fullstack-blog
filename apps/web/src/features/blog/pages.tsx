@@ -1,13 +1,15 @@
+import type { PublicPostSummary, TaxonomyKind } from "@pinjie/api-client";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { TaxonomyKind } from "@pinjie/api-client";
 
 import { publicOrigin } from "@/lib/public-origin";
 import { ArticleBody } from "./ArticleBody";
 import { ArticleList } from "./ArticleList";
+import { ArticlePagination } from "./ArticlePagination";
 import { BlogShell } from "./BlogShell";
-import { CoverImage } from "./CoverImage";
+import { ArticleCover } from "./CoverImage";
 import {
+  getBlogNavigation,
   getBlogSite,
   getPublicPost,
   getPublicPosts,
@@ -15,7 +17,15 @@ import {
 } from "./data";
 import { ReadingLink } from "./ReadingLink";
 import { SearchForm } from "./SearchForm";
+import { TableOfContents } from "./TableOfContents";
 import {
+  estimateReadingMinutes,
+  extractHeadingsAndInjectIds,
+  getCategoryTheme,
+} from "./theme";
+import {
+  formatDateIso,
+  formatDateShort,
   formatPublished,
   listUrl,
   pageNumber,
@@ -58,27 +68,209 @@ export async function HomeReadingPage({
   searchParams: ReadingSearchParams;
 }) {
   const page = requirePage(searchParams);
-  const [site, data] = await Promise.all([
+  const [site, data, navigation] = await Promise.all([
     getBlogSite(),
     getPublicPosts({ page }),
+    getBlogNavigation(),
   ]);
   if (page > 1 && page > data.total_pages) notFound();
+
+  const isFirstPage = page === 1;
+  const featured = isFirstPage ? data.items[0] : undefined;
+  const recommended = isFirstPage ? data.items.slice(1, 3) : [];
+  const latestItems = isFirstPage
+    ? data.items.length > 3
+      ? data.items.slice(3)
+      : data.items
+    : data.items;
+
   return (
-    <BlogShell>
-      <header className="mb-8 flex min-h-0 flex-col justify-center py-4 lg:min-h-[160px]">
-        <p className="mb-3 text-meta font-semibold text-link">
-          文字 · 记录 · 分享
-        </p>
-        <h1 className="font-serif text-home-title [overflow-wrap:anywhere]">
-          {page === 1 ? site.title : "全部文章"}
-        </h1>
-        {page === 1 && site.description && (
-          <p className="mt-4 max-w-[720px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-            {site.description}
-          </p>
-        )}
-      </header>
-      <ArticleList data={data} path="/" />
+    <BlogShell activeRoute="home">
+      {isFirstPage && featured ? (
+        <>
+          <section
+            aria-label="精选与推荐"
+            className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
+          >
+            {/* 左侧精选大图 */}
+            <article className="min-w-0">
+              <ReadingLink
+                href={`/posts/${featured.slug}`}
+                aria-label={`阅读：${featured.title}`}
+                className="block"
+              >
+                <ArticleCover
+                  src={featured.cover_url}
+                  title={featured.title}
+                  category={featured.category}
+                  variant="featured"
+                  priority
+                />
+              </ReadingLink>
+              <div className="mt-5 flex flex-wrap items-center gap-3 md:mt-6">
+                {featured.category && (
+                  <ReadingLink
+                    href={`/categories/${featured.category.slug}`}
+                    className="inline-block rounded-pill px-3 py-1 text-badge font-bold transition-opacity duration-hover hover:opacity-85"
+                    style={{
+                      backgroundColor: getCategoryTheme(featured.category).tint,
+                      color: getCategoryTheme(featured.category).text,
+                    }}
+                  >
+                    精选 · {featured.category.name}
+                  </ReadingLink>
+                )}
+                <time
+                  dateTime={featured.published_at}
+                  className="text-meta text-[var(--text-muted)]"
+                >
+                  {formatDateShort(featured.published_at)}
+                </time>
+              </div>
+              <h1 className="mt-3 font-serif text-home-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                <ReadingLink
+                  href={`/posts/${featured.slug}`}
+                  className="transition-colors duration-hover hover:text-[var(--brand)]"
+                >
+                  {featured.title}
+                </ReadingLink>
+              </h1>
+              {featured.summary && (
+                <p className="mt-3 text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere] md:text-[16px]">
+                  {featured.summary}
+                </p>
+              )}
+              <div className="mt-4 flex items-center gap-2.5 text-[13px] text-[var(--text)]">
+                <span
+                  aria-hidden="true"
+                  className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--brand)] font-serif text-[13px] font-bold text-white"
+                >
+                  墨
+                </span>
+                <span className="font-bold">{site.name}</span>
+              </div>
+            </article>
+
+            {/* 右侧栏：近期推荐 + 热门标签 */}
+            <aside className="min-w-0 space-y-10">
+              {recommended.length > 0 && (
+                <section aria-label="近期推荐">
+                  <div className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                    近期推荐
+                  </div>
+                  <div>
+                    {recommended.map((item, idx) => {
+                      const theme = getCategoryTheme(item.category);
+                      return (
+                        <article
+                          key={item.slug}
+                          className="flex gap-3.5 border-b border-[var(--line)] py-4 last:border-b-0"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="font-serif text-[26px] font-bold leading-none text-[var(--index-blue)]"
+                          >
+                            0{idx + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            {item.category && (
+                              <ReadingLink
+                                href={`/categories/${item.category.slug}`}
+                                className="inline-block rounded-pill px-2.5 py-[3px] text-[12px] font-bold leading-none"
+                                style={{
+                                  backgroundColor: theme.tint,
+                                  color: theme.text,
+                                }}
+                              >
+                                {item.category.name}
+                              </ReadingLink>
+                            )}
+                            <h2 className="mt-2 font-serif text-[16px] font-bold leading-[1.5] text-[var(--text)] [overflow-wrap:anywhere]">
+                              <ReadingLink
+                                href={`/posts/${item.slug}`}
+                                className="transition-colors duration-hover hover:text-[var(--brand)]"
+                              >
+                                {item.title}
+                              </ReadingLink>
+                            </h2>
+                            <time
+                              dateTime={item.published_at}
+                              className="mt-1 block text-[13px] text-[var(--text-muted)]"
+                            >
+                              {formatDateShort(item.published_at)}
+                            </time>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {navigation.tags.length > 0 && (
+                <section aria-label="热门标签">
+                  <div className="mb-3.5 flex items-center justify-between">
+                    <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                      热门标签
+                    </span>
+                    <ReadingLink
+                      href="/tags"
+                      className="text-[13px] font-medium text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
+                    >
+                      全部标签
+                    </ReadingLink>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {navigation.tags.slice(0, 12).map((tagItem) => (
+                      <ReadingLink
+                        key={tagItem.slug}
+                        href={`/tags/${tagItem.slug}`}
+                        className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+                      >
+                        # {tagItem.name}
+                      </ReadingLink>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </aside>
+          </section>
+
+          <div className="mt-14 md:mt-16">
+            <div className="mb-6 flex items-end justify-between">
+              <div>
+                <h2 className="font-serif text-section font-bold text-[var(--text)]">
+                  最新文章
+                </h2>
+                <div className="mt-1.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+              </div>
+              <span className="text-[13px] text-[var(--text-muted)]">
+                共 {data.total} 篇
+              </span>
+            </div>
+            <ArticleList
+              data={{ ...data, items: latestItems }}
+              path="/"
+              layout="grid"
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="mb-8">
+            <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+              {isFirstPage ? site.title : "全部文章"}
+            </h1>
+            <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+            {isFirstPage && site.description && (
+              <p className="mt-4 max-w-[720px] text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
+                {site.description}
+              </p>
+            )}
+          </header>
+          <ArticleList data={data} path="/" layout="grid" />
+        </>
+      )}
     </BlogShell>
   );
 }
@@ -117,27 +309,245 @@ export async function TaxonomyReadingPage({
   searchParams: ReadingSearchParams;
 }) {
   const page = requirePage(searchParams);
-  const taxonomy = await getPublicTaxonomy(kind, slug);
   const filters = kind === "categories" ? { category: slug } : { tag: slug };
-  const data = await getPublicPosts({ page, ...filters });
+  const [taxonomy, data, navigation] = await Promise.all([
+    getPublicTaxonomy(kind, slug),
+    getPublicPosts({ page, ...filters }),
+    getBlogNavigation(),
+  ]);
   if (page > 1 && page > data.total_pages) notFound();
+
+  if (kind === "categories") {
+    const categoryTheme = getCategoryTheme(taxonomy);
+    const otherCategories = navigation.categories.filter(
+      (item) => item.slug !== slug,
+    );
+
+    return (
+      <BlogShell category={slug}>
+        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
+          <div className="min-w-0">
+            <header className="mb-8">
+              <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                {taxonomy.name}
+              </h1>
+              <div
+                className="mt-2.5 h-[3px] w-9 rounded-sm"
+                style={{ backgroundColor: categoryTheme.graphic }}
+              />
+              <p className="mt-4 text-[15px] text-[var(--text-sub)]">
+                共 {taxonomy.post_count} 篇公开文章，按首次发布时间倒序排列。
+              </p>
+            </header>
+            <ArticleList
+              data={data}
+              path={`/categories/${slug}`}
+              filtered
+              layout="rows"
+            />
+          </div>
+
+          <aside className="min-w-0 space-y-10">
+            {otherCategories.length > 0 && (
+              <section aria-label="其他分类">
+                <div className="mb-3 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                  其他分类
+                </div>
+                <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+                  {otherCategories.map((item) => {
+                    const theme = getCategoryTheme(item);
+                    return (
+                      <ReadingLink
+                        key={item.slug}
+                        href={`/categories/${item.slug}`}
+                        className="flex min-h-11 items-center gap-2.5 py-3 text-[15px] text-[var(--text)] transition-colors duration-hover hover:text-[var(--brand)]"
+                      >
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: theme.graphic }}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.name}
+                        </span>
+                        <span className="text-[13px] text-[var(--text-muted)]">
+                          {item.post_count} 篇
+                        </span>
+                      </ReadingLink>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {navigation.tags.length > 0 && (
+              <section aria-label="相关标签">
+                <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                  热门标签
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {navigation.tags.slice(0, 12).map((item) => (
+                    <ReadingLink
+                      key={item.slug}
+                      href={`/tags/${item.slug}`}
+                      className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+                    >
+                      # {item.name}
+                    </ReadingLink>
+                  ))}
+                </div>
+              </section>
+            )}
+          </aside>
+        </div>
+      </BlogShell>
+    );
+  }
+
+  // 标签页：标签云 + 当前标签归档行
   return (
-    <BlogShell {...filters}>
-      <header className="mb-8">
-        <p className="mb-3 text-meta text-link">
-          {kind === "categories" ? "文章分类" : "文章标签"}
-        </p>
-        <h1 className="text-home-title font-semibold [overflow-wrap:anywhere]">
-          {taxonomy.name}
+    <BlogShell tag={slug}>
+      <header className="mb-10">
+        <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+          标签归档
         </h1>
-        <ReadingLink
-          href="/"
-          className="mt-4 inline-block min-h-11 py-2 text-ui text-link underline underline-offset-4"
-        >
-          浏览全部文章
-        </ReadingLink>
+        <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+        {navigation.tags.length > 0 && (
+          <nav aria-label="全部标签" className="mt-6 flex flex-wrap gap-2.5">
+            {navigation.tags.map((item) => {
+              const active = item.slug === slug;
+              return (
+                <ReadingLink
+                  key={item.slug}
+                  href={`/tags/${item.slug}`}
+                  aria-current={active ? "page" : undefined}
+                  className={
+                    active
+                      ? "inline-flex items-center gap-2 rounded-pill bg-[var(--brand)] px-[18px] py-2.5 text-[15px] font-bold text-white"
+                      : "inline-flex items-center gap-2 rounded-pill bg-[var(--brand-tint)] px-[18px] py-2.5 text-[15px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+                  }
+                >
+                  <span># {item.name}</span>
+                  <span className="text-[12px] opacity-80">
+                    {item.post_count}
+                  </span>
+                </ReadingLink>
+              );
+            })}
+          </nav>
+        )}
       </header>
-      <ArticleList data={data} path={`/${kind}/${slug}`} filtered />
+
+      <section aria-label="标签文章归档">
+        <div className="flex items-baseline gap-3.5 border-b border-[var(--line)] pb-4">
+          <h2 className="font-serif text-[26px] font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+            # {taxonomy.name}
+          </h2>
+          <span className="text-[14px] text-[var(--text-muted)]">
+            {data.total} 篇文章
+          </span>
+        </div>
+
+        {data.items.length > 0 ? (
+          <div>
+            {data.items.map((post) => {
+              const theme = getCategoryTheme(post.category);
+              return (
+                <article
+                  key={post.slug}
+                  className="grid grid-cols-1 items-center gap-2 border-b border-[var(--line)] py-[18px] sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:gap-4"
+                >
+                  <time
+                    dateTime={post.published_at}
+                    className="text-[14px] text-[var(--text-muted)]"
+                  >
+                    {formatDateIso(post.published_at)}
+                  </time>
+                  <h3 className="min-w-0 font-serif text-[18px] font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                    <ReadingLink
+                      href={`/posts/${post.slug}`}
+                      className="transition-colors duration-hover hover:text-[var(--brand)]"
+                    >
+                      {post.title}
+                    </ReadingLink>
+                  </h3>
+                  {post.category && (
+                    <ReadingLink
+                      href={`/categories/${post.category.slug}`}
+                      className="inline-block w-fit rounded-pill px-2.5 py-[3px] text-[12px] font-bold leading-none"
+                      style={{ backgroundColor: theme.tint, color: theme.text }}
+                    >
+                      {post.category.name}
+                    </ReadingLink>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="py-12 text-[15px] text-[var(--text-sub)]">
+            该标签下暂无公开文章。
+          </p>
+        )}
+
+        <ArticlePagination
+          page={data.page}
+          totalPages={data.total_pages}
+          path={`/tags/${slug}`}
+        />
+      </section>
+    </BlogShell>
+  );
+}
+
+export async function TagsIndexReadingPage() {
+  const [navigation, latest] = await Promise.all([
+    getBlogNavigation(),
+    getPublicPosts({ page: 1, page_size: 12 }),
+  ]);
+
+  return (
+    <BlogShell>
+      <header className="mb-10">
+        <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+          全部标签
+        </h1>
+        <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+        <p className="mt-4 text-[15px] text-[var(--text-sub)]">
+          按主题探索公开文章。
+        </p>
+      </header>
+
+      {navigation.tags.length > 0 ? (
+        <nav
+          aria-label="全部标签"
+          className="mb-14 flex flex-wrap gap-2.5"
+        >
+          {navigation.tags.map((item) => (
+            <ReadingLink
+              key={item.slug}
+              href={`/tags/${item.slug}`}
+              className="inline-flex items-center gap-2 rounded-pill bg-[var(--brand-tint)] px-[18px] py-2.5 text-[15px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+            >
+              <span># {item.name}</span>
+              <span className="text-[12px] opacity-80">{item.post_count}</span>
+            </ReadingLink>
+          ))}
+        </nav>
+      ) : (
+        <p className="mb-12 text-[15px] text-[var(--text-sub)]">
+          暂无公开标签。
+        </p>
+      )}
+
+      {latest.items.length > 0 && (
+        <section aria-label="近期文章">
+          <h2 className="mb-6 font-serif text-[24px] font-bold text-[var(--text)]">
+            最新文章
+          </h2>
+          <ArticleList data={latest} path="/" layout="grid" />
+        </section>
+      )}
     </BlogShell>
   );
 }
@@ -151,19 +561,25 @@ export async function SearchReadingPage({
   if (query.length > 100 || Array.isArray(searchParams.q))
     return (
       <BlogShell>
-        <h1 className="mb-6 text-home-title">搜索文章</h1>
+        <h1 className="mb-6 font-serif text-[32px] font-bold md:text-[40px]">
+          搜索文章
+        </h1>
         <p role="alert" className="mb-6 text-error-foreground">
           请输入一个不超过 100 个字符的关键词。
         </p>
-        <SearchForm query={query.slice(0, 100)} />
+        <div className="max-w-[480px]">
+          <SearchForm query={query.slice(0, 100)} />
+        </div>
       </BlogShell>
     );
   const page = requirePage(searchParams);
   if (!query)
     return (
       <BlogShell>
-        <h1 className="mb-4 text-home-title">搜索文章</h1>
-        <p className="mb-8 text-muted-foreground">
+        <h1 className="mb-4 font-serif text-[32px] font-bold md:text-[40px]">
+          搜索文章
+        </h1>
+        <p className="mb-8 text-[15px] text-[var(--text-sub)]">
           输入关键词，搜索文章标题和摘要。
         </p>
         <div className="max-w-[480px]">
@@ -176,16 +592,23 @@ export async function SearchReadingPage({
   return (
     <BlogShell query={query}>
       <header className="mb-8">
-        <p className="mb-3 text-meta text-link">标题与摘要搜索</p>
-        <h1 className="text-home-title font-semibold [overflow-wrap:anywhere]">
+        <p className="mb-2 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+          标题与摘要搜索
+        </p>
+        <h1 className="font-serif text-[32px] font-bold [overflow-wrap:anywhere] md:text-[40px]">
           “{query}”的搜索结果
         </h1>
-        <ReadingLink
-          href="/"
-          className="mt-4 inline-block min-h-11 py-2 text-ui text-link underline underline-offset-4"
-        >
-          清除搜索
-        </ReadingLink>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <div className="w-full max-w-[420px]">
+            <SearchForm query={query} />
+          </div>
+          <ReadingLink
+            href="/"
+            className="inline-flex min-h-11 items-center text-[14px] font-bold text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
+          >
+            清除搜索
+          </ReadingLink>
+        </div>
       </header>
       <ArticleList data={data} path="/search" query={query} filtered />
     </BlogShell>
@@ -212,7 +635,37 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
 }
 
 export async function ArticleReadingPage({ slug }: { slug: string }) {
-  const [post, site] = await Promise.all([getPublicPost(slug), getBlogSite()]);
+  const [post, site, recentData] = await Promise.all([
+    getPublicPost(slug),
+    getBlogSite(),
+    getPublicPosts({ page: 1, page_size: 20 }),
+  ]);
+
+  const { html: processedHtml, headings } = extractHeadingsAndInjectIds(
+    post.html,
+  );
+  const readingMinutes = estimateReadingMinutes(post.html);
+  const categoryTheme = getCategoryTheme(post.category);
+
+  // 计算上一篇 / 下一篇及最多 3 篇相关阅读
+  const listItems = recentData.items;
+  const currentIdx = listItems.findIndex((item) => item.slug === post.slug);
+  const prevPost: PublicPostSummary | undefined =
+    currentIdx > 0 ? listItems[currentIdx - 1] : undefined;
+  const nextPost: PublicPostSummary | undefined =
+    currentIdx >= 0 && currentIdx < listItems.length - 1
+      ? listItems[currentIdx + 1]
+      : undefined;
+
+  const relatedPosts = listItems
+    .filter((item) => item.slug !== post.slug)
+    .sort((a, b) => {
+      const aSame = a.category?.slug === post.category?.slug ? 0 : 1;
+      const bSame = b.category?.slug === post.category?.slug ? 0 : 1;
+      return aSame - bSame;
+    })
+    .slice(0, 3);
+
   const url = new URL(`/posts/${post.slug}`, publicOrigin()).href;
   const structuredData = {
     "@context": "https://schema.org",
@@ -228,77 +681,298 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
       ? { image: new URL(post.cover_url, publicOrigin()).href }
       : {}),
   };
+
   return (
     <BlogShell category={post.category?.slug}>
-      <article className="mx-auto max-w-[720px]">
-        <ReadingLink
-          href="/"
-          className="mb-8 inline-block min-h-11 py-2 text-ui text-link"
-        >
-          ← 返回全部文章
-        </ReadingLink>
-        <header className="mb-8">
-          {post.category && (
+      <div className="mx-auto grid max-w-[1032px] grid-cols-1 items-start gap-12 xl:grid-cols-[minmax(0,720px)_240px] xl:gap-[72px]">
+        <article className="min-w-0">
+          {/* 面包屑 */}
+          <nav
+            aria-label="面包屑"
+            className="mb-6 flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-muted)]"
+          >
             <ReadingLink
-              href={`/categories/${post.category.slug}`}
-              className="mb-4 inline-block text-meta text-link hover:underline"
+              href="/"
+              className="transition-colors duration-hover hover:text-[var(--brand)]"
             >
-              {post.category.name}
+              首页
             </ReadingLink>
-          )}
-          <h1 className="text-article-title font-semibold [overflow-wrap:anywhere]">
-            {post.title}
-          </h1>
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-meta text-muted-foreground">
-            <span>
-              发布于{" "}
+            {post.category && (
+              <>
+                <span aria-hidden="true">/</span>
+                <ReadingLink
+                  href={`/categories/${post.category.slug}`}
+                  className="transition-colors duration-hover hover:text-[var(--brand)]"
+                >
+                  {post.category.name}
+                </ReadingLink>
+              </>
+            )}
+            <span aria-hidden="true">/</span>
+            <span className="truncate text-[var(--text-sub)]">{post.title}</span>
+          </nav>
+
+          <header className="mb-8">
+            {post.category && (
+              <ReadingLink
+                href={`/categories/${post.category.slug}`}
+                className="mb-4 inline-block rounded-pill px-3 py-1 text-[12px] font-bold leading-none transition-opacity duration-hover hover:opacity-85"
+                style={{
+                  backgroundColor: categoryTheme.tint,
+                  color: categoryTheme.text,
+                }}
+              >
+                {post.category.name}
+              </ReadingLink>
+            )}
+            <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+              {post.title}
+            </h1>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px] text-[var(--text-muted)]">
               <time dateTime={post.published_at}>
                 {formatPublished(post.published_at)}
               </time>
-            </span>
-            {post.updated_at !== post.published_at && (
-              <span>
-                更新于{" "}
-                <time dateTime={post.updated_at}>
-                  {formatPublished(post.updated_at)}
-                </time>
-              </span>
-            )}
-          </div>
-          {post.summary && (
-            <p className="mt-6 leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-              {post.summary}
-            </p>
+              <span aria-hidden="true">·</span>
+              <span>{readingMinutes} 分钟阅读</span>
+            </div>
+          </header>
+
+          {post.cover_url && (
+            <div className="mb-10">
+              <ArticleCover
+                src={post.cover_url}
+                title={post.title}
+                category={post.category}
+                variant="featured"
+                priority
+              />
+            </div>
           )}
-        </header>
-        {post.cover_url && (
-          <div className="mb-8">
-            <CoverImage src={post.cover_url} title={post.title} priority />
-          </div>
-        )}
-        <ArticleBody html={post.html} />
-        {post.tags.length > 0 && (
-          <footer className="mt-10 border-t border-border pt-6">
-            <h2 className="mb-4 text-ui font-semibold">文章标签</h2>
-            <ul className="flex flex-wrap gap-2">
-              {post.tags.map((tag) => (
-                <li key={tag.slug} className="min-w-0 max-w-full">
+
+          <ArticleBody html={processedHtml} />
+
+          {post.tags.length > 0 && (
+            <ul aria-label="文章标签" className="mt-10 flex flex-wrap gap-2">
+              {post.tags.map((item) => (
+                <li key={item.slug}>
                   <ReadingLink
-                    href={`/tags/${tag.slug}`}
-                    className="block rounded-pill bg-sidebar px-4 py-2 text-ui text-link hover:bg-accent [overflow-wrap:anywhere]"
+                    href={`/tags/${item.slug}`}
+                    className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
                   >
-                    {tag.name}
+                    # {item.name}
                   </ReadingLink>
                 </li>
               ))}
             </ul>
-          </footer>
+          )}
+
+          {(prevPost || nextPost) && (
+            <nav
+              aria-label="相邻文章"
+              className="mt-10 grid grid-cols-1 gap-6 border-y border-[var(--line)] py-7 sm:grid-cols-2 sm:gap-8"
+            >
+              <div>
+                {prevPost && (
+                  <ReadingLink href={`/posts/${prevPost.slug}`} className="group block">
+                    <div className="text-[13px] text-[var(--text-muted)]">
+                      ← 上一篇
+                    </div>
+                    <div className="mt-1 font-serif text-[17px] font-bold text-[var(--text)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
+                      {prevPost.title}
+                    </div>
+                  </ReadingLink>
+                )}
+              </div>
+              <div className="sm:text-right">
+                {nextPost && (
+                  <ReadingLink href={`/posts/${nextPost.slug}`} className="group block">
+                    <div className="text-[13px] text-[var(--text-muted)]">
+                      下一篇 →
+                    </div>
+                    <div className="mt-1 font-serif text-[17px] font-bold text-[var(--text)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
+                      {nextPost.title}
+                    </div>
+                  </ReadingLink>
+                )}
+              </div>
+            </nav>
+          )}
+        </article>
+
+        <aside className="hidden xl:block">
+          <TableOfContents headings={headings} />
+        </aside>
+      </div>
+
+      {relatedPosts.length > 0 && (
+        <section aria-label="相关阅读" className="mx-auto mt-16 max-w-[1032px] md:mt-[72px]">
+          <h2 className="mb-6 font-serif text-[24px] font-bold text-[var(--text)]">
+            相关阅读
+          </h2>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            {relatedPosts.map((item) => (
+              <article key={item.slug} className="min-w-0">
+                <ReadingLink
+                  href={`/posts/${item.slug}`}
+                  aria-label={`阅读：${item.title}`}
+                  className="block"
+                >
+                  <ArticleCover
+                    src={item.cover_url}
+                    title={item.title}
+                    category={item.category}
+                    variant="related"
+                  />
+                </ReadingLink>
+                <h3 className="mt-3.5 font-serif text-related-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+                  <ReadingLink
+                    href={`/posts/${item.slug}`}
+                    className="transition-colors duration-hover hover:text-[var(--brand)]"
+                  >
+                    {item.title}
+                  </ReadingLink>
+                </h3>
+                <time
+                  dateTime={item.published_at}
+                  className="mt-1.5 block text-[13px] text-[var(--text-muted)]"
+                >
+                  {formatDateIso(item.published_at)}
+                </time>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
+      />
+    </BlogShell>
+  );
+}
+
+export async function AboutReadingPage() {
+  const [site, navigation] = await Promise.all([
+    getBlogSite(),
+    getBlogNavigation(),
+  ]);
+
+  return (
+    <BlogShell activeRoute="about">
+      <div className="mx-auto max-w-[920px] py-4 md:py-8">
+        <header className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+          <div
+            aria-hidden="true"
+            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] font-serif text-[34px] font-bold text-[var(--brand)]"
+          >
+            墨
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+              {site.name}
+            </h1>
+            <p className="mt-3 max-w-[640px] text-[16px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
+              {site.description || "记录工程实践、独立开发思考与慢下来的日常。"}
+            </p>
+          </div>
+        </header>
+
+        {navigation.categories.length > 0 && (
+          <section aria-label="写作方向" className="mt-14">
+            <div className="mb-5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+              写作方向
+            </div>
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+              {navigation.categories.slice(0, 3).map((cat) => {
+                const theme = getCategoryTheme(cat);
+                return (
+                  <div key={cat.slug}>
+                    <div
+                      className="h-[3px] w-9 rounded-sm"
+                      style={{ backgroundColor: theme.graphic }}
+                    />
+                    <h2 className="mt-3.5 font-serif text-[20px] font-bold text-[var(--text)]">
+                      <ReadingLink
+                        href={`/categories/${cat.slug}`}
+                        className="transition-colors duration-hover hover:text-[var(--brand)]"
+                      >
+                        {cat.name}
+                      </ReadingLink>
+                    </h2>
+                    <p className="mt-2 text-[14px] text-[var(--text-sub)]">
+                      当前收录 {cat.post_count} 篇公开文章。
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
-        />
-      </article>
+
+        <section
+          aria-label="标签与订阅"
+          className="mt-14 grid grid-cols-1 items-start gap-12 md:grid-cols-2 md:gap-16"
+        >
+          <div>
+            <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+              常写主题
+            </div>
+            {navigation.tags.length > 0 ? (
+              <div className="flex flex-wrap gap-2.5">
+                {navigation.tags.slice(0, 15).map((tagItem) => (
+                  <ReadingLink
+                    key={tagItem.slug}
+                    href={`/tags/${tagItem.slug}`}
+                    className="rounded-pill bg-[var(--chip-neutral)] px-3.5 py-1.5 text-[13px] text-[var(--text-sub)] transition-colors duration-hover hover:text-[var(--brand)]"
+                  >
+                    {tagItem.name}
+                  </ReadingLink>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[14px] text-[var(--text-sub)]">
+                随着文章发布持续积累。
+              </p>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+              浏览与订阅
+            </div>
+            <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+              <ReadingLink
+                href="/"
+                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
+              >
+                <span className="font-bold text-[var(--brand)]">全部文章</span>
+                <span className="text-[13px] text-[var(--text-muted)]">
+                  首页与最新列表
+                </span>
+              </ReadingLink>
+              <ReadingLink
+                href="/tags"
+                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
+              >
+                <span className="font-bold text-[var(--brand)]">标签归档</span>
+                <span className="text-[13px] text-[var(--text-muted)]">
+                  按主题索引文章
+                </span>
+              </ReadingLink>
+              <a
+                href="/rss.xml"
+                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
+              >
+                <span className="font-bold text-[var(--brand)]">RSS 订阅</span>
+                <span className="text-[13px] text-[var(--text-muted)]">
+                  订阅全站文章更新
+                </span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
     </BlogShell>
   );
 }

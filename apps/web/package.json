@@ -11,6 +11,8 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource/noto-sans-sc": "^5.3.2",
+    "@fontsource/noto-serif-sc": "^5.3.2",
     "@pinjie/api-client": "workspace:*",
     "@radix-ui/react-dialog": "1.1.15",
     "@radix-ui/react-slot": "1.2.3",
