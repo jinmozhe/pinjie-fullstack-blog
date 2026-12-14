@@ -1,7 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-
 import { Pagination, PaginationContent } from "@/components/ui/pagination";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ReadingLink } from "./ReadingLink";
 import { listUrl } from "./urls";
@@ -21,23 +18,23 @@ export function ArticlePagination({
   const pages = [...new Set([1, page - 1, page, page + 1, totalPages])]
     .filter((n) => n > 0 && n <= totalPages)
     .sort((a, b) => a - b);
-  const muted =
-    "inline-flex min-h-11 items-center gap-1 px-3 text-ui text-muted-foreground";
+
   return (
     <Pagination className="mt-10">
-      <PaginationContent>
+      <PaginationContent className="gap-1">
         <li>
           {page > 1 ? (
             <ReadingLink
               href={listUrl(path, page - 1, query)}
-              className={buttonVariants({ variant: "ghost" })}
+              className="inline-flex h-8 items-center px-2 text-[13px] font-medium text-[var(--text-sub)] transition-colors duration-hover hover:text-[var(--brand)]"
             >
-              <ChevronLeft size={16} aria-hidden="true" />
               上一页
             </ReadingLink>
           ) : (
-            <span aria-disabled="true" className={muted}>
-              <ChevronLeft size={16} aria-hidden="true" />
+            <span
+              aria-disabled="true"
+              className="inline-flex h-8 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
+            >
               上一页
             </span>
           )}
@@ -46,25 +43,31 @@ export function ArticlePagination({
           <li
             key={number}
             className={cn(
-              "items-center gap-2",
+              "items-center gap-1",
               number === page ? "flex" : "hidden sm:flex",
             )}
           >
             {i > 0 && number - (pages[i - 1] ?? 0) > 1 && (
-              <span aria-hidden="true">…</span>
+              <span aria-hidden="true" className="px-1 text-[13px] text-[var(--text-muted)]">
+                …
+              </span>
             )}
             <ReadingLink
               href={listUrl(path, number, query)}
               aria-label={`第 ${number} 页`}
               aria-current={number === page ? "page" : undefined}
-              className={cn(
-                buttonVariants({
-                  variant: number === page ? "default" : "ghost",
-                }),
-                "min-w-11 rounded-pill",
-              )}
+              className="group inline-flex h-8 min-w-8 items-center justify-center rounded-full"
             >
-              {number}
+              <span
+                className={cn(
+                  "inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-[13px] transition-colors duration-hover",
+                  number === page
+                    ? "bg-[var(--brand)] font-bold text-white"
+                    : "text-[var(--text-sub)] group-hover:bg-[var(--brand-tint)] group-hover:text-[var(--brand)]",
+                )}
+              >
+                {number}
+              </span>
             </ReadingLink>
           </li>
         ))}
@@ -72,15 +75,16 @@ export function ArticlePagination({
           {page < totalPages ? (
             <ReadingLink
               href={listUrl(path, page + 1, query)}
-              className={buttonVariants({ variant: "ghost" })}
+              className="inline-flex h-8 items-center px-2 text-[13px] font-bold text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
             >
               下一页
-              <ChevronRight size={16} aria-hidden="true" />
             </ReadingLink>
           ) : (
-            <span aria-disabled="true" className={muted}>
+            <span
+              aria-disabled="true"
+              className="inline-flex h-8 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
+            >
               下一页
-              <ChevronRight size={16} aria-hidden="true" />
             </span>
           )}
         </li>

@@ -1,3 +1,8 @@
+import "@fontsource/noto-sans-sc/400.css";
+import "@fontsource/noto-sans-sc/500.css";
+import "@fontsource/noto-sans-sc/700.css";
+import "@fontsource/noto-serif-sc/600.css";
+import "@fontsource/noto-serif-sc/700.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -13,6 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: publicOrigin(),
     title: { default: site.title, template: `%s | ${site.name}` },
     description: site.description,
+    alternates: {
+      types: {
+        "application/rss+xml": "/rss.xml",
+      },
+    },
     ...(site.logo_url ? { icons: { icon: site.logo_url } } : {}),
   };
 }
