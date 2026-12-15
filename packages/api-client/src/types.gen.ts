@@ -1555,6 +1555,16 @@ export type PostRead = {
 };
 
 /**
+ * PostSlugSuggestInput
+ */
+export type PostSlugSuggestInput = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * PostStatus
  */
 export type PostStatus = 'public' | 'hidden';
@@ -2811,6 +2821,34 @@ export type ResponseModelSiteProfileRead = {
 };
 
 /**
+ * ResponseModel[SlugSuggestion]
+ */
+export type ResponseModelSlugSuggestion = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: SlugSuggestion;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
  * ResponseModel[SystemCapabilitiesRead]
  */
 export type ResponseModelSystemCapabilitiesRead = {
@@ -3467,6 +3505,20 @@ export type SiteSettingPatchIn = {
 };
 
 /**
+ * SlugSuggestion
+ */
+export type SlugSuggestion = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Deduplicated
+     */
+    deduplicated: boolean;
+};
+
+/**
  * StatusUpdateIn
  */
 export type StatusUpdateIn = {
@@ -3739,6 +3791,22 @@ export type TaxonomyRead = {
      * 最近更新时间
      */
     updated_at: string;
+};
+
+/**
+ * TaxonomySlugSuggestInput
+ */
+export type TaxonomySlugSuggestInput = {
+    /**
+     * Name
+     *
+     * 资源名称
+     */
+    name: string;
+    /**
+     * Exclude Id
+     */
+    exclude_id?: string | null;
 };
 
 /**
@@ -6098,6 +6166,55 @@ export type PreviewMarkdownApiV1AdminBlogPreviewPostResponses = {
 
 export type PreviewMarkdownApiV1AdminBlogPreviewPostResponse = PreviewMarkdownApiV1AdminBlogPreviewPostResponses[keyof PreviewMarkdownApiV1AdminBlogPreviewPostResponses];
 
+export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostData = {
+    body: PostSlugSuggestInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/posts/slug-suggest';
+};
+
+export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostError = SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostErrors[keyof SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostErrors];
+
+export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelSlugSuggestion;
+};
+
+export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponse = SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses[keyof SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses];
+
 export type DeletePostsApiV1AdminBlogPostsDeleteBatchPostData = {
     body: PostBatch;
     path?: never;
@@ -6578,6 +6695,55 @@ export type CreateCategoryApiV1AdminBlogCategoriesPostResponses = {
 
 export type CreateCategoryApiV1AdminBlogCategoriesPostResponse = CreateCategoryApiV1AdminBlogCategoriesPostResponses[keyof CreateCategoryApiV1AdminBlogCategoriesPostResponses];
 
+export type SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostData = {
+    body: TaxonomySlugSuggestInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/categories/slug-suggest';
+};
+
+export type SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostError = SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostErrors[keyof SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostErrors];
+
+export type SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelSlugSuggestion;
+};
+
+export type SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostResponse = SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostResponses[keyof SuggestCategorySlugApiV1AdminBlogCategoriesSlugSuggestPostResponses];
+
 export type UpdateCategoryApiV1AdminBlogCategoriesTargetIdPutData = {
     body: TaxonomyUpdate;
     path: {
@@ -6836,6 +7002,55 @@ export type CreateTagApiV1AdminBlogTagsPostResponses = {
 };
 
 export type CreateTagApiV1AdminBlogTagsPostResponse = CreateTagApiV1AdminBlogTagsPostResponses[keyof CreateTagApiV1AdminBlogTagsPostResponses];
+
+export type SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostData = {
+    body: TaxonomySlugSuggestInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/tags/slug-suggest';
+};
+
+export type SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostError = SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostErrors[keyof SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostErrors];
+
+export type SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelSlugSuggestion;
+};
+
+export type SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostResponse = SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostResponses[keyof SuggestTagSlugApiV1AdminBlogTagsSlugSuggestPostResponses];
 
 export type UpdateTagApiV1AdminBlogTagsTargetIdPutData = {
     body: TaxonomyUpdate;

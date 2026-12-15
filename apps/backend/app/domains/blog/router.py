@@ -3,7 +3,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.api.dependencies import BlogServiceDependency, require_admin_csrf, require_permission
+from app.api.dependencies import (
+    BlogServiceDependency,
+    require_admin_csrf,
+    require_any_permission,
+    require_permission,
+)
 from app.core.context import current_request_id
 from app.core.response import ResponseModel, success_response
 from app.domains.admin.permissions import PermissionCode
@@ -17,14 +22,17 @@ from .schemas import (
     PostListQuery,
     PostPage,
     PostRead,
+    PostSlugSuggestInput,
     PostStatusUpdate,
     PostUpdate,
     RevisionInput,
+    SlugSuggestion,
     TaxonomyCreate,
     TaxonomyDelete,
     TaxonomyImpact,
     TaxonomyPage,
     TaxonomyRead,
+    TaxonomySlugSuggestInput,
     TaxonomyTargets,
     TaxonomyUpdate,
 )
@@ -84,6 +92,18 @@ async def preview_markdown(
     payload: MarkdownPreviewInput, service: BlogServiceDependency
 ) -> ResponseModel[MarkdownPreview]:
     return success_response(data=await service.preview(payload.markdown), request_id=current_request_id())
+
+
+@router.post(
+    "/posts/slug-suggest",
+    response_model=ResponseModel[SlugSuggestion],
+    summary="按文章标题提炼关键词并生成当前唯一网址标识",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.POSTS_CREATE))],
+)
+async def suggest_post_slug(
+    payload: PostSlugSuggestInput, service: BlogServiceDependency
+) -> ResponseModel[SlugSuggestion]:
+    return success_response(data=await service.suggest_post_slug(payload), request_id=current_request_id())
 
 
 @router.post(
@@ -213,6 +233,23 @@ async def create_category(payload: TaxonomyCreate, service: BlogServiceDependenc
     )
 
 
+@router.post(
+    "/categories/slug-suggest",
+    response_model=ResponseModel[SlugSuggestion],
+    summary="按分类名称生成当前唯一网址标识",
+    dependencies=[
+        Depends(require_admin_csrf),
+        Depends(require_any_permission(PermissionCode.CATEGORIES_CREATE, PermissionCode.CATEGORIES_UPDATE)),
+    ],
+)
+async def suggest_category_slug(
+    payload: TaxonomySlugSuggestInput, service: BlogServiceDependency
+) -> ResponseModel[SlugSuggestion]:
+    return success_response(
+        data=await service.suggest_taxonomy_slug("categories", payload), request_id=current_request_id()
+    )
+
+
 @router.put(
     "/categories/{target_id}",
     response_model=ResponseModel[TaxonomyRead],
@@ -284,6 +321,21 @@ async def create_tag(payload: TaxonomyCreate, service: BlogServiceDependency) ->
     return success_response(
         data=await service.create_taxonomy("tags", payload), request_id=current_request_id(), message="标签已创建"
     )
+
+
+@router.post(
+    "/tags/slug-suggest",
+    response_model=ResponseModel[SlugSuggestion],
+    summary="按标签名称生成当前唯一网址标识",
+    dependencies=[
+        Depends(require_admin_csrf),
+        Depends(require_any_permission(PermissionCode.TAGS_CREATE, PermissionCode.TAGS_UPDATE)),
+    ],
+)
+async def suggest_tag_slug(
+    payload: TaxonomySlugSuggestInput, service: BlogServiceDependency
+) -> ResponseModel[SlugSuggestion]:
+    return success_response(data=await service.suggest_taxonomy_slug("tags", payload), request_id=current_request_id())
 
 
 @router.put(

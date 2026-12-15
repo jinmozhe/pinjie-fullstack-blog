@@ -1,5 +1,5 @@
 import type { PostCreate, PostRead } from "@pinjie/api-client";
-import { ArrowLeftOutlined, BoldOutlined, CodeOutlined, DeleteOutlined, EyeOutlined, FileImageOutlined, ItalicOutlined, LinkOutlined, OrderedListOutlined, SaveOutlined, UploadOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, BoldOutlined, CodeOutlined, DeleteOutlined, EyeOutlined, FileImageOutlined, ItalicOutlined, LinkOutlined, OrderedListOutlined, SaveOutlined, ThunderboltOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { history, useParams } from "@umijs/max";
 import { Alert, Button, Form, Input, Space, Tabs, Typography, Upload, message } from "antd";
@@ -46,6 +46,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
   const [preview, setPreview] = useState<{ source: string; html: string } | null>(null);
   const submitting = useRef(false);
   const uploadLock = useRef(false);
+  const slugLock = useRef(false);
   const textarea = useRef<ComponentRef<typeof Input.TextArea>>(null);
   const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id } : EMPTY_POST;
   const markdown = Form.useWatch("markdown", form) ?? values.markdown;
@@ -56,10 +57,11 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
     },
   });
   const render = useMutation({ mutationFn: blogApi.preview });
-  const busy = save.isPending || uploading;
+  const suggestSlug = useMutation({ mutationFn: (title: string) => blogApi.suggestPostSlug({ title }) });
+  const busy = save.isPending || uploading || suggestSlug.isPending;
   const allowNavigation = useUnsavedChanges(dirty, busy);
   const submit = async () => {
-    if (submitting.current || uploadLock.current) return;
+    if (submitting.current || uploadLock.current || slugLock.current) return;
     submitting.current = true;
     try {
       const input = await form.validateFields();
@@ -97,6 +99,24 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
     try { const result = await render.mutateAsync(source); setPreview({ source, html: result.html }); }
     catch (error) { message.error(errorMessage(error)); }
   };
+  const generateSlug = async () => {
+    if (initial || slugLock.current || submitting.current || uploadLock.current) return;
+    const title = String(form.getFieldValue("title") ?? "").trim();
+    if (!title) { message.warning("请先输入标题"); return; }
+    slugLock.current = true;
+    try {
+      const result = await suggestSlug.mutateAsync(title);
+      form.setFieldValue("slug", result.slug);
+      setDirty(true);
+      void form.validateFields(["slug"]).catch(() => undefined);
+      if (result.deduplicated) message.info("原标识已存在，已自动生成唯一标识");
+      else message.success("已自动生成网址标识");
+    } catch (error) {
+      message.error(errorMessage(error));
+    } finally {
+      slugLock.current = false;
+    }
+  };
   if (initial?.deleted_at) return <PageFrame title="文章编辑" description="回收站文章不能直接编辑。"><Alert type="warning" title="请先到回收站恢复文章" /></PageFrame>;
   return <PageFrame title={initial ? "编辑文章" : "写文章"}
     description={initial ? `当前${initial.status === "public" ? "公开" : "隐藏"}，保存立即生效并保持此状态。首次发布：${formatBlogTime(initial.published_at)}。` : "填写完成后点击发布才会保存到服务器。未保存内容仅保留在当前页面。"}
@@ -106,7 +126,15 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
       <div className="blog-editor-grid">
         <div>
           <Form.Item name="title" label="标题" rules={[{ required: true, whitespace: true, message: "请输入标题" }]}><Input maxLength={200} showCount /></Form.Item>
-          <Form.Item name="slug" label="文章网址标识" extra="标题修改不会改变网址，发布后不可修改。" rules={[{ required: true }, { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: "使用小写字母、数字和连字符" }]}><Input addonBefore="/posts/" disabled={Boolean(initial) || busy} maxLength={120} placeholder="my-first-post" /></Form.Item>
+          <Form.Item name="slug" label="文章网址标识" extra="支持手动输入或按标题自动生成；标题修改不会自动改变网址，发布后不可修改。" rules={[{ required: true }, { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: "使用小写字母、数字和连字符" }]}>
+            <Input
+              addonBefore="/posts/"
+              addonAfter={!initial ? <Button type="link" size="small" className="blog-slug-generate-btn" icon={<ThunderboltOutlined />} loading={suggestSlug.isPending} disabled={busy} onClick={() => void generateSlug()}>自动生成</Button> : undefined}
+              disabled={Boolean(initial) || busy}
+              maxLength={120}
+              placeholder="my-first-post"
+            />
+          </Form.Item>
           <Form.Item name="summary" label="摘要"><Input.TextArea rows={2} maxLength={500} showCount /></Form.Item>
           <Tabs activeKey={tab} onChange={(value) => { setTab(value); if (value === "preview") void refreshPreview(); }} items={[
             { key: "write", label: "Markdown 编辑", forceRender: true, children: <>

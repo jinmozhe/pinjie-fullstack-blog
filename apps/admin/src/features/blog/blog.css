@@ -25,6 +25,7 @@
 .blog-cover img { width: 100%; aspect-ratio: 2.35 / 1; object-fit: cover; border-radius: 6px; display: block; margin-bottom: 8px; }
 .blog-media-tips { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.65; }
 .blog-media-tips li + li { margin-top: 4px; }
+.blog-slug-generate-btn { height: 22px; padding-inline: 2px; }
 @media (max-width: 900px) {
   .blog-editor-grid { grid-template-columns: minmax(0, 1fr); }
   .blog-filters > .ant-select, .blog-filters > .blog-taxonomy-select { min-width: 0; flex: 1 1 150px; }

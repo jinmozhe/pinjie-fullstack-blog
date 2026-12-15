@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal, cast
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -10,6 +10,12 @@ from app.db.models import Category, Post, PostAsset, PostTag, Tag
 
 TaxonomyModel = Category | Tag
 TaxonomyName = Literal["categories", "tags"]
+SlugTargetName = Literal["posts", "categories", "tags"]
+
+
+def _escape_like(value: str) -> str:
+    """转义 LIKE 通配符，防止下划线或百分号被数据库当作模糊匹配。"""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class BlogRepository:
@@ -130,3 +136,22 @@ class BlogRepository:
         await self.session.flush()
         model = Category if kind == "categories" else Tag
         await self.session.execute(delete(model).where(model.id.in_(ids)))
+
+    async def existing_slugs(
+        self,
+        target: SlugTargetName,
+        *,
+        exact_candidates: list[str],
+        prefix: str,
+        exclude_id: uuid.UUID | None = None,
+    ) -> set[str]:
+        """单次查询目标表中可能与候选或递增后缀冲突的网址标识，文章查询包含回收站记录。"""
+        model: type[Post] | type[Category] | type[Tag] = (
+            Post if target == "posts" else Category if target == "categories" else Tag
+        )
+        pattern = f"{_escape_like(prefix)}%"
+        condition = or_(model.slug.in_(exact_candidates), model.slug.like(pattern, escape="\\"))
+        query = select(model.slug).where(condition)
+        if exclude_id is not None:
+            query = query.where(model.id != exclude_id)
+        return set(await self.session.scalars(query))

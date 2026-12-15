@@ -81,4 +81,39 @@ describe("博客写作", () => {
     expect(formatBlogTime("2026-09-08T16:30:00Z")).toContain("2026年9月9日");
     expect(formatBlogTime("2026-09-08T16:30:00Z")).toContain("00:30");
   });
+
+  it("写文章页点击自动生成可直接覆盖现有网址标识", async () => {
+    emptyTaxonomy();
+    server.use(
+      http.post(`${base}/posts/slug-suggest`, async ({ request }) => {
+        const body = await request.json() as { title: string };
+        expect(body.title).toBe("FastAPI 异步实践");
+        return envelope({ slug: "fastapi-yibu-shijian", deduplicated: false });
+      }),
+    );
+    mount(<PostEditorPage />);
+    fireEvent.change(screen.getByLabelText("标题"), { target: { value: "FastAPI 异步实践" } });
+    fireEvent.change(screen.getByLabelText("文章网址标识"), { target: { value: "old-slug" } });
+    fireEvent.click(screen.getByRole("button", { name: /自动生成/ }));
+    await waitFor(() => expect(screen.getByLabelText("文章网址标识")).toHaveValue("fastapi-yibu-shijian"));
+  });
+
+  it("分类编辑弹窗自动生成网址标识时排除自身并覆盖现有值", async () => {
+    let captured: { name?: string; exclude_id?: string | null } | null = null;
+    server.use(
+      http.get(`${base}/categories`, () => envelope({ items: [category], page: 1, page_size: 20, total: 1, total_pages: 1 })),
+      http.post(`${base}/categories/slug-suggest`, async ({ request }) => {
+        captured = await request.json() as { name?: string; exclude_id?: string | null };
+        return envelope({ slug: "jishusuibi", deduplicated: false });
+      }),
+    );
+    mount(<TaxonomyPage kind="categories" />);
+    await screen.findByText("日常");
+    fireEvent.click(screen.getByRole("button", { name: /编辑/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("名称"), { target: { value: "技术随笔" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /自动生成/ }));
+    await waitFor(() => expect(within(dialog).getByLabelText("网址标识")).toHaveValue("jishusuibi"));
+    expect(captured).toEqual({ name: "技术随笔", exclude_id: category.id });
+  });
 });

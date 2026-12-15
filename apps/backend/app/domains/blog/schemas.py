@@ -178,3 +178,33 @@ class MarkdownPreviewInput(BlogInput):
 
 class MarkdownPreview(BlogInput):
     html: str
+
+
+class PostSlugSuggestInput(BlogInput):
+    title: str = Field(min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def nonblank_title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("标题不能为空")
+        return stripped
+
+
+class TaxonomySlugSuggestInput(BlogInput):
+    name: str = Field(min_length=1, max_length=80)
+    exclude_id: uuid.UUID | None = None
+
+    @field_validator("name")
+    @classmethod
+    def nonblank_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("名称不能为空")
+        return stripped
+
+
+class SlugSuggestion(BlogInput):
+    slug: Slug
+    deduplicated: bool

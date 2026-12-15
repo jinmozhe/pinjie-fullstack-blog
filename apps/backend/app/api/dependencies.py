@@ -541,6 +541,18 @@ def require_permission(code: PermissionCode) -> Callable[[CurrentAdmin], Awaitab
     return dependency
 
 
+def require_any_permission(*codes: PermissionCode) -> Callable[[CurrentAdmin], Awaitable[CurrentAdmin]]:
+    """要求当前管理员至少具备给定权限之一，适用于新建与编辑共用同一辅助端点的场景。"""
+    allowed = frozenset(code.value for code in codes)
+
+    async def dependency(current: Annotated[CurrentAdmin, Depends(get_current_admin)]) -> CurrentAdmin:
+        if current.permissions.isdisjoint(allowed):
+            raise AppException(status_code=403, code=ErrorCode.PERMISSION_DENIED, message="权限不足")
+        return current
+
+    return dependency
+
+
 __all__ = [
     "CurrentAdmin",
     "CurrentUser",
@@ -563,6 +575,7 @@ __all__ = [
     "require_admin_csrf_pair",
     "require_admin_access_token",
     "require_admin_origin",
+    "require_any_permission",
     "require_permission",
     "require_web_csrf",
     "require_web_csrf_pair",

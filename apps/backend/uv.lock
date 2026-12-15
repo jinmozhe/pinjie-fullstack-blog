@@ -457,6 +457,21 @@ wheels = [
 ]
 
 [[package]]
+name = "jieba-pyfast"
+version = "4.0.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/25/48/2ccd7c7645bc0f314e2c51253b97a634c2b4b0a775a16ab2a2f07fc6118c/jieba_pyfast-4.0.1-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:64c4afadf1c8ad4f59f5bb27e8d3869f7b6732feff0838ee0bae0519a895e5ce", size = 2242720, upload-time = "2026-10-23T08:15:02.383Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/1c/9a8bc4c4eb99a2bfaa6b7344b6b5fefa1b5d54175d2d5e4c236c910799dd/jieba_pyfast-4.0.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:22debe87cd6c725c503d5050fea3315292c445444cee811f5c314f8239f80874", size = 2242842, upload-time = "2026-10-23T08:15:03.649Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/20/bdad44b711019a94ea7cb1cf11f8aa15f3b0a41c9d7f652bce6cdb1a320f/jieba_pyfast-4.0.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a37b2bb684d50b9a3bc1a950fa579cbbf466bb5cfbc4c5c0d1aa88b6e1ec67bd", size = 2281885, upload-time = "2026-10-23T08:15:05.215Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/d9/c3877d42007e2d9cfca2b1a9309f2f6560dd01f9403cbc56b481d2b8603a/jieba_pyfast-4.0.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0fff891bff688e65aa305ea10ce4bb77759dacb25688b53cfb26df2241704eb1", size = 2281827, upload-time = "2026-10-23T08:15:06.575Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/a7/b26bcf3f0f1f102510d966a71034b4dbab98b6158da24ab4096817fbca1d/jieba_pyfast-4.0.1-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:dd646ffa58b58a599859433c1144459cd1e1a567c2ade7b86dc6e4bdade40bea", size = 2279888, upload-time = "2026-10-23T08:15:08.197Z" },
+    { url = "https://files.pythonhosted.org/packages/63/8d/bb5b3e196314ef930e7ab79f82b76b6537fb75cfb5f2eef8c4123c682389/jieba_pyfast-4.0.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:83b486bebf8be5675f20d7e2333d79b608ee79d76ae2fb3ecdf9dbd296e2953e", size = 2280356, upload-time = "2026-10-23T08:15:09.496Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/76/ed3f36aee9c922107ef07e1b216cd91a5924a79315028b7ee4824bc16e29/jieba_pyfast-4.0.1-cp314-cp314-win32.whl", hash = "sha256:298604907b9bb5c54ddbcecdb675186e4cf19685bdf35b12756b8778671eb252", size = 2360698, upload-time = "2026-10-23T08:15:10.734Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/c0/e8e912ae1ceb211b75b37adbccde0150054c46f5c838fff2ff6a889deff7/jieba_pyfast-4.0.1-cp314-cp314-win_amd64.whl", hash = "sha256:3ad8305f64698c20063d01e9d366d0063102471d42c9ccf77f543986a07b193f", size = 2362942, upload-time = "2026-10-23T08:15:12.265Z" },
+]
+
+[[package]]
 name = "librt"
 version = "0.15.0"
 source = { registry = "https://pypi.org/simple" }
@@ -683,6 +698,7 @@ dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },
     { name = "fastapi" },
+    { name = "jieba-pyfast" },
     { name = "loguru" },
     { name = "markdown-it-py" },
     { name = "orjson" },
@@ -690,6 +706,7 @@ dependencies = [
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
+    { name = "pypinyin" },
     { name = "python-multipart" },
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -715,6 +732,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.16.0" },
     { name = "asyncpg", specifier = ">=0.30.0" },
     { name = "fastapi", specifier = ">=0.116.0" },
+    { name = "jieba-pyfast", specifier = ">=4.0.1" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "markdown-it-py", specifier = "==4.2.0" },
     { name = "orjson", specifier = ">=3.11.0" },
@@ -722,6 +740,7 @@ requires-dist = [
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3,<1" },
     { name = "pydantic-settings", specifier = ">=2.10.0" },
     { name = "pyjwt", specifier = ">=2.13,<3" },
+    { name = "pypinyin", specifier = ">=0.55.0" },
     { name = "python-multipart", specifier = ">=0.0.20,<1" },
     { name = "redis", specifier = ">=6.4.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.43" },
@@ -860,6 +879,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/3b/81/58d0ac84e1ef3a3843791d6954d94c0b33d526c75eeb1efbce9d0a4c4077/pyjwt-2.13.0.tar.gz", hash = "sha256:41571c89ca91598c79e8ef18a2d07367d4810fbbd6f637794879baf1b7703423", size = 107515, upload-time = "2026-05-21T19:54:36.618Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a3/5e/ecf12fdb62546d64385c158514e9b2b671f7832108ef2ecd2020ce0af2d1/pyjwt-2.13.0-py3-none-any.whl", hash = "sha256:66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728", size = 31274, upload-time = "2026-05-21T19:54:35.362Z" },
+]
+
+[[package]]
+name = "pypinyin"
+version = "0.55.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b4/a4/784cf98c09e0dc22776b0d7d8a4a5b761218bcae4608c2416ce1e167c8af/pypinyin-0.55.0.tar.gz", hash = "sha256:b5711b3a0c6f76e67408ec6b2e3c4987a3a806b7c528076e7c7b86fcf0eaa66b", size = 839836, upload-time = "2025-07-20T12:01:50.657Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b9/7b/4cabc76fcc21c3c7d5c671d8783984d30ac9d3bb387c4ba784fca3cdfa3a/pypinyin-0.55.0-py2.py3-none-any.whl", hash = "sha256:d53b1e8ad2cdb815fb2cb604ed3123372f5a28c6f447571244aca36fc62a286f", size = 840203, upload-time = "2025-07-20T12:01:48.535Z" },
 ]
 
 [[package]]
