@@ -12,7 +12,12 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("uploader_type IN ('admin', 'user', 'system')", name="ck_assets_uploader_type"),
         CheckConstraint("storage_driver IN ('local')", name="ck_assets_storage_driver"),
         CheckConstraint("file_size > 0", name="ck_assets_file_size_positive"),
+        CheckConstraint(
+            "thumb_file_size IS NULL OR thumb_file_size > 0",
+            name="ck_assets_thumb_file_size_positive",
+        ),
         CheckConstraint("char_length(file_hash) = 64", name="ck_assets_file_hash_length"),
+        UniqueConstraint("thumb_file_key", name="uq_assets_thumb_file_key"),
         UniqueConstraint(
             "uploader_type",
             "uploader_id",
@@ -35,6 +40,15 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False, comment="文件字节数")
     file_hash: Mapped[str] = mapped_column(String(64), nullable=False, comment="SHA-256 内容哈希")
     url: Mapped[str] = mapped_column(String(1000), nullable=False, comment="公开访问 URL 或站内路径")
+    thumb_file_key: Mapped[str | None] = mapped_column(
+        String(500), nullable=True, default=None, comment="缩略图存储相对文件键"
+    )
+    thumb_url: Mapped[str | None] = mapped_column(
+        String(1000), nullable=True, default=None, comment="缩略图公开访问 URL 或站内路径"
+    )
+    thumb_file_size: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True, default=None, comment="缩略图文件字节数"
+    )
     scene: Mapped[str] = mapped_column(String(50), nullable=False, comment="受控文件使用场景")
 
 

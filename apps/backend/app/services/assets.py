@@ -46,14 +46,15 @@ class ScenePolicy:
 
 
 _IMAGE_MIMES = frozenset({"image/jpeg", "image/png", "image/webp"})
+_ARTICLE_GIF_MAX_BYTES = 5 * 1024 * 1024
 _SCENE_POLICIES = {
-    UploadScene.AVATAR: ScenePolicy(2 * 1024 * 1024, frozenset({"jpg", "jpeg", "png", "webp"}), _IMAGE_MIMES),
+    UploadScene.AVATAR: ScenePolicy(10 * 1024 * 1024, frozenset({"jpg", "jpeg", "png", "webp"}), _IMAGE_MIMES),
     UploadScene.ARTICLE: ScenePolicy(
-        5 * 1024 * 1024,
+        20 * 1024 * 1024,
         frozenset({"jpg", "jpeg", "png", "webp", "gif"}),
         _IMAGE_MIMES | {"image/gif"},
     ),
-    UploadScene.PRODUCT: ScenePolicy(10 * 1024 * 1024, frozenset({"jpg", "jpeg", "png", "webp"}), _IMAGE_MIMES),
+    UploadScene.PRODUCT: ScenePolicy(20 * 1024 * 1024, frozenset({"jpg", "jpeg", "png", "webp"}), _IMAGE_MIMES),
     UploadScene.DOCUMENT: ScenePolicy(
         30 * 1024 * 1024,
         frozenset({"pdf", "doc", "docx", "xls", "xlsx"}),
@@ -69,6 +70,26 @@ _SCENE_POLICIES = {
     ),
 }
 _USER_SCENES = frozenset({UploadScene.AVATAR, UploadScene.ATTACHMENT, UploadScene.TEMP})
+_SCENE_IMAGE_PROFILES: dict[UploadScene, str] = {
+    UploadScene.AVATAR: "avatar",
+    UploadScene.ARTICLE: "article",
+    UploadScene.PRODUCT: "product",
+}
+_IMAGE_STAGE_ERROR_MESSAGES: dict[str, tuple[int, ErrorCode, str]] = {
+    "file_too_large": (413, ErrorCode.ASSET_FILE_TOO_LARGE, "文件大小超过场景限制"),
+    "image_decode_busy": (503, ErrorCode.ASSET_STORAGE_FAILED, "图片处理繁忙，请稍后重试"),
+    "animated_image_not_allowed": (
+        422,
+        ErrorCode.ASSET_TYPE_NOT_ALLOWED,
+        "当前图片格式仅支持静态图片，不支持动图",
+    ),
+    "image_budget_exceeded": (
+        422,
+        ErrorCode.ASSET_TYPE_NOT_ALLOWED,
+        "图片细节过于复杂，压缩后仍超过体积预算，请适当裁剪后重试",
+    ),
+    "image_resource_limit": (422, ErrorCode.ASSET_TYPE_NOT_ALLOWED, "图片像素尺寸超过安全处理上限"),
+}
 
 
 class AssetService:
@@ -106,15 +127,24 @@ class AssetService:
                 code=ErrorCode.ASSET_TYPE_NOT_ALLOWED,
                 message="文件扩展名不在允许范围内",
             )
-        max_bytes = min(policy.max_bytes, self._settings.upload_max_file_size_mb * 1024 * 1024)
+        scene_limit = (
+            _ARTICLE_GIF_MAX_BYTES if scene == UploadScene.ARTICLE and extension == "gif" else policy.max_bytes
+        )
+        max_bytes = min(scene_limit, self._settings.upload_max_file_size_mb * 1024 * 1024)
+        image_profile = _SCENE_IMAGE_PROFILES.get(scene)
         try:
-            staged = await self._storage.stage(source, extension=extension, max_bytes=max_bytes)
+            staged = await self._storage.stage(
+                source,
+                extension=extension,
+                max_bytes=max_bytes,
+                image_profile=image_profile,
+            )
         except ValueError as exc:
-            code = ErrorCode.ASSET_FILE_TOO_LARGE if str(exc) == "file_too_large" else ErrorCode.ASSET_TYPE_NOT_ALLOWED
-            message = "文件大小超过场景限制" if code == ErrorCode.ASSET_FILE_TOO_LARGE else "文件内容与声明类型不匹配"
-            raise AppException(
-                status_code=413 if code == ErrorCode.ASSET_FILE_TOO_LARGE else 422, code=code, message=message
-            ) from exc
+            status_code, code, message = _IMAGE_STAGE_ERROR_MESSAGES.get(
+                str(exc),
+                (422, ErrorCode.ASSET_TYPE_NOT_ALLOWED, "文件内容与声明类型不匹配"),
+            )
+            raise AppException(status_code=status_code, code=code, message=message) from exc
         except OSError as exc:
             raise AppException(
                 status_code=503, code=ErrorCode.ASSET_STORAGE_FAILED, message="文件存储暂时不可用"
@@ -139,16 +169,32 @@ class AssetService:
                 status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="资产服务暂时不可用"
             ) from exc
         if duplicate is not None:
-            if await self._storage.exists(duplicate.file_key):
+            primary_exists = await self._storage.exists(duplicate.file_key)
+            thumb_needed = duplicate.thumb_file_key is not None and not await self._storage.exists(
+                duplicate.thumb_file_key
+            )
+            if primary_exists and not thumb_needed:
                 await self._storage.discard(staged)
             else:
-                await self._commit_staged(staged, duplicate.file_key)
+                await self._commit_staged(
+                    staged,
+                    duplicate.file_key,
+                    thumb_file_key=duplicate.thumb_file_key if thumb_needed else None,
+                )
             return AssetRead.model_validate(duplicate)
 
         asset_id = new_uuid7()
         date_bucket = datetime.now(UTC).strftime("%Y%m%d")
-        file_key = f"{scene.value}/{date_bucket}/{staged.file_hash[:16]}_{asset_id.hex[:12]}.{extension}"
+        base_prefix = f"{scene.value}/{date_bucket}/{staged.file_hash[:16]}_{asset_id.hex[:12]}"
+        file_key = f"{base_prefix}.{staged.extension}"
         url = f"{self._settings.upload_base_url}/{file_key}"
+        thumb_file_key: str | None = None
+        thumb_url: str | None = None
+        thumb_file_size: int | None = None
+        if staged.thumbnail is not None:
+            thumb_file_key = f"{base_prefix}_thumb.webp"
+            thumb_url = f"{self._settings.upload_base_url}/{thumb_file_key}"
+            thumb_file_size = staged.thumbnail.file_size
         asset = Asset(
             id=asset_id,
             uploader_type=uploader.type.value,
@@ -160,15 +206,18 @@ class AssetService:
             file_size=staged.file_size,
             file_hash=staged.file_hash,
             url=url,
+            thumb_file_key=thumb_file_key,
+            thumb_url=thumb_url,
+            thumb_file_size=thumb_file_size,
             scene=scene.value,
         )
-        await self._commit_staged(staged, file_key)
+        await self._commit_staged(staged, file_key, thumb_file_key=thumb_file_key)
         try:
             async with transaction_scope(self._session):
                 self._assets.add(asset)
                 await self._session.flush()
         except IntegrityError as exc:
-            await self._delete_committed_file(file_key)
+            await self._delete_committed_files(file_key, thumb_file_key)
             duplicate = await self._assets.find_duplicate(
                 uploader_type=uploader.type.value,
                 uploader_id=uploader.id,
@@ -179,7 +228,7 @@ class AssetService:
                 return AssetRead.model_validate(duplicate)
             raise AppException(status_code=409, code=ErrorCode.STATE_CONFLICT, message="相同资产已存在") from exc
         except SQLAlchemyError as exc:
-            await self._delete_committed_file(file_key)
+            await self._delete_committed_files(file_key, thumb_file_key)
             raise AppException(
                 status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="资产服务暂时不可用"
             ) from exc
@@ -267,15 +316,19 @@ class AssetService:
                         status_code=409, code=ErrorCode.STATE_CONFLICT, message="头像资产正在被使用，无法删除"
                     )
             for asset in assets:
-                try:
-                    deletion = await self._storage.stage_delete(asset.file_key)
-                except OSError as exc:
-                    raise AppException(
-                        status_code=503,
-                        code=ErrorCode.ASSET_STORAGE_FAILED,
-                        message="文件存储暂时不可用",
-                    ) from exc
-                deletions.append((asset.id, deletion))
+                keys_to_delete = [asset.file_key]
+                if asset.thumb_file_key is not None:
+                    keys_to_delete.append(asset.thumb_file_key)
+                for key in keys_to_delete:
+                    try:
+                        deletion = await self._storage.stage_delete(key)
+                    except OSError as exc:
+                        raise AppException(
+                            status_code=503,
+                            code=ErrorCode.ASSET_STORAGE_FAILED,
+                            message="文件存储暂时不可用",
+                        ) from exc
+                    deletions.append((asset.id, deletion))
             for asset in assets:
                 await self._assets.delete(asset)
             return AssetBulkDeleteResult(
@@ -357,21 +410,24 @@ class AssetService:
             raise AppException(status_code=422, code=ErrorCode.ASSET_TYPE_NOT_ALLOWED, message="文件扩展名无效")
         return name, suffix
 
-    async def _commit_staged(self, staged: StagedFile, file_key: str) -> None:
+    async def _commit_staged(self, staged: StagedFile, file_key: str, *, thumb_file_key: str | None = None) -> None:
         try:
-            await self._storage.commit(staged, file_key=file_key)
+            await self._storage.commit(staged, file_key=file_key, thumb_file_key=thumb_file_key)
         except OSError as exc:
             await self._storage.discard(staged)
             raise AppException(
                 status_code=503, code=ErrorCode.ASSET_STORAGE_FAILED, message="文件存储暂时不可用"
             ) from exc
 
-    async def _delete_committed_file(self, file_key: str) -> None:
-        try:
-            deletion = await self._storage.stage_delete(file_key)
-            await self._storage.purge(deletion)
-        except OSError as exc:
-            logger.bind(file_key=file_key).opt(exception=exc).critical("failed to compensate committed asset file")
+    async def _delete_committed_files(self, file_key: str, thumb_file_key: str | None = None) -> None:
+        for key in (file_key, thumb_file_key):
+            if key is None:
+                continue
+            try:
+                deletion = await self._storage.stage_delete(key)
+                await self._storage.purge(deletion)
+            except OSError as exc:
+                logger.bind(file_key=key).opt(exception=exc).critical("failed to compensate committed asset file")
 
 
 async def resolve_admin_avatar(*, session: AsyncSession, settings: Settings, avatar: str | None) -> str | None:

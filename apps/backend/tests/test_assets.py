@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from PIL import Image
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
@@ -28,7 +29,14 @@ from app.services.security_events import AuditCoordinator
 from app.services.storage import LocalStorageProvider, StagedDeletion
 from tests.conftest import TEST_SECRETS
 
-_PNG = b"\x89PNG\r\n\x1a\n" + b"asset-test-content"
+
+def _png_bytes(color: str = "navy", size: tuple[int, int] = (32, 32)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, color=color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+_PNG = _png_bytes()
 
 
 def _zip_content(*names: str) -> bytes:
@@ -148,8 +156,18 @@ async def test_asset_bulk_delete_restores_staged_files_when_later_staging_fails(
     service = _asset_delete_service(
         storage=storage,
         assets=[
-            SimpleNamespace(id=first_id, file_key=first_deletion.file_key, url="/static/uploads/product/one.png"),
-            SimpleNamespace(id=second_id, file_key="product/two.png", url="/static/uploads/product/two.png"),
+            SimpleNamespace(
+                id=first_id,
+                file_key=first_deletion.file_key,
+                thumb_file_key=None,
+                url="/static/uploads/product/one.png",
+            ),
+            SimpleNamespace(
+                id=second_id,
+                file_key="product/two.png",
+                thumb_file_key=None,
+                url="/static/uploads/product/two.png",
+            ),
         ],
     )
     monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
@@ -168,7 +186,14 @@ async def test_asset_delete_rejects_assets_referenced_by_avatar(monkeypatch) -> 
     storage = AsyncMock()
     service = _asset_delete_service(
         storage=storage,
-        assets=[SimpleNamespace(id=asset_id, file_key="avatar/used.png", url="/static/uploads/avatar/used.png")],
+        assets=[
+            SimpleNamespace(
+                id=asset_id,
+                file_key="avatar/used.png",
+                thumb_file_key=None,
+                url="/static/uploads/avatar/used.png",
+            )
+        ],
     )
     service._assets.is_referenced_by_avatar.return_value = True
     monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
@@ -193,8 +218,18 @@ async def test_asset_bulk_delete_restores_in_reverse_order_when_database_commit_
     service = _asset_delete_service(
         storage=storage,
         assets=[
-            SimpleNamespace(id=first_id, file_key=first_deletion.file_key, url="/static/uploads/product/one.png"),
-            SimpleNamespace(id=second_id, file_key=second_deletion.file_key, url="/static/uploads/product/two.png"),
+            SimpleNamespace(
+                id=first_id,
+                file_key=first_deletion.file_key,
+                thumb_file_key=None,
+                url="/static/uploads/product/one.png",
+            ),
+            SimpleNamespace(
+                id=second_id,
+                file_key=second_deletion.file_key,
+                thumb_file_key=None,
+                url="/static/uploads/product/two.png",
+            ),
         ],
     )
 
@@ -220,8 +255,18 @@ async def test_asset_bulk_delete_reports_manual_review_when_restore_fails(monkey
     service = _asset_delete_service(
         storage=storage,
         assets=[
-            SimpleNamespace(id=first_id, file_key=first_deletion.file_key, url="/static/uploads/product/one.png"),
-            SimpleNamespace(id=uuid.uuid7(), file_key="product/two.png", url="/static/uploads/product/two.png"),
+            SimpleNamespace(
+                id=first_id,
+                file_key=first_deletion.file_key,
+                thumb_file_key=None,
+                url="/static/uploads/product/one.png",
+            ),
+            SimpleNamespace(
+                id=uuid.uuid7(),
+                file_key="product/two.png",
+                thumb_file_key=None,
+                url="/static/uploads/product/two.png",
+            ),
         ],
     )
     monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
@@ -244,7 +289,14 @@ async def test_asset_bulk_delete_keeps_committed_result_when_trash_purge_fails(m
     storage.purge.side_effect = OSError("purge failed")
     service = _asset_delete_service(
         storage=storage,
-        assets=[SimpleNamespace(id=asset_id, file_key=deletion.file_key, url="/static/uploads/product/one.png")],
+        assets=[
+            SimpleNamespace(
+                id=asset_id,
+                file_key=deletion.file_key,
+                thumb_file_key=None,
+                url="/static/uploads/product/one.png",
+            )
+        ],
     )
     monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
 
@@ -470,7 +522,7 @@ async def test_asset_service_maps_invalid_uploads_to_public_errors(tmp_path: Pat
 
             with pytest.raises(AppException) as oversized_exc:
                 await service.upload(
-                    source=io.BytesIO(_PNG + b"x" * (2 * 1024 * 1024)),
+                    source=io.BytesIO(_PNG + b"x" * (10 * 1024 * 1024)),
                     original_name="avatar.png",
                     scene=UploadScene.AVATAR,
                     uploader=uploader,
@@ -541,10 +593,13 @@ async def test_asset_upload_deduplicates_and_audited_delete_uses_real_postgres(t
             )
             asset_id = created.id
             assert duplicate.id == created.id
-            assert created.mime_type == "image/png"
+            assert created.mime_type == "image/webp"
             assert created.file_key.startswith("avatar/")
+            assert created.file_key.endswith(".webp")
             assert created.url.startswith("/static/uploads/avatar/")
-            assert (settings.upload_local_root / created.file_key).read_bytes() == _PNG
+            stored_bytes = (settings.upload_local_root / created.file_key).read_bytes()
+            assert stored_bytes.startswith(b"RIFF")
+            assert stored_bytes[8:12] == b"WEBP"
 
             (settings.upload_local_root / created.file_key).unlink()
             repaired = await service.upload(
@@ -554,7 +609,7 @@ async def test_asset_upload_deduplicates_and_audited_delete_uses_real_postgres(t
                 uploader=uploader,
             )
             assert repaired.id == created.id
-            assert (settings.upload_local_root / created.file_key).read_bytes() == _PNG
+            assert (settings.upload_local_root / created.file_key).read_bytes() == stored_bytes
 
             page = await service.list(page=1, page_size=20)
             assert any(item.id == created.id for item in page.items)
@@ -602,13 +657,13 @@ async def test_asset_bulk_delete_filters_and_rejects_partial_targets(tmp_path: P
                 metadata=_metadata(),
             )
             first = await service.upload(
-                source=io.BytesIO(_PNG + b"-bulk-one"),
+                source=io.BytesIO(_png_bytes("red")),
                 original_name="batch-one.png",
                 scene=UploadScene.AVATAR,
                 uploader=uploader,
             )
             second = await service.upload(
-                source=io.BytesIO(_PNG + b"-bulk-two"),
+                source=io.BytesIO(_png_bytes("blue")),
                 original_name="batch-two.png",
                 scene=UploadScene.AVATAR,
                 uploader=uploader,

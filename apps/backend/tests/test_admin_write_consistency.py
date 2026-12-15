@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from PIL import Image
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -126,8 +127,10 @@ async def avatar_asset(admin_database, tmp_path):
             storage=storage,
             metadata=_metadata(),
         )
+        buffer = io.BytesIO()
+        Image.new("RGB", (32, 32), color="navy").save(buffer, format="PNG")
         asset = await service.upload(
-            source=io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"test-only-image"),
+            source=io.BytesIO(buffer.getvalue()),
             original_name="avatar.png",
             scene=UploadScene.AVATAR,
             uploader=AssetUploader(type=UploaderType.ADMIN, id=database.actor_id),

@@ -46,7 +46,7 @@ class PublicBlogService:
         category_map = {row.id: PublicTaxonomy(name=row.name, slug=row.slug) for row in categories}
         tags = await self._content.tags_for_posts([p.id for p in posts])
         covers = await self._assets.get_many([p.cover_asset_id for p in posts if p.cover_asset_id])
-        cover_map = {row.id: row.url for row in covers}
+        cover_map = {row.id: (row.url, row.thumb_url) for row in covers}
         return [
             PublicPostSummary(
                 title=post.title,
@@ -54,7 +54,12 @@ class PublicBlogService:
                 summary=post.summary,
                 category=category_map.get(post.category_id) if post.category_id else None,
                 tags=[PublicTaxonomy(name=tag.name, slug=tag.slug) for tag in tags.get(post.id, [])],
-                cover_url=cover_map.get(post.cover_asset_id) if post.cover_asset_id else None,
+                cover_url=cover_map[post.cover_asset_id][0]
+                if post.cover_asset_id and post.cover_asset_id in cover_map
+                else None,
+                cover_thumb_url=cover_map[post.cover_asset_id][1]
+                if post.cover_asset_id and post.cover_asset_id in cover_map
+                else None,
                 published_at=post.published_at,
                 updated_at=post.updated_at,
             )

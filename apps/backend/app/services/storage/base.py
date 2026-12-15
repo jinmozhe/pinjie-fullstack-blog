@@ -5,11 +5,19 @@ from typing import BinaryIO, Protocol
 
 
 @dataclass(frozen=True, slots=True)
+class StagedThumbnail:
+    token: str
+    file_size: int
+
+
+@dataclass(frozen=True, slots=True)
 class StagedFile:
     token: str
     file_size: int
     file_hash: str
     mime_type: str
+    extension: str
+    thumbnail: StagedThumbnail | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,9 +29,16 @@ class StagedDeletion:
 class StorageProvider(Protocol):
     driver: str
 
-    async def stage(self, source: BinaryIO, *, extension: str, max_bytes: int) -> StagedFile: ...
+    async def stage(
+        self,
+        source: BinaryIO,
+        *,
+        extension: str,
+        max_bytes: int,
+        image_profile: str | None = None,
+    ) -> StagedFile: ...
 
-    async def commit(self, staged: StagedFile, *, file_key: str) -> None: ...
+    async def commit(self, staged: StagedFile, *, file_key: str, thumb_file_key: str | None = None) -> None: ...
 
     async def discard(self, staged: StagedFile) -> None: ...
 
@@ -36,4 +51,4 @@ class StorageProvider(Protocol):
     async def purge(self, deletion: StagedDeletion) -> None: ...
 
 
-__all__ = ["StagedDeletion", "StagedFile", "StorageProvider"]
+__all__ = ["StagedDeletion", "StagedFile", "StagedThumbnail", "StorageProvider"]

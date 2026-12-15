@@ -237,6 +237,9 @@ async def test_system_settings_updates_values_and_enforces_revision(tmp_path: Pa
     ("storage_error", "status_code", "error_code"),
     [
         (ValueError("file_too_large"), 413, ErrorCode.ASSET_FILE_TOO_LARGE),
+        (ValueError("animated_image_not_allowed"), 422, ErrorCode.SETTINGS_MEDIA_INVALID),
+        (ValueError("image_resource_limit"), 422, ErrorCode.SETTINGS_MEDIA_INVALID),
+        (ValueError("image_budget_exceeded"), 422, ErrorCode.SETTINGS_MEDIA_INVALID),
         (ValueError("invalid_image"), 422, ErrorCode.SETTINGS_MEDIA_INVALID),
         (OSError("storage unavailable"), 503, ErrorCode.ASSET_STORAGE_FAILED),
     ],

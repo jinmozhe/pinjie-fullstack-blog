@@ -58,12 +58,12 @@ GET/PATCH /api/v1/admin/settings/registration
 
 站点 LOGO 约束：
 
-- 最大 2 MiB、最长边 4096、最多 1600 万像素。
-- 只允许单帧 PNG、JPEG、WebP；JPEG 统一使用 `.jpg`。
+- 原图最大 10 MiB，解码上限为最长边 12000 像素、总像素 5000 万。
+- 只允许单帧 PNG、JPEG、WebP，上传后自动固化 EXIF 方向、规范化至 sRGB、按最大 `400x400`（只缩不放）缩放并编码为无 EXIF 的 WebP（目标预算 80 KB）。
 - 禁止 SVG、GIF、动画、损坏、截断和仅靠文件名伪装的内容。
-- 正式槽位固定为 `site/logo.png`、`site/logo.jpg` 或 `site/logo.webp`，任一时刻只保留一个。
+- 新上传正式槽位固定为 `site/logo.webp`，同时兼容历史 `site/logo.png`、`site/logo.jpg` 的读取校验与原子替换清理，任一时刻只保留一个。
 
-写入顺序为：完整接收并 fsync staging、解码校验、写入操作清单、旧文件进入 trash、新文件原子替换、数据库事务提交、清理 trash 与清单。事务失败执行反向补偿。应用启动先扫描清单：数据库仍为旧 revision 时回滚，已经为预期新 revision 且媒体匹配时完成清理，其他组合记录 Critical 并拒绝就绪。
+写入顺序为：完整接收原图并校验魔数、解码转码为 WebP 后写入并 fsync staging、写入操作清单、旧文件进入 trash、新文件原子替换、数据库事务提交、清理 trash 与清单。事务失败执行反向补偿。应用启动先扫描清单：数据库仍为旧 revision 时回滚，已经为预期新 revision 且媒体匹配时完成清理，其他组合记录 Critical 并拒绝就绪。
 
 孤立 staging、trash 和数据库/文件漂移不会按时间静默清理。重新上传或删除可以修复已知 LOGO 漂移；未知恢复状态需要人工核查数据库 revision、清单与文件哈希。
 

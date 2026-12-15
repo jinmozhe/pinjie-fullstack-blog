@@ -262,9 +262,28 @@ class SystemSettingsService:
         try:
             return await self._media.stage_site_logo(source)
         except ValueError as exc:
-            if str(exc) == "file_too_large":
+            reason = str(exc)
+            if reason == "file_too_large":
                 raise AppException(
-                    status_code=413, code=ErrorCode.ASSET_FILE_TOO_LARGE, message="站点 LOGO 不能超过 2 MB"
+                    status_code=413, code=ErrorCode.ASSET_FILE_TOO_LARGE, message="站点 LOGO 不能超过 10 MB"
+                ) from exc
+            if reason == "animated_image_not_allowed":
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.SETTINGS_MEDIA_INVALID,
+                    message="站点 LOGO 仅支持静态图片，不支持动图",
+                ) from exc
+            if reason == "image_resource_limit":
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.SETTINGS_MEDIA_INVALID,
+                    message="站点 LOGO 像素尺寸超过安全处理上限",
+                ) from exc
+            if reason == "image_budget_exceeded":
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.SETTINGS_MEDIA_INVALID,
+                    message="站点 LOGO 压缩后仍超过体积预算，请适当裁剪后重试",
                 ) from exc
             raise AppException(
                 status_code=422,

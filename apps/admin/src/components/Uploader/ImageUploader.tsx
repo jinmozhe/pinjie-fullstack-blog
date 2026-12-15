@@ -23,7 +23,7 @@ export function ImageUploader({
   onUploadingChange,
   scene = "avatar",
   disabled = false,
-  maxSizeMb = 2,
+  maxSizeMb = 10,
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string>();

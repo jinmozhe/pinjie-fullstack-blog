@@ -1,6 +1,7 @@
 from app.core.config import Settings
 
-from .base import StagedDeletion, StagedFile, StorageProvider
+from .base import StagedDeletion, StagedFile, StagedThumbnail, StorageProvider
+from .images import IMAGE_PROFILES, ImageProfileSpec, ProcessedImage, ProcessedImageResult, process_image_bytes
 from .local import LocalStorageProvider
 
 
@@ -11,9 +12,15 @@ def create_storage_provider(settings: Settings) -> StorageProvider:
 
 
 __all__ = [
-    "create_storage_provider",
+    "IMAGE_PROFILES",
+    "ImageProfileSpec",
     "LocalStorageProvider",
+    "ProcessedImage",
+    "ProcessedImageResult",
     "StagedDeletion",
     "StagedFile",
+    "StagedThumbnail",
     "StorageProvider",
+    "create_storage_provider",
+    "process_image_bytes",
 ]

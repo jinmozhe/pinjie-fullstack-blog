@@ -30,7 +30,8 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
         summary="摘要",
         category=None,
         tags=[],
-        cover_url=None,
+        cover_url="/static/uploads/article/20261215/cover.webp",
+        cover_thumb_url="/static/uploads/article/20261215/cover_thumb.webp",
         published_at=now,
         updated_at=now,
         html="<p>安全正文</p>",
@@ -41,6 +42,7 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
     assert response.headers["cache-control"] == "no-store"
     data = response.json()["data"]
     assert data["html"] == "<p>安全正文</p>"
+    assert data["cover_thumb_url"] == "/static/uploads/article/20261215/cover_thumb.webp"
     assert not {"markdown", "revision", "deleted_at", "status", "cover_asset_id", "id"} & data.keys()
 
 

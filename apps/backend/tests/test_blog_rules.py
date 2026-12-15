@@ -28,6 +28,8 @@ def test_markdown_collects_reference_images_but_not_code_examples() -> None:
     )
     assert rendered.image_paths == frozenset({"/static/uploads/article/one.png"})
     assert '<img src="/static/uploads/article/one.png"' in rendered.html
+    assert 'loading="lazy"' in rendered.html
+    assert 'decoding="async"' in rendered.html
     assert "<pre><code" in rendered.html
 
 
