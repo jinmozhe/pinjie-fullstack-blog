@@ -1,5 +1,6 @@
 import type { PublicTaxonomyCount } from "@pinjie/api-client";
 import { Rss } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -161,12 +162,15 @@ export async function BlogShell({
           aria-label={`${site.name || brandName}首页`}
           className="flex flex-1 items-center gap-3"
         >
-          <span
+          <Image
+            src={site.logo_url || "/images/brand-logo.png"}
+            alt=""
             aria-hidden="true"
-            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--brand)] font-serif text-[23px] font-bold text-white"
-          >
-            墨
-          </span>
+            width={38}
+            height={38}
+            unoptimized
+            className="h-[38px] w-[38px] shrink-0 rounded-[10px] object-contain"
+          />
           <span className="flex flex-col leading-tight">
             <span className="font-serif text-[19px] font-bold text-[var(--text)]">
               {brandName}
@@ -225,12 +229,15 @@ export async function BlogShell({
           aria-label={`${site.name || brandName}首页`}
           className="flex min-w-0 flex-1 items-center gap-2.5"
         >
-          <span
+          <Image
+            src={site.logo_url || "/images/brand-logo.png"}
+            alt=""
             aria-hidden="true"
-            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-[var(--brand)] font-serif text-[20px] font-bold text-white"
-          >
-            墨
-          </span>
+            width={34}
+            height={34}
+            unoptimized
+            className="h-[34px] w-[34px] shrink-0 rounded-[9px] object-contain"
+          />
           <span className="truncate font-serif text-[18px] font-bold text-[var(--text)]">
             {brandName}
           </span>
