@@ -35,18 +35,22 @@ from app.domains.blog.schemas import (
     PostListQuery,
     PostPage,
     PostRead,
+    PostSlugSuggestInput,
     PostStatus,
     PostStatusUpdate,
     PostSummary,
     PostTarget,
     PostUpdate,
+    SlugSuggestion,
     TaxonomyCreate,
     TaxonomyDelete,
     TaxonomyImpact,
     TaxonomyPage,
     TaxonomyRead,
+    TaxonomySlugSuggestInput,
     TaxonomyUpdate,
 )
+from app.domains.blog.slug import SlugTarget, build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 from app.services.security_events import AuditCoordinator
 
 T = TypeVar("T")
@@ -120,6 +124,34 @@ class BlogService:
     async def preview(self, markdown: str) -> MarkdownPreview:
         rendered = await self._render(markdown)
         return MarkdownPreview(html=rendered.html)
+
+    async def suggest_post_slug(self, payload: PostSlugSuggestInput) -> SlugSuggestion:
+        return await self._resolve_slug(payload.title, target="posts")
+
+    async def suggest_taxonomy_slug(self, kind: TaxonomyName, payload: TaxonomySlugSuggestInput) -> SlugSuggestion:
+        return await self._resolve_slug(payload.name, target=kind, exclude_id=payload.exclude_id)
+
+    async def _resolve_slug(
+        self, source: str, *, target: SlugTarget, exclude_id: uuid.UUID | None = None
+    ) -> SlugSuggestion:
+        """在线程池中完成分词与拼音提炼，再通过单次数据库查重输出当下唯一网址标识。"""
+        candidates = await asyncio.to_thread(build_slug_candidates, source, target=target)
+        if not candidates:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="无法从当前内容提取有效英文或拼音标识，请手动输入",
+            )
+        prefix = slug_lookup_prefix(candidates[0], target=target)
+
+        async def operation() -> SlugSuggestion:
+            taken = await self._repository.existing_slugs(
+                target, exact_candidates=candidates, prefix=prefix, exclude_id=exclude_id
+            )
+            slug, deduplicated = pick_unique_slug(candidates, taken, target=target)
+            return SlugSuggestion(slug=slug, deduplicated=deduplicated)
+
+        return await self._database(operation)
 
     async def _render(self, markdown: str) -> RenderedMarkdown:
         return await asyncio.to_thread(render_markdown, markdown, upload_base_url=self._settings.upload_base_url)

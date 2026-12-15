@@ -4422,6 +4422,83 @@
         }
       }
     },
+    "/api/v1/admin/blog/posts/slug-suggest": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "按文章标题提炼关键词并生成当前唯一网址标识",
+        "operationId": "suggest_post_slug_api_v1_admin_blog_posts_slug_suggest_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostSlugSuggestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_SlugSuggestion_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/posts/delete-batch": {
       "post": {
         "tags": [
@@ -5162,6 +5239,83 @@
         }
       }
     },
+    "/api/v1/admin/blog/categories/slug-suggest": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "按分类名称生成当前唯一网址标识",
+        "operationId": "suggest_category_slug_api_v1_admin_blog_categories_slug_suggest_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomySlugSuggestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_SlugSuggestion_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/categories/{target_id}": {
       "put": {
         "tags": [
@@ -5533,6 +5687,83 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/tags/slug-suggest": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "按标签名称生成当前唯一网址标识",
+        "operationId": "suggest_tag_slug_api_v1_admin_blog_tags_slug_suggest_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomySlugSuggestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_SlugSuggestion_"
                 }
               }
             }
@@ -8400,6 +8631,22 @@
         ],
         "title": "PostRead"
       },
+      "PostSlugSuggestInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "PostSlugSuggestInput"
+      },
       "PostStatus": {
         "type": "string",
         "enum": [
@@ -10020,6 +10267,38 @@
         ],
         "title": "ResponseModel[SiteProfileRead]"
       },
+      "ResponseModel_SlugSuggestion_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SlugSuggestion",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[SlugSuggestion]"
+      },
       "ResponseModel_SystemCapabilitiesRead_": {
         "properties": {
           "code": {
@@ -10896,6 +11175,28 @@
         ],
         "title": "SiteSettingPatchIn"
       },
+      "SlugSuggestion": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug"
+          },
+          "deduplicated": {
+            "type": "boolean",
+            "title": "Deduplicated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "deduplicated"
+        ],
+        "title": "SlugSuggestion"
+      },
       "StatusUpdateIn": {
         "properties": {
           "is_active": {
@@ -11297,6 +11598,35 @@
           "updated_at"
         ],
         "title": "TaxonomyRead"
+      },
+      "TaxonomySlugSuggestInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "资源名称"
+          },
+          "exclude_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TaxonomySlugSuggestInput"
       },
       "TaxonomyTargets": {
         "properties": {

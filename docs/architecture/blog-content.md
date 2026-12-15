@@ -9,14 +9,14 @@
 | 位置 | 职责 |
 | --- | --- |
 | `app/domains/blog/schemas.py`、`router.py` | 输入约束、响应、管理员权限与 CSRF 接入 |
-| `app/domains/blog/rules.py` | 安全 Markdown 渲染、时间区间、并发和生命周期规则 |
+| `app/domains/blog/rules.py`、`slug.py` | 安全 Markdown 渲染、时间区间、并发、生命周期与网址标识提炼去重规则 |
 | `app/services/blog.py` | 写作、分类标签删除、资产校验与事务审计编排 |
 | `app/db/models/blog.py`、`app/db/repositories/blog.py` | 五张内容表、查询、数据库锁和持久化 |
 | `app/services/assets.py`、`app/db/repositories/asset.py` | 资产删除时检查文章引用 |
 | `apps/admin/src/features/blog/` | 文章列表、回收站、编辑器、分类和标签管理 |
 | `apps/admin/src/lib/api/blog.ts` | 使用生成 DTO 和现有 HTTP 管道访问后台接口 |
 
-管理接口位于 `/api/v1/admin/blog`，提供文章列表、详情、发布、保存、状态切换、单条及批量删除恢复、Markdown 预览、分类标签管理及删除影响预览。精确方法、字段与响应以根 `openapi.json` 为准。客户端由 `pnpm generate-api` 生成，不另存 DTO。
+管理接口位于 `/api/v1/admin/blog`，提供文章列表、详情、发布、保存、状态切换、单条及批量删除恢复、Markdown 预览、文章与分类标签网址标识自动建议、分类标签管理及删除影响预览。精确方法、字段与响应以根 `openapi.json` 为准。客户端由 `pnpm generate-api` 生成，不另存 DTO。
 
 端点使用现有管理员权威会话，按 `posts:*`、`categories:*`、`tags:*` 检查权限；写入和预览要求 CSRF。成功响应为 `Cache-Control: no-store`。博客请求正文不进入错误请求体采集，审计只记录动作、对象及字段名称等必要信息，不保存正文历史。
 
@@ -25,7 +25,7 @@
 - `posts` 保存当前文章；`categories`、`tags` 各自维护唯一名称和 slug；`post_tags` 保存多标签关联；`post_assets` 保存正文与封面引用。
 - 新文章只有点击发布才入库，初始状态为 `public`；修改正文不会改变状态。`hidden` 与独立 `deleted_at` 可以同时存在。
 - 软删除保留正文、slug、分类标签和资产引用。恢复清空软删除字段并改为 `hidden`，首次发布时间不变。没有永久删除、自动清空或历史版本接口。
-- slug 发布后不可修改，回收站继续占用。`revision` 是并发校验号，不是可回滚的文章版本。
+- slug 发布后不可修改，回收站继续占用。写文章、分类与标签支持人工输入或调用后台建议接口按关键词提炼与数据库查重自动生成（文章使用连字符分词，分类与标签仅保留名称自带连字符；重复时优先语义扩展，无词可补时递增数字后缀）。`revision` 是并发校验号，不是可回滚的文章版本。
 - 服务端首次生成带时区的 `published_at`，后续保存、隐藏、再次公开均不重置；`updated_at` 单独变化。列表按首次发布时间和 UUID 倒序稳定分页。
 - 北京时间筛选把开始日零点和结束日次日零点转换为 UTC 半开区间。后台展示显式使用 `Asia/Shanghai`，Windows 通过锁定的 `tzdata` 提供时区数据。
 
