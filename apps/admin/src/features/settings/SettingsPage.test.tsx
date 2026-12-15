@@ -210,13 +210,13 @@ describe("SettingsPage", () => {
     });
     await waitFor(() => expect(error).toHaveBeenCalledWith("仅支持 PNG、JPEG 或 WebP 图片"));
 
-    const oversized = new globalThis.File([new Uint8Array(2 * 1024 * 1024 + 1)], "large.png", {
+    const oversized = new globalThis.File([new Uint8Array(10 * 1024 * 1024 + 1)], "large.png", {
       type: "image/png",
     });
     const currentFileInput = container.querySelector<globalThis.HTMLInputElement>('input[type="file"]');
     expect(currentFileInput).not.toBeNull();
     fireEvent.change(currentFileInput!, { target: { files: [oversized] } });
-    await waitFor(() => expect(error).toHaveBeenCalledWith("站点 LOGO 不能超过 2 MB"));
+    await waitFor(() => expect(error).toHaveBeenCalledWith("站点 LOGO 不能超过 10 MB"));
     expect(upload).not.toHaveBeenCalled();
   });
 

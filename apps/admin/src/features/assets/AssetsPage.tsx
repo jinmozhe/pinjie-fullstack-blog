@@ -238,7 +238,13 @@ export function AssetsPage() {
               render: (_, row) => (
                 <div className="asset-file-cell">
                   {isImage(row) ? (
-                    <Image className="asset-thumbnail" src={row.url} alt={row.original_name} width={44} height={44} />
+                    <Image
+                      className="asset-thumbnail"
+                      src={row.thumb_url ?? row.url}
+                      alt={row.original_name}
+                      width={44}
+                      height={44}
+                    />
                   ) : (
                     <span className="asset-file-icon"><FileOutlined /></span>
                   )}

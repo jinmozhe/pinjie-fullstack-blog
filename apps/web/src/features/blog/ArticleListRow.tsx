@@ -17,6 +17,7 @@ export function ArticleListRow({ post }: { post: PublicPostSummary }) {
       >
         <ArticleCover
           src={post.cover_url}
+          thumbSrc={post.cover_thumb_url}
           title={post.title}
           category={post.category}
           variant="thumb"

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ArticleCard } from "./ArticleCard";
 import { ArticlePagination } from "./ArticlePagination";
+import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
 import { Navigation } from "./Navigation";
 import { ReadingLink } from "./ReadingLink";
@@ -20,6 +21,7 @@ describe("公开阅读组件", () => {
           category: { name: "分类", slug: "category" },
           tags: [{ name: "标签", slug: "tag" }],
           cover_url: null,
+          cover_thumb_url: null,
           published_at: "2026-09-10T18:00:00Z",
           updated_at: "2026-09-10T18:00:00Z",
         }}
@@ -39,6 +41,52 @@ describe("公开阅读组件", () => {
     expect(container.querySelector("a a, a button")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("2026年9月11日")).toBeVisible();
+  });
+
+  it("uses thumbnail on cards and responsive picture source on featured covers", () => {
+    const { container: cardContainer } = render(
+      <ArticleCard
+        post={{
+          title: "封面文章",
+          slug: "cover-article",
+          summary: "摘要",
+          category: { name: "分类", slug: "category" },
+          tags: [],
+          cover_url: "/static/uploads/article/20261215/cover.webp",
+          cover_thumb_url: "/static/uploads/article/20261215/cover_thumb.webp",
+          published_at: "2026-09-10T18:00:00Z",
+          updated_at: "2026-09-10T18:00:00Z",
+        }}
+      />,
+    );
+    const cardImage = cardContainer.querySelector("img");
+    expect(cardImage).toHaveAttribute(
+      "src",
+      "/static/uploads/article/20261215/cover_thumb.webp",
+    );
+    expect(cardImage).toHaveAttribute("loading", "lazy");
+
+    const { container: featuredContainer } = render(
+      <ArticleCover
+        src="/static/uploads/article/20261215/cover.webp"
+        thumbSrc="/static/uploads/article/20261215/cover_thumb.webp"
+        title="封面文章"
+        variant="featured"
+        priority
+      />,
+    );
+    const source = featuredContainer.querySelector("picture > source");
+    expect(source).toHaveAttribute("media", "(max-width: 767px)");
+    expect(source).toHaveAttribute(
+      "srcset",
+      "/static/uploads/article/20261215/cover_thumb.webp",
+    );
+    const featuredImage = featuredContainer.querySelector("picture > img");
+    expect(featuredImage).toHaveAttribute(
+      "src",
+      "/static/uploads/article/20261215/cover.webp",
+    );
+    expect(featuredImage).toHaveAttribute("loading", "eager");
   });
 
   it("retains all tags and the submitted search term", () => {

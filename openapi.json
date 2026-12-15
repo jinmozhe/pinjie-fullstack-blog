@@ -7051,6 +7051,30 @@
             "title": "Url",
             "description": "文件的公开访问 URL 或站内路径"
           },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url",
+            "description": "缩略图的公开访问 URL 或站内路径"
+          },
+          "thumb_file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb File Size",
+            "description": "缩略图文件大小，单位为字节"
+          },
           "scene": {
             "$ref": "#/components/schemas/UploadScene",
             "description": "受控的文件使用场景"
@@ -8647,6 +8671,17 @@
             ],
             "title": "Cover Url"
           },
+          "cover_thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Thumb Url"
+          },
           "published_at": {
             "type": "string",
             "format": "date-time",
@@ -8720,6 +8755,17 @@
               }
             ],
             "title": "Cover Url"
+          },
+          "cover_thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Thumb Url"
           },
           "published_at": {
             "type": "string",

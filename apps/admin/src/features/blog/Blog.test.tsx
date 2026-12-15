@@ -39,6 +39,8 @@ describe("博客写作", () => {
       return HttpResponse.json({ code: "BLOG_IDENTITY_CONFLICT", message: "网址标识已被占用" }, { status: 409 });
     }));
     mount(<PostEditorPage />);
+    expect(screen.getByText("图片标准与使用说明")).toBeInTheDocument();
+    expect(screen.getByText(/推荐 2\.35:1/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("标题"), { target: { value: "我的文章" } });
     fireEvent.change(screen.getByLabelText("文章网址标识"), { target: { value: "my-post" } });
     fireEvent.change(screen.getByLabelText("正文"), { target: { value: "# 正文\n\n保留这段文字" } });

@@ -2,6 +2,10 @@
 
 ## 博客未发布
 
+- 统一博客全站文章封面为 `2.35:1`（对齐微信公众号头条封面比例）并新增 `720px` WebP 缩略图与分端加载：Backend 保留 `article` 主图上限 `1600x3200`，对宽于 `720px` 的文章与商品静图同步派生 `720px` 宽、预算 `60 KB` 的 `*_thumb.webp` 缩略图，通过增量迁移 `20261215_01` 为 `assets` 表补充可空缩略图字段并在 `AssetRead`、`PublicPostSummary` 与 `PublicPostRead` 中输出 `thumb_url` / `cover_thumb_url`；同步导出 `openapi.json` 与 `@pinjie/api-client`；Web 端 5 处封面位统一采用 `aspect-[2.35/1]`，列表、卡片与相关阅读优先加载缩略图，首页精选与详情顶部封面通过原生 `<picture>` 在移动端强制走缩略图、PC 端走主图；Admin 资产列表缩略图预览同步优先使用 `thumb_url`。
+
+- 为图片上传增加服务端 WebP 处理流水线：新增 `apps/backend/app/services/storage/images.py`，对文章（`article`）、头像（`avatar`）、商品（`product`）和站点 LOGO（`settings-media`）上传的静态图片（JPEG/PNG/WebP）执行安全解码、EXIF 方向固化、有效透明通道检测、sRGB 规范化、按场景只缩不放缩放及无 EXIF 的阶梯质量 WebP 编码，统一以 `.webp` 落盘到既有受控目录，同时保持文章场景 GIF 动图原样透传；放宽静态图片原图体积上限并同步 Admin 校验文案、架构文档与测试源码（不改动数据库表结构与 OpenAPI 契约）。
+
 - 升级本地统一启动脚本 `scripts/start-local.mjs`、`scripts/start-local.ps1` 并将根 `pnpm dev` 切换为单终端全端编排模式（`all`）：前置检测三端端口与本机 PostgreSQL 监听状态、自动拉起 Docker Desktop 与博客 Redis、等待 Backend `/health/ready` 就绪后并行启动 Admin 与 Web、带前缀输出日志并在 `Ctrl+C` 时按本次 PID 树一键清理子进程，同时保留 `pnpm dev:backend`、`pnpm dev:admin`、`pnpm dev:web` 单端入口及可选 `--stop-redis`、`--skip-pg-check`、`--migrate` 等开关。
 
 - 新增本地三端统一启动脚本 `scripts/start-local.mjs`、`scripts/start-local.ps1` 及根快捷命令 `pnpm dev:backend`、`pnpm dev:admin`、`pnpm dev:web`，支持自动拉起 Docker Desktop 与博客 Redis、启动前端口占用检测、进程级端口与 Origin 注入以及可选显式迁移和权限同步开关；同步本地运行指南与 README。

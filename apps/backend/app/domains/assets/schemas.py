@@ -35,6 +35,8 @@ class AssetRead(BaseModel):
     file_size: int = Field(description="文件大小，单位为字节")
     file_hash: str = Field(description="文件内容的 SHA-256 哈希值")
     url: str = Field(description="文件的公开访问 URL 或站内路径")
+    thumb_url: str | None = Field(default=None, description="缩略图的公开访问 URL 或站内路径")
+    thumb_file_size: int | None = Field(default=None, description="缩略图文件大小，单位为字节")
     scene: UploadScene = Field(description="受控的文件使用场景")
     created_at: datetime = Field(description="创建时间")
     updated_at: datetime = Field(description="最近更新时间")

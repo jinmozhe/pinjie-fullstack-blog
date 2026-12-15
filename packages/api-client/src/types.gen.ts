@@ -613,6 +613,18 @@ export type AssetRead = {
      */
     url: string;
     /**
+     * Thumb Url
+     *
+     * 缩略图的公开访问 URL 或站内路径
+     */
+    thumb_url?: string | null;
+    /**
+     * Thumb File Size
+     *
+     * 缩略图文件大小，单位为字节
+     */
+    thumb_file_size?: number | null;
+    /**
      * 受控的文件使用场景
      */
     scene: UploadScene;
@@ -1696,6 +1708,10 @@ export type PublicPostRead = {
      */
     cover_url: string | null;
     /**
+     * Cover Thumb Url
+     */
+    cover_thumb_url?: string | null;
+    /**
      * Published At
      */
     published_at: string;
@@ -1738,6 +1754,10 @@ export type PublicPostSummary = {
      * Cover Url
      */
     cover_url: string | null;
+    /**
+     * Cover Thumb Url
+     */
+    cover_thumb_url?: string | null;
     /**
      * Published At
      */

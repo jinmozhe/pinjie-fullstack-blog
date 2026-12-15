@@ -2,7 +2,7 @@ import type { PostCreate, PostRead } from "@pinjie/api-client";
 import { ArrowLeftOutlined, BoldOutlined, CodeOutlined, DeleteOutlined, EyeOutlined, FileImageOutlined, ItalicOutlined, LinkOutlined, OrderedListOutlined, SaveOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { history, useParams } from "@umijs/max";
-import { Alert, Button, Form, Input, Space, Tabs, Upload, message } from "antd";
+import { Alert, Button, Form, Input, Space, Tabs, Typography, Upload, message } from "antd";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 
@@ -134,14 +134,29 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
           <Form.Item name="tag_ids" label="标签（最多 20 个）"><TaxonomySelect kind="tags" multiple selectedOptions={initial?.tags} disabled={busy || !canAccess(current, "tags:read")} /></Form.Item>
           <Form.Item name="cover_asset_id" hidden><Input /></Form.Item>
           <div className="blog-cover">
-            <p>封面图片（可选）</p>
+            <p className="blog-cover-title">封面图片（可选）</p>
+            <Typography.Text className="blog-cover-hint" type="secondary">
+              推荐 2.35:1（1600×680 或 1440×612 px），核心文字与主体放正中正方形安全区。
+            </Typography.Text>
             {coverUrl && <img src={coverUrl} alt="文章封面" />}
             <Space wrap>
               <Upload accept="image/png,image/jpeg,image/webp,image/gif" showUploadList={false} disabled={busy} beforeUpload={(file) => { void upload(file, true); return false; }}><Button icon={<UploadOutlined />} loading={uploading} disabled={busy}>{coverUrl ? "更换封面" : "上传封面"}</Button></Upload>
               {coverUrl && <Button danger icon={<DeleteOutlined />} disabled={busy} onClick={() => setRemoveCover(true)}>移除封面</Button>}
             </Space>
           </div>
-          <Alert type="info" showIcon title="图片使用说明" description="支持 PNG、JPEG、WebP、GIF，单张最大 5 MB。隐藏或删除文章后，已知图片地址仍可访问。在用图片不能从文件资产中删除。" />
+          <Alert
+            type="info"
+            showIcon
+            title="图片标准与使用说明"
+            description={(
+              <ul className="blog-media-tips">
+                <li>封面统一 2.35:1（对齐公众号头条），推荐 1600×680 或 1440×612 px，核心放正中 1:1 安全区以兼顾转发卡片与百家号。</li>
+                <li>静态图（PNG/JPEG/WebP）最大 20 MB，自动转为无 EXIF 的 WebP（主图上限 1600×3200，宽于 720px 自动派生 720px 缩略图）；GIF 最大 5 MB 原样保存。</li>
+                <li>PC 端精选与详情用主图、列表用缩略图，移动端全量用缩略图，正文插图按原比例懒加载；外发公众号/百家号建议使用本地 PNG/JPG 原稿。</li>
+                <li>隐藏或删除文章后，已知图片地址仍可访问；在用图片不能从文件资产中删除。</li>
+              </ul>
+            )}
+          />
         </aside>
       </div>
     </Form>

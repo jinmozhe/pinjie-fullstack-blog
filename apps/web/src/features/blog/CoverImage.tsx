@@ -9,20 +9,38 @@ import { getCategoryTheme } from "./theme";
 
 export function CoverImage({
   src,
+  mobileSrc,
   title,
   priority = false,
   className,
 }: {
   src: string;
+  mobileSrc?: string | null;
   title: string;
   priority?: boolean;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const hasMobileVariant = Boolean(mobileSrc && mobileSrc !== src);
+  // 存在 <picture> 移动端变体时，避免 Next.js priority 向 <head> 注入无条件 PC 主图 preload。
+  const imageNode = (
+    <Image
+      src={src}
+      alt=""
+      fill
+      unoptimized
+      priority={hasMobileVariant ? false : priority}
+      loading={hasMobileVariant && priority ? "eager" : undefined}
+      fetchPriority={priority ? "high" : undefined}
+      className="object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+
   return (
     <div
       className={cn(
-        "relative aspect-[2/1] overflow-hidden rounded-media bg-muted",
+        "relative aspect-[2.35/1] overflow-hidden rounded-media bg-muted",
         className,
       )}
     >
@@ -35,27 +53,24 @@ export function CoverImage({
           <ImageOff size={20} aria-hidden="true" />
           封面暂不可用
         </div>
+      ) : hasMobileVariant ? (
+        <picture className="block h-full w-full">
+          <source media="(max-width: 767px)" srcSet={mobileSrc ?? undefined} />
+          {imageNode}
+        </picture>
       ) : (
-        <Image
-          src={src}
-          alt=""
-          fill
-          unoptimized
-          priority={priority}
-          sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"
-          className="object-cover"
-          onError={() => setFailed(true)}
-        />
+        imageNode
       )}
     </div>
   );
 }
 
 /**
- * 统一文章封面：有封面图时展示图片，无封面图时按分类色渲染极简几何图形底图。
+ * 统一文章封面：全站保持 2.35:1 比例；精选与详情位 PC 用主图、移动端用缩略图，列表位统一优先用缩略图。
  */
 export function ArticleCover({
   src,
+  thumbSrc,
   title,
   category,
   variant = "card",
@@ -63,6 +78,7 @@ export function ArticleCover({
   className,
 }: {
   src?: string | null;
+  thumbSrc?: string | null;
   title: string;
   category?: { slug: string; name: string } | null;
   variant?: "featured" | "card" | "thumb" | "related";
@@ -71,20 +87,24 @@ export function ArticleCover({
 }) {
   const sizeClass =
     variant === "featured"
-      ? "h-[200px] md:h-[340px] rounded-[14px] shadow-featured"
+      ? "w-full aspect-[2.35/1] rounded-[14px] shadow-featured"
       : variant === "thumb"
-        ? "h-[160px] w-full md:h-[140px] md:w-[220px] rounded-[10px]"
+        ? "w-full md:w-[240px] aspect-[2.35/1] rounded-[10px]"
         : variant === "related"
-          ? "h-[110px] w-full rounded-[10px]"
-          : "h-[150px] w-full rounded-none";
+          ? "w-full aspect-[2.35/1] rounded-[10px]"
+          : "w-full aspect-[2.35/1] rounded-none";
 
   if (src) {
+    const isLargeSlot = variant === "featured";
+    const desktopSrc = isLargeSlot ? src : thumbSrc || src;
+    const mobileVariant = isLargeSlot ? thumbSrc : null;
     return (
       <CoverImage
-        src={src}
+        src={desktopSrc}
+        mobileSrc={mobileVariant}
         title={title}
         priority={priority}
-        className={cn("aspect-auto", sizeClass, className)}
+        className={cn(sizeClass, className)}
       />
     );
   }
@@ -107,23 +127,23 @@ export function ArticleCover({
     >
       {variant === "featured" ? (
         <>
-          <div className="absolute -right-8 -top-16 h-[440px] w-[240px] rotate-[18deg] bg-white/45" />
-          <div className="absolute inset-x-0 bottom-0 h-[84px] bg-[#B9CBDA]/70" />
+          <div className="absolute -right-[4%] -top-[18%] h-[130%] w-[28%] rotate-[18deg] bg-white/45" />
+          <div className="absolute inset-x-0 bottom-0 h-[24%] bg-[#B9CBDA]/70" />
           <div
-            className="absolute left-1/2 top-[66px] h-[176px] w-[300px] -translate-x-1/2 rounded-[10px] shadow-[0_16px_34px_rgba(43,88,118,0.28)]"
+            className="absolute left-1/2 top-[19%] h-[52%] w-[36%] -translate-x-1/2 rounded-[10px] shadow-[0_16px_34px_rgba(43,88,118,0.28)]"
             style={{ backgroundColor: theme.graphic }}
           />
-          <div className="absolute left-1/2 top-[80px] h-[148px] w-[272px] -translate-x-1/2 rounded-[6px] bg-white p-[18px]">
+          <div className="absolute left-1/2 top-[23%] flex h-[44%] w-[32%] -translate-x-1/2 flex-col justify-center gap-[10%] rounded-[6px] bg-white p-[2.2%]">
             <div
-              className="h-[7px] w-[55%] rounded"
+              className="h-[10%] w-[55%] rounded"
               style={{ backgroundColor: theme.graphic }}
             />
-            <div className="mt-3 h-[7px] w-[90%] rounded bg-[#D5DDE5]" />
-            <div className="mt-3 h-[7px] w-[72%] rounded bg-[#D5DDE5]" />
-            <div className="mt-3 h-[7px] w-[40%] rounded bg-[#E4C4BB]" />
+            <div className="h-[10%] w-[90%] rounded bg-[#D5DDE5]" />
+            <div className="h-[10%] w-[72%] rounded bg-[#D5DDE5]" />
+            <div className="h-[10%] w-[40%] rounded bg-[#E4C4BB]" />
           </div>
           <div
-            className="absolute left-1/2 top-[242px] h-[12px] w-[360px] -translate-x-1/2 rounded-[6px]"
+            className="absolute left-1/2 top-[71%] h-[3.5%] w-[44%] -translate-x-1/2 rounded-[6px]"
             style={{ backgroundColor: theme.text }}
           />
         </>

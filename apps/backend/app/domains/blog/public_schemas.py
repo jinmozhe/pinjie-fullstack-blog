@@ -23,6 +23,7 @@ class PublicPostSummary(BlogInput):
     category: PublicTaxonomy | None
     tags: list[PublicTaxonomy]
     cover_url: str | None
+    cover_thumb_url: str | None = None
     published_at: datetime
     updated_at: datetime
 

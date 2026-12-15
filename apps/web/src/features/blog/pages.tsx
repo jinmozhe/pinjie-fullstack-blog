@@ -101,6 +101,7 @@ export async function HomeReadingPage({
               >
                 <ArticleCover
                   src={featured.cover_url}
+                  thumbSrc={featured.cover_thumb_url}
                   title={featured.title}
                   category={featured.category}
                   variant="featured"
@@ -741,6 +742,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             <div className="mb-10">
               <ArticleCover
                 src={post.cover_url}
+                thumbSrc={post.cover_thumb_url}
                 title={post.title}
                 category={post.category}
                 variant="featured"
@@ -819,6 +821,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
                 >
                   <ArticleCover
                     src={item.cover_url}
+                    thumbSrc={item.cover_thumb_url}
                     title={item.title}
                     category={item.category}
                     variant="related"

@@ -45,8 +45,26 @@ def test_site_setting_rejects_overlong_keyword() -> None:
 async def test_settings_media_rejects_non_image(tmp_path) -> None:
     store = SettingsMediaStore(tmp_path / "settings-media")
 
-    with pytest.raises(ValueError, match="invalid_image"):
+    with pytest.raises(ValueError, match="unsupported_image_format"):
         await store.stage_site_logo(BytesIO(b"<svg></svg>"))
+
+
+@pytest.mark.asyncio
+async def test_settings_media_converts_logo_to_webp_and_scales_down(tmp_path) -> None:
+    store = SettingsMediaStore(tmp_path / "settings-media")
+    source = BytesIO()
+    Image.new("RGB", (800, 600), color="teal").save(source, format="PNG")
+    source.seek(0)
+
+    staged = await store.stage_site_logo(source)
+
+    assert staged.extension == "webp"
+    assert staged.mime_type == "image/webp"
+    assert staged.value().path == "site/logo.webp"
+    with Image.open(staged.token) as decoded:
+        assert decoded.format == "WEBP"
+        assert decoded.size == (400, 300)
+    await store.discard(staged)
 
 
 @pytest.mark.asyncio

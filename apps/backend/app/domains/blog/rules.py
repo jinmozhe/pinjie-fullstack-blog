@@ -60,6 +60,9 @@ def render_markdown(markdown: str, *, upload_base_url: str) -> RenderedMarkdown:
                 raise AppException(
                     status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="正文图片须使用本站上传的文章图片路径"
                 )
+            # 正文插图默认启用原生懒加载与异步解码，避免长文首屏并发拉取全部屏外图片。
+            token.attrSet("loading", "lazy")
+            token.attrSet("decoding", "async")
             paths.add(source)
     if len(paths) > 100:
         raise AppException(

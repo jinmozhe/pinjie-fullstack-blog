@@ -10,7 +10,7 @@
 | --- | --- |
 | `app/domains/assets/` | 声明上传、分页查询、删除的 HTTP 契约与资产 Schema |
 | `app/services/assets.py` | 执行场景策略、主体授权、去重、元数据事务和删除补偿 |
-| `app/services/storage/` | 定义存储端口并实现本地文件的暂存、提交、恢复和清理 |
+| `app/services/storage/` | 定义存储端口并实现本地文件的暂存、图片转 WebP 优化、提交、恢复和清理 |
 | `app/db/models/asset.py` | 保存资产主体、存储键、真实 MIME、大小、哈希、URL 与场景 |
 | Admin/Web 上传组件 | 选择文件、调用双域上传端点、回填站内资源路径并展示结果 |
 
@@ -21,10 +21,10 @@ Router 不处理文件系统或数据库事务。Repository 只读写资产元�
 1. `/api/v1/assets/upload` 根据精确 `Origin` 选择 Web 或 Admin Cookie Profile。
 2. 依赖层验证访问 Cookie、权威会话、CSRF Cookie/Header 配对和 Session 中的 CSRF 摘要。
 3. Service 校验受控 `scene`、扩展名、场景体积上限和上传主体可用场景。
-4. 本地驱动以 64 KiB 分块在线程池读取，计算 SHA-256，并通过 Magic Number 与 OOXML ZIP 结构探测真实类型。
-5. 文件先写入私有 staging，完成 `fsync` 后以 `os.replace` 原子提交到公开根目录。
-6. 元数据写入 PostgreSQL；提交失败时对已经落盘的文件执行补偿删除。
-7. 返回 `/static/uploads/{scene}/{YYYYMMDD}/{hash}_{uuid}.{ext}` 站内路径。
+4. 本地驱动以 64 KiB 分块在线程池读取，计算 SHA-256，并通过 Magic Number 与 OOXML ZIP 结构探测真实类型。对 `avatar`、`article`、`product` 场景的静态图片（JPEG、PNG、WebP），在受并发信号量与排队超时保护的线程池中执行完整解码、防解压缩炸弹校验、EXIF 方向固化、有效透明通道检测、sRGB 规范化、按场景只缩不放等比缩放及无 EXIF 的阶梯质量 WebP 编码，最终以压缩后的 WebP 主图字节重新计算大小与 SHA-256；对配置了缩略图规格且主图宽度超过 `720px` 的场景（`article`、`product`），同步派生 `720px` 宽的 `*_thumb.webp` 缩略图；`article` 场景的 GIF 动图保持原样透传。
+5. 主图与可选缩略图先写入私有 staging，完成 `fsync` 后以 `os.replace` 原子提交到公开根目录；任一步骤失败回滚已提交文件。
+6. 元数据（含可选 `thumb_file_key`、`thumb_url`、`thumb_file_size`）写入 PostgreSQL；提交失败时对已经落盘的主图与缩略图执行补偿删除。
+7. 返回 `/static/uploads/{scene}/{YYYYMMDD}/{hash}_{uuid}.{ext}` 主图站内路径（静态图片场景统一输出 `.webp`）及可选缩略图路径 `/static/uploads/{scene}/{YYYYMMDD}/{hash}_{uuid}_thumb.webp`。
 
 同一上传主体、场景和 SHA-256 哈希命中唯一约束时复用已有资产。去重不跨主体，避免共享物理对象导致授权和删除引用不明确。
 
@@ -44,9 +44,9 @@ Router 不处理文件系统或数据库事务。Repository 只读写资产元�
 
 ## 5. 场景与安全边界
 
-- `avatar`：JPEG、PNG、WebP，最多 2 MB。
-- `article`：JPEG、PNG、WebP、GIF，最多 5 MB。
-- `product`：JPEG、PNG、WebP，最多 10 MB。
+- `avatar`：JPEG、PNG、WebP，原图最多 10 MB，自动缩放至最大 `400x400` 并转为无 EXIF 的 WebP（目标预算 60 KB）。
+- `article`：JPEG、PNG、WebP 原图最多 20 MB，主图自动缩放至最大 `1600x3200` 并转为无 EXIF 的 WebP（目标预算 500 KB），宽于 `720px` 时同步派生 `720px` 宽 WebP 缩略图（目标预算 60 KB）；GIF 动图最多 5 MB，保持原样透传。
+- `product`：JPEG、PNG、WebP，原图最多 20 MB，主图自动缩放至最大 `1440x1440` 并转为无 EXIF 的 WebP（目标预算 400 KB），宽于 `720px` 时同步派生 `720px` 宽 WebP 缩略图（目标预算 60 KB）。
 - `document`：PDF、DOC、DOCX、XLS、XLSX，最多 30 MB。
 - `attachment` 与 `temp`：受全局扩展名和总大小上限控制。
 - Web 用户只允许 `avatar`、`attachment` 和 `temp`；Admin 可以使用全部场景。
