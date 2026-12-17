@@ -2200,6 +2200,20 @@ export type PublicHomePage = {
 };
 
 /**
+ * PublicPostNeighbor
+ */
+export type PublicPostNeighbor = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
  * PublicPostRead
  */
 export type PublicPostRead = {
@@ -2245,6 +2259,20 @@ export type PublicPostRead = {
      * 与后台预览共用安全规则生成的正文 HTML
      */
     html: string;
+    /**
+     * 同分类内（无分类时回退全站）发布时间紧邻更新的一篇公开文章
+     */
+    prev_post?: PublicPostNeighbor | null;
+    /**
+     * 同分类内（无分类时回退全站）发布时间紧邻更早的一篇公开文章
+     */
+    next_post?: PublicPostNeighbor | null;
+    /**
+     * Related Posts
+     *
+     * 按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）
+     */
+    related_posts?: Array<PublicPostSummary>;
 };
 
 /**
@@ -8512,6 +8540,12 @@ export type PublicTaxonomiesApiV1BlogTaxonomyKindGetData = {
          * Page Size
          */
         page_size?: number;
+        /**
+         * Category
+         *
+         * 仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回
+         */
+        category?: string | null;
     };
     url: '/api/v1/blog/taxonomy/{kind}';
 };

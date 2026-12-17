@@ -15,6 +15,7 @@ from app.db.repositories.public_blog import PublicBlogRepository
 from app.domains.blog.public_schemas import (
     PublicHomePage,
     PublicHomeQuery,
+    PublicPostNeighbor,
     PublicPostPage,
     PublicPostQuery,
     PublicPostRead,
@@ -149,17 +150,42 @@ class PublicBlogService:
             post = await self._repository.get_post(slug)
             if post is None:
                 raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="文章不存在")
-            summary = (await self._present([post]))[0]
+            prev_post, next_post = await self._repository.adjacent_posts(post)
+            exclude_ids = [item.id for item in (prev_post, next_post) if item is not None]
+            related_rows = await self._repository.related_posts(post, limit=3, prefer_exclude_ids=exclude_ids)
+            presented = await self._present([post, *related_rows])
+            summary = presented[0]
+            related_summaries = presented[1:]
             rendered = await asyncio.to_thread(
                 render_markdown, post.markdown, upload_base_url=self._settings.upload_base_url
             )
-            return PublicPostRead(**summary.model_dump(), html=rendered.html)
+            return PublicPostRead(
+                **summary.model_dump(),
+                html=rendered.html,
+                prev_post=PublicPostNeighbor(title=prev_post.title, slug=prev_post.slug) if prev_post else None,
+                next_post=PublicPostNeighbor(title=next_post.title, slug=next_post.slug) if next_post else None,
+                related_posts=related_summaries,
+            )
 
         return await self._database(operation)
 
-    async def list_taxonomy(self, kind: TaxonomyName, *, page: int, page_size: int) -> PublicTaxonomyPage:
+    async def list_taxonomy(
+        self,
+        kind: TaxonomyName,
+        *,
+        page: int,
+        page_size: int,
+        category: str | None = None,
+    ) -> PublicTaxonomyPage:
+        if kind != "tags" and category is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="分类列表不支持按分类筛选",
+            )
+
         async def operation() -> PublicTaxonomyPage:
-            rows, total = await self._repository.taxonomy(kind, page=page, page_size=page_size)
+            rows, total = await self._repository.taxonomy(kind, page=page, page_size=page_size, category_slug=category)
             return PublicTaxonomyPage.create(
                 items=[
                     PublicTaxonomyCount(

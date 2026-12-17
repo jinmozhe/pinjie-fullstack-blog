@@ -9,8 +9,29 @@ export function TableOfContents({ headings }: { headings: TocHeading[] }) {
   const [activeId, setActiveId] = useState<string>(headings[0]?.id ?? "");
 
   useEffect(() => {
-    if (headings.length === 0 || typeof window.IntersectionObserver !== "function")
-      return;
+    if (headings.length === 0) return;
+
+    const syncFromHash = () => {
+      const rawHash = window.location.hash.replace(/^#/, "");
+      if (!rawHash) return;
+      let hashId = rawHash;
+      try {
+        hashId = decodeURIComponent(rawHash);
+      } catch {
+        hashId = rawHash;
+      }
+      if (headings.some((item) => item.id === hashId)) {
+        setActiveId(hashId);
+      }
+    };
+
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+
+    if (typeof window.IntersectionObserver !== "function") {
+      return () => window.removeEventListener("hashchange", syncFromHash);
+    }
+
     const observer = new window.IntersectionObserver(
       (entries) => {
         const visible = entries.find((entry) => entry.isIntersecting);
@@ -18,7 +39,8 @@ export function TableOfContents({ headings }: { headings: TocHeading[] }) {
           setActiveId(visible.target.id);
         }
       },
-      { rootMargin: "-80px 0px -65% 0px", threshold: 0.1 },
+      // 正文标题 scroll-margin-top 为 2rem(32px)，顶部裁切略小于 32px 可保证锚点跳转后高亮命中目标标题
+      { rootMargin: "-24px 0px -65% 0px", threshold: 0.1 },
     );
 
     for (const item of headings) {
@@ -26,13 +48,19 @@ export function TableOfContents({ headings }: { headings: TocHeading[] }) {
       if (el) observer.observe(el);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      observer.disconnect();
+    };
   }, [headings]);
 
   if (headings.length === 0) return null;
 
   return (
-    <nav aria-label="文章目录" className="sticky top-8 pt-2">
+    <nav
+      aria-label="文章目录"
+      className="sticky top-8 max-h-[calc(100dvh-4rem)] overflow-y-auto px-1 py-2"
+    >
       <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
         目录
       </div>

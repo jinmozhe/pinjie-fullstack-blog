@@ -1,21 +1,16 @@
-import type { Metadata } from "next";
-
-import { TagsIndexReadingPage } from "@/features/blog";
+import {
+  TagsIndexReadingPage,
+  tagsIndexMetadata,
+  type ReadingSearchParams,
+} from "@/features/blog";
 
 export const dynamic = "force-dynamic";
+type Props = { searchParams: Promise<ReadingSearchParams> };
 
-export const metadata: Metadata = {
-  title: "全部标签",
-  description: "按主题标签浏览公开文章。",
-  alternates: { canonical: "/tags" },
-  openGraph: {
-    title: "全部标签",
-    description: "按主题标签浏览公开文章。",
-    url: "/tags",
-    type: "website",
-  },
-};
+export async function generateMetadata({ searchParams }: Props) {
+  return tagsIndexMetadata(await searchParams);
+}
 
-export default function TagsPage() {
-  return <TagsIndexReadingPage />;
+export default async function TagsPage({ searchParams }: Props) {
+  return <TagsIndexReadingPage searchParams={await searchParams} />;
 }

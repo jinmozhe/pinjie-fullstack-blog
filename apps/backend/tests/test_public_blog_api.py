@@ -10,6 +10,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.domains.blog.public_schemas import (
     PublicHomePage,
+    PublicPostNeighbor,
     PublicPostPage,
     PublicPostRead,
     PublicPostSummary,
@@ -33,6 +34,17 @@ def public_app():
 async def test_public_post_is_anonymous_and_excludes_management_fields(public_app):
     app, service = public_app
     now = datetime.now(UTC)
+    related = PublicPostSummary(
+        title="相关文章",
+        slug="related-post",
+        summary="相关摘要",
+        category=PublicTaxonomy(name="读书笔记", slug="reading", color_theme=CategoryColorTheme.AMBER_OCHRE),
+        tags=[],
+        cover_url=None,
+        cover_thumb_url=None,
+        published_at=now,
+        updated_at=now,
+    )
     service.get_post.return_value = PublicPostRead(
         title="公开文章",
         slug="public-post",
@@ -44,6 +56,9 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
         published_at=now,
         updated_at=now,
         html="<p>安全正文</p>",
+        prev_post=PublicPostNeighbor(title="较新相邻文章", slug="newer-post"),
+        next_post=PublicPostNeighbor(title="较早相邻文章", slug="older-post"),
+        related_posts=[related],
     )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         response = await client.get("/api/v1/blog/posts/public-post")
@@ -53,6 +68,9 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
     assert data["html"] == "<p>安全正文</p>"
     assert data["category"]["color_theme"] == "amber_ochre"
     assert data["cover_thumb_url"] == "/static/uploads/article/20261215/cover_thumb.webp"
+    assert data["prev_post"] == {"title": "较新相邻文章", "slug": "newer-post"}
+    assert data["next_post"] == {"title": "较早相邻文章", "slug": "older-post"}
+    assert [item["slug"] for item in data["related_posts"]] == ["related-post"]
     assert not {"markdown", "revision", "deleted_at", "status", "cover_asset_id", "id"} & data.keys()
 
 
@@ -158,3 +176,20 @@ async def test_public_taxonomy_exposes_sort_order_and_tag_featured_flag(public_a
     assert items[0]["is_featured"] is True
     assert items[1]["sort_order"] == 2
     assert items[1]["is_featured"] is False
+
+
+async def test_public_taxonomy_passes_category_filter_and_validates_slug(public_app):
+    app, service = public_app
+    service.list_taxonomy.return_value = PublicTaxonomyPage.create(
+        items=[PublicTaxonomyCount(name="FastAPI", slug="fastapi", sort_order=0, is_featured=False, post_count=4)],
+        page=1,
+        page_size=12,
+        total=1,
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        response = await client.get("/api/v1/blog/taxonomy/tags", params={"category": "ai-tech", "page_size": 12})
+        assert response.status_code == 200
+        assert service.list_taxonomy.call_args.kwargs == {"page": 1, "page_size": 12, "category": "ai-tech"}
+        bad = await client.get("/api/v1/blog/taxonomy/tags", params={"category": "Bad_Slug"})
+        assert bad.status_code == 422
+        assert bad.headers["cache-control"] == "no-store"

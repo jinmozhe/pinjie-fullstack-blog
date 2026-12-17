@@ -6,6 +6,7 @@ export {
   homeMetadata,
   SearchReadingPage,
   TagsIndexReadingPage,
+  tagsIndexMetadata,
   TaxonomyReadingPage,
   taxonomyMetadata,
 } from "./pages";

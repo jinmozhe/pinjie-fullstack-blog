@@ -1,5 +1,6 @@
 import type {
   PublicHomePage,
+  PublicPostNeighbor,
   PublicPostSummary,
   PublicTaxonomyCount,
   TaxonomyKind,
@@ -16,6 +17,7 @@ import { ArticleCover } from "./CoverImage";
 import {
   getBlogNavigation,
   getBlogSite,
+  getCategoryRelatedTags,
   getPublicHome,
   getPublicPost,
   getPublicPosts,
@@ -78,6 +80,41 @@ export function selectHomeTags(tags: PublicTaxonomyCount[]): {
     return { items: featured, isFeaturedMode: true };
   }
   return { items: tags.slice(0, 12), isFeaturedMode: false };
+}
+
+/** 分类页右侧相关标签区块：仅展示当前分类下关联的标签，无关联标签时隐藏。 */
+export function CategoryRelatedTagsSection({
+  tags,
+}: {
+  tags: PublicTaxonomyCount[];
+}) {
+  if (tags.length === 0) return null;
+  return (
+    <section aria-label="相关标签">
+      <div className="mb-3.5 flex items-center justify-between">
+        <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+          相关标签
+        </span>
+        <ReadingLink
+          href="/tags"
+          className="text-[13px] font-medium text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
+        >
+          全部标签
+        </ReadingLink>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {tags.slice(0, 12).map((item) => (
+          <ReadingLink
+            key={item.slug}
+            href={`/tags/${item.slug}`}
+            className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+          >
+            # {item.name}
+          </ReadingLink>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 /** 首页标签区块，供置顶双栏与无置顶自适应布局复用。 */
@@ -431,10 +468,13 @@ export async function TaxonomyReadingPage({
 }) {
   const page = requirePage(searchParams);
   const filters = kind === "categories" ? { category: slug } : { tag: slug };
-  const [taxonomy, data, navigation] = await Promise.all([
+  const [taxonomy, data, navigation, relatedTags] = await Promise.all([
     getPublicTaxonomy(kind, slug),
     getPublicPosts({ page, ...filters }),
     getBlogNavigation(),
+    kind === "categories"
+      ? getCategoryRelatedTags(slug)
+      : Promise.resolve<PublicTaxonomyCount[]>([]),
   ]);
   if (page > 1 && page > data.total_pages) notFound();
 
@@ -501,24 +541,7 @@ export async function TaxonomyReadingPage({
               </section>
             )}
 
-            {navigation.tags.length > 0 && (
-              <section aria-label="相关标签">
-                <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-                  热门标签
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {navigation.tags.slice(0, 12).map((item) => (
-                    <ReadingLink
-                      key={item.slug}
-                      href={`/tags/${item.slug}`}
-                      className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
-                    >
-                      # {item.name}
-                    </ReadingLink>
-                  ))}
-                </div>
-              </section>
-            )}
+            <CategoryRelatedTagsSection tags={relatedTags} />
           </aside>
         </div>
       </BlogShell>
@@ -621,11 +644,34 @@ export async function TaxonomyReadingPage({
   );
 }
 
-export async function TagsIndexReadingPage() {
+export async function tagsIndexMetadata(
+  params: ReadingSearchParams,
+): Promise<Metadata> {
+  const page = requirePage(params);
+  const latest = await getPublicPosts({ page, page_size: 12 });
+  if (page > 1 && page > latest.total_pages) notFound();
+  const title = page > 1 ? `全部标签 · 第 ${page} 页` : "全部标签";
+  const description = "按主题标签浏览公开文章。";
+  const url = listUrl("/tags", page);
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: "website" },
+  };
+}
+
+export async function TagsIndexReadingPage({
+  searchParams,
+}: {
+  searchParams: ReadingSearchParams;
+}) {
+  const page = requirePage(searchParams);
   const [navigation, latest] = await Promise.all([
     getBlogNavigation(),
-    getPublicPosts({ page: 1, page_size: 12 }),
+    getPublicPosts({ page, page_size: 12 }),
   ]);
+  if (page > 1 && page > latest.total_pages) notFound();
 
   return (
     <BlogShell>
@@ -666,7 +712,7 @@ export async function TagsIndexReadingPage() {
           <h2 className="mb-6 font-serif text-[24px] font-bold text-[var(--text)]">
             最新文章
           </h2>
-          <ArticleList data={latest} path="/" layout="grid" />
+          <ArticleList data={latest} path="/tags" layout="grid" />
         </section>
       )}
     </BlogShell>
@@ -755,37 +801,119 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
   };
 }
 
+/** 文章详情页相邻文章导航，采用左右两列与最多两行标题排布，直接消费后端返回的同分类（无分类回退全站）相邻结果。 */
+export function ArticleAdjacentNav({
+  prevPost,
+  nextPost,
+}: {
+  prevPost?: PublicPostNeighbor | null;
+  nextPost?: PublicPostNeighbor | null;
+}) {
+  if (!prevPost && !nextPost) return null;
+  return (
+    <nav
+      aria-label="相邻文章"
+      className="mt-10 grid grid-cols-1 gap-5 border-y border-[var(--line)] py-5 sm:grid-cols-2 sm:gap-8 sm:py-6"
+    >
+      <div className={prevPost ? "min-w-0" : "hidden sm:block"}>
+        {prevPost && (
+          <ReadingLink
+            href={`/posts/${prevPost.slug}`}
+            title={prevPost.title}
+            className="group block"
+          >
+            <div className="text-[13px] text-[var(--text-muted)]">
+              ← 上一篇
+            </div>
+            <div className="mt-1.5 text-[15px] font-medium leading-[1.5] text-[var(--text-sub)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
+              <span className="line-clamp-2">{prevPost.title}</span>
+            </div>
+          </ReadingLink>
+        )}
+      </div>
+      {nextPost && (
+        <div className="min-w-0 sm:text-right">
+          <ReadingLink
+            href={`/posts/${nextPost.slug}`}
+            title={nextPost.title}
+            className="group block"
+          >
+            <div className="text-[13px] text-[var(--text-muted)]">
+              下一篇 →
+            </div>
+            <div className="mt-1.5 text-[15px] font-medium leading-[1.5] text-[var(--text-sub)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
+              <span className="line-clamp-2">{nextPost.title}</span>
+            </div>
+          </ReadingLink>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+/** 文章详情页底部相关阅读区块，直接消费后端按标签、分类、全站兜底且优先去重计算的结果。 */
+export function ArticleRelatedPostsSection({
+  posts,
+}: {
+  posts: PublicPostSummary[];
+}) {
+  if (posts.length === 0) return null;
+  return (
+    <section
+      aria-label="相关阅读"
+      className="mx-auto mt-16 max-w-[1032px] md:mt-[72px]"
+    >
+      <h2 className="mb-6 font-serif text-[24px] font-bold text-[var(--text)]">
+        相关阅读
+      </h2>
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+        {posts.map((item) => (
+          <article key={item.slug} className="min-w-0">
+            <ReadingLink
+              href={`/posts/${item.slug}`}
+              aria-label={`阅读：${item.title}`}
+              className="block"
+            >
+              <ArticleCover
+                src={item.cover_url}
+                thumbSrc={item.cover_thumb_url}
+                title={item.title}
+                category={item.category}
+                variant="related"
+              />
+            </ReadingLink>
+            <h3 className="mt-3.5 font-serif text-related-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+              <ReadingLink
+                href={`/posts/${item.slug}`}
+                className="transition-colors duration-hover hover:text-[var(--brand)]"
+              >
+                {item.title}
+              </ReadingLink>
+            </h3>
+            <time
+              dateTime={item.published_at}
+              className="mt-1.5 block text-[13px] text-[var(--text-muted)]"
+            >
+              {formatDateIso(item.published_at)}
+            </time>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export async function ArticleReadingPage({ slug }: { slug: string }) {
-  const [post, site, recentData] = await Promise.all([
-    getPublicPost(slug),
-    getBlogSite(),
-    getPublicPosts({ page: 1, page_size: 20 }),
-  ]);
+  const [post, site] = await Promise.all([getPublicPost(slug), getBlogSite()]);
 
   const { html: processedHtml, headings } = extractHeadingsAndInjectIds(
     post.html,
   );
   const readingMinutes = estimateReadingMinutes(post.html);
   const categoryTheme = getCategoryTheme(post.category);
-
-  // 计算上一篇 / 下一篇及最多 3 篇相关阅读
-  const listItems = recentData.items;
-  const currentIdx = listItems.findIndex((item) => item.slug === post.slug);
-  const prevPost: PublicPostSummary | undefined =
-    currentIdx > 0 ? listItems[currentIdx - 1] : undefined;
-  const nextPost: PublicPostSummary | undefined =
-    currentIdx >= 0 && currentIdx < listItems.length - 1
-      ? listItems[currentIdx + 1]
-      : undefined;
-
-  const relatedPosts = listItems
-    .filter((item) => item.slug !== post.slug)
-    .sort((a, b) => {
-      const aSame = a.category?.slug === post.category?.slug ? 0 : 1;
-      const bSame = b.category?.slug === post.category?.slug ? 0 : 1;
-      return aSame - bSame;
-    })
-    .slice(0, 3);
+  const prevPost = post.prev_post ?? null;
+  const nextPost = post.next_post ?? null;
+  const relatedPosts = post.related_posts ?? [];
 
   const url = new URL(`/posts/${post.slug}`, publicOrigin()).href;
   const structuredData = {
@@ -888,84 +1016,16 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             </ul>
           )}
 
-          {(prevPost || nextPost) && (
-            <nav
-              aria-label="相邻文章"
-              className="mt-10 grid grid-cols-1 gap-6 border-y border-[var(--line)] py-7 sm:grid-cols-2 sm:gap-8"
-            >
-              <div>
-                {prevPost && (
-                  <ReadingLink href={`/posts/${prevPost.slug}`} className="group block">
-                    <div className="text-[13px] text-[var(--text-muted)]">
-                      ← 上一篇
-                    </div>
-                    <div className="mt-1 font-serif text-[17px] font-bold text-[var(--text)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
-                      {prevPost.title}
-                    </div>
-                  </ReadingLink>
-                )}
-              </div>
-              <div className="sm:text-right">
-                {nextPost && (
-                  <ReadingLink href={`/posts/${nextPost.slug}`} className="group block">
-                    <div className="text-[13px] text-[var(--text-muted)]">
-                      下一篇 →
-                    </div>
-                    <div className="mt-1 font-serif text-[17px] font-bold text-[var(--text)] transition-colors duration-hover group-hover:text-[var(--brand)] [overflow-wrap:anywhere]">
-                      {nextPost.title}
-                    </div>
-                  </ReadingLink>
-                )}
-              </div>
-            </nav>
-          )}
+          <ArticleAdjacentNav prevPost={prevPost} nextPost={nextPost} />
         </article>
 
-        <aside className="hidden xl:block">
+        {/* 右侧目录栏需随正文列拉伸高度，内部 sticky 导航才能在整篇文章阅读区间内持续吸顶 */}
+        <aside className="hidden xl:block xl:self-stretch">
           <TableOfContents headings={headings} />
         </aside>
       </div>
 
-      {relatedPosts.length > 0 && (
-        <section aria-label="相关阅读" className="mx-auto mt-16 max-w-[1032px] md:mt-[72px]">
-          <h2 className="mb-6 font-serif text-[24px] font-bold text-[var(--text)]">
-            相关阅读
-          </h2>
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {relatedPosts.map((item) => (
-              <article key={item.slug} className="min-w-0">
-                <ReadingLink
-                  href={`/posts/${item.slug}`}
-                  aria-label={`阅读：${item.title}`}
-                  className="block"
-                >
-                  <ArticleCover
-                    src={item.cover_url}
-                    thumbSrc={item.cover_thumb_url}
-                    title={item.title}
-                    category={item.category}
-                    variant="related"
-                  />
-                </ReadingLink>
-                <h3 className="mt-3.5 font-serif text-related-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-                  <ReadingLink
-                    href={`/posts/${item.slug}`}
-                    className="transition-colors duration-hover hover:text-[var(--brand)]"
-                  >
-                    {item.title}
-                  </ReadingLink>
-                </h3>
-                <time
-                  dateTime={item.published_at}
-                  className="mt-1.5 block text-[13px] text-[var(--text-muted)]"
-                >
-                  {formatDateIso(item.published_at)}
-                </time>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      <ArticleRelatedPostsSection posts={relatedPosts} />
 
       <script
         type="application/ld+json"

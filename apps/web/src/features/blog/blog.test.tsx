@@ -8,7 +8,13 @@ import { ArticlePagination } from "./ArticlePagination";
 import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
 import { Navigation } from "./Navigation";
-import { HomeReadingContent, selectHomeTags } from "./pages";
+import {
+  ArticleAdjacentNav,
+  ArticleRelatedPostsSection,
+  CategoryRelatedTagsSection,
+  HomeReadingContent,
+  selectHomeTags,
+} from "./pages";
 import { ReadingLink } from "./ReadingLink";
 import { formatPublished, listUrl, pageNumber, serializeJsonLd } from "./urls";
 
@@ -400,5 +406,76 @@ describe("首页按文章类型分栏展示", () => {
     expect(screen.getByRole("link", { name: "# 推荐1" })).toBeVisible();
     expect(screen.getByRole("link", { name: "# 推荐2" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "# 普通标签" })).toBeNull();
+  });
+
+  it("renders category related tags section and hides when empty", () => {
+    const { container: emptyContainer } = render(
+      <CategoryRelatedTagsSection tags={[]} />,
+    );
+    expect(emptyContainer).toBeEmptyDOMElement();
+
+    render(
+      <CategoryRelatedTagsSection
+        tags={[
+          { name: "FastAPI", slug: "fastapi", sort_order: 0, post_count: 5 },
+          { name: "PostgreSQL", slug: "postgresql", sort_order: 1, post_count: 2 },
+        ]}
+      />,
+    );
+    expect(screen.getByLabelText("相关标签")).toBeVisible();
+    expect(screen.getByRole("link", { name: "全部标签" })).toHaveAttribute(
+      "href",
+      "/tags",
+    );
+    expect(screen.getByRole("link", { name: "# FastAPI" })).toHaveAttribute(
+      "href",
+      "/tags/fastapi",
+    );
+    expect(listUrl("/tags", 2)).toBe("/tags?page=2");
+  });
+
+  it("renders adjacent navigation and related posts directly from backend detail data", () => {
+    const { container: emptyNav } = render(
+      <ArticleAdjacentNav prevPost={null} nextPost={null} />,
+    );
+    expect(emptyNav).toBeEmptyDOMElement();
+
+    const { container: emptyRelated } = render(
+      <ArticleRelatedPostsSection posts={[]} />,
+    );
+    expect(emptyRelated).toBeEmptyDOMElement();
+
+    render(
+      <>
+        <ArticleAdjacentNav
+          prevPost={{ title: "较新同分类文章", slug: "newer-post" }}
+          nextPost={{ title: "较早同分类文章", slug: "older-post" }}
+        />
+        <ArticleRelatedPostsSection
+          posts={[
+            sample("rel-1", "同标签文章", "normal"),
+            sample("rel-2", "同分类文章", "normal"),
+            sample("rel-3", "全站补位文章", "normal"),
+          ]}
+        />
+      </>,
+    );
+    expect(screen.getByRole("navigation", { name: "相邻文章" })).toBeVisible();
+    const prevLink = screen.getByRole("link", { name: /较新同分类文章/ });
+    expect(prevLink).toHaveAttribute("href", "/posts/newer-post");
+    expect(prevLink).toHaveAttribute("title", "较新同分类文章");
+    expect(screen.getByText("较新同分类文章")).toHaveClass("line-clamp-2");
+    const nextLink = screen.getByRole("link", { name: /较早同分类文章/ });
+    expect(nextLink).toHaveAttribute("href", "/posts/older-post");
+    expect(nextLink).toHaveAttribute("title", "较早同分类文章");
+    expect(screen.getByLabelText("相关阅读")).toBeVisible();
+    expect(screen.getByRole("link", { name: "同标签文章" })).toHaveAttribute(
+      "href",
+      "/posts/rel-1",
+    );
+    expect(screen.getByRole("link", { name: "全站补位文章" })).toHaveAttribute(
+      "href",
+      "/posts/rel-3",
+    );
   });
 });

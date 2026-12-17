@@ -128,6 +128,22 @@ const getAllTaxonomy = cache(async (kind: TaxonomyKind) => {
   return items;
 });
 
+export const getCategoryRelatedTags = cache(async (categorySlug: string) => {
+  if (
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categorySlug) ||
+    categorySlug.length > 120
+  ) {
+    return [] as PublicTaxonomyCount[];
+  }
+  const result = await publicTaxonomiesApiV1BlogTaxonomyKindGet({
+    client: serverClient(),
+    path: { kind: "tags" },
+    query: { page: 1, page_size: 12, category: categorySlug },
+    throwOnError: true,
+  });
+  return result.data.data.items;
+});
+
 export const getBlogNavigation = cache(async () => {
   const [categories, tags] = await Promise.all([
     getAllTaxonomy("categories"),
