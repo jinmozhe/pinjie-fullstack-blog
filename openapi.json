@@ -6977,6 +6977,27 @@
               "default": 100,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回",
+              "title": "Category"
+            },
+            "description": "仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"
           }
         ],
         "responses": {
@@ -10446,6 +10467,25 @@
         "title": "PublicHomePage",
         "description": "公开首页聚合响应：最新 1 篇置顶、最新至多 2 篇推荐与普通最新文章分页。"
       },
+      "PublicPostNeighbor": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "slug"
+        ],
+        "title": "PublicPostNeighbor"
+      },
       "PublicPostRead": {
         "properties": {
           "title": {
@@ -10518,6 +10558,36 @@
             "type": "string",
             "title": "Html",
             "description": "与后台预览共用安全规则生成的正文 HTML"
+          },
+          "prev_post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPostNeighbor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "同分类内（无分类时回退全站）发布时间紧邻更新的一篇公开文章"
+          },
+          "next_post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPostNeighbor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "同分类内（无分类时回退全站）发布时间紧邻更早的一篇公开文章"
+          },
+          "related_posts": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPostSummary"
+            },
+            "type": "array",
+            "title": "Related Posts",
+            "description": "按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）"
           }
         },
         "additionalProperties": false,

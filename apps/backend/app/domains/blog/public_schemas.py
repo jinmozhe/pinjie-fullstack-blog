@@ -32,8 +32,25 @@ class PublicPostSummary(BlogInput):
     updated_at: datetime
 
 
+class PublicPostNeighbor(BlogInput):
+    title: str
+    slug: str
+
+
 class PublicPostRead(PublicPostSummary):
     html: str = Field(description="与后台预览共用安全规则生成的正文 HTML")
+    prev_post: PublicPostNeighbor | None = Field(
+        default=None,
+        description="同分类内（无分类时回退全站）发布时间紧邻更新的一篇公开文章",
+    )
+    next_post: PublicPostNeighbor | None = Field(
+        default=None,
+        description="同分类内（无分类时回退全站）发布时间紧邻更早的一篇公开文章",
+    )
+    related_posts: list[PublicPostSummary] = Field(
+        default_factory=list,
+        description="按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）",
+    )
 
 
 class PublicPostQuery(BlogInput):

@@ -15,7 +15,7 @@ from .public_schemas import (
     PublicTaxonomyCount,
     PublicTaxonomyPage,
 )
-from .schemas import TaxonomyKind
+from .schemas import Slug, TaxonomyKind
 
 
 def no_store(response: Response) -> None:
@@ -62,9 +62,14 @@ async def public_taxonomies(
     service: PublicBlogServiceDependency,
     page: Annotated[int, Query(ge=1, le=1000000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 100,
+    category: Annotated[
+        Slug | None,
+        Query(description="仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"),
+    ] = None,
 ) -> ResponseModel[PublicTaxonomyPage]:
     return success_response(
-        data=await service.list_taxonomy(kind.value, page=page, page_size=page_size), request_id=current_request_id()
+        data=await service.list_taxonomy(kind.value, page=page, page_size=page_size, category=category),
+        request_id=current_request_id(),
     )
 
 

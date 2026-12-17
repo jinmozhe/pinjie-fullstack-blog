@@ -2,6 +2,10 @@
 
 ## 博客未发布
 
+- 优化文章详情页相邻文章、相关阅读与右侧目录吸顶体验：Backend 公开文章详情接口 `GET /api/v1/blog/posts/{slug}` 新增 `prev_post`、`next_post`（同分类按发布时间紧邻上下篇，无分类文章回退全站）与 `related_posts`（全库按共同标签数优先、同分类补齐、全站最新兜底且优先排除相邻文章，不足 3 篇时再补回，至多 3 篇），并批量装配关联元数据；同步更新 `openapi.json` 与 `@pinjie/api-client`；Web 文章详情页移除多余的最新 20 篇拉取与前端计算逻辑，直接消费详情接口字段，同时修复右侧目录栏因 Grid `items-start` 导致的吸顶失效问题并优化长目录内部滚动与锚点跳转高亮对齐。
+
+- 优化分类页相关标签与全部标签页分页：Backend 公开接口 `GET /api/v1/blog/taxonomy/tags` 新增可选 `category` 查询参数，按指定分类聚合公开未删除文章关联的标签并按本分类文章数倒序、排序值升序、名称升序返回（分类列表传 `category` 返回 422）；同步更新 `openapi.json` 与 `@pinjie/api-client`；Web 分类页右侧改为展示当前分类相关标签（至多 12 个，无关联标签时隐藏）；Web `/tags` 路由接入 `searchParams`、动态 Metadata/canonical 与越界 404，分页路径改为 `/tags` 使翻页停留在 `/tags?page=N`。
+
 - 新增分类排序、标签排序与首页推荐标签全栈能力：Backend 为 `categories` 与 `tags` 表新增 `sort_order` 排序值（默认 `0`，范围 `-9999..9999`，升序排列，同值按名称与 ID 排），为 `tags` 新增 `is_featured` 首页推荐标记（默认 `false`）及增量迁移 `20261217_02`；管理端支持创建/编辑设置排序与标签推荐、标签按推荐状态筛选以及 `PATCH /api/v1/admin/blog/{categories|tags}/{target_id}/sort` 与 `PATCH /api/v1/admin/blog/tags/{target_id}/featured` 行内快捷更新，同时拒绝分类写入推荐标记；公开端分类、标签与文章关联标签统一按新排序返回并透出 `sort_order` 与标签 `is_featured`；同步导出 `openapi.json` 与 `@pinjie/api-client`；Admin 分类与标签管理页新增排序列行内数字保存、标签首页推荐列内开关及筛选下拉；Web 首页标签区优先全量展示已推荐的公开标签，全站无推荐公开标签时按排序兜底展示前 12 个公开标签，顶部导航、手机抽屉、分类侧栏、标签归档与关于页同步按新排序生效。
 
 - 新增文章类型（普通、置顶、推荐）与首页分栏全栈能力：Backend 为 `posts` 新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束、`ix_posts_type_reading` 索引与增量迁移 `20261217_01`，不限制置顶与推荐数量；管理端支持创建/编辑设置类型、列表按类型筛选及 `PATCH /api/v1/admin/blog/posts/{post_id}/type` 行内快捷切换；公开端新增 `GET /api/v1/blog/home` 聚合端点，按首次发布时间倒序返回最新 1 篇置顶、最新至多 2 篇推荐及默认 9 条普通最新文章，同时保持 `GET /api/v1/blog/posts` 全量语义不变；同步导出 `openapi.json` 与 `@pinjie/api-client`；Admin 文章列表与编辑页接入类型筛选与切换；Web 首页改读 `/api/v1/blog/home`，严格按状态展示（缺位不补位、自适应隐藏空栏并保持单 `<h1>`），第 1 页下方固定取 9 条普通最新文章且保持无分页条。
