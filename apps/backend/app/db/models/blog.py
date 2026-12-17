@@ -3,7 +3,18 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -15,10 +26,12 @@ class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("name", name="uq_categories_name"),
         UniqueConstraint("slug", name="uq_categories_slug"),
         CheckConstraint("revision > 0", name="ck_categories_revision"),
+        CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_categories_sort_order"),
         CheckConstraint(
             "color_theme IS NULL OR color_theme IN ('ink_blue', 'terracotta', 'jade_teal', 'amber_ochre', 'moss_olive', 'rose_clay')",
             name="ck_categories_color_theme",
         ),
+        Index("ix_categories_sort_order", "sort_order", "name", "id"),
         {"comment": "博客文章分类，每篇文章最多一个分类"},
     )
     name: Mapped[str] = mapped_column(String(80), comment="分类名称")
@@ -29,6 +42,12 @@ class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         default=None,
         comment="预设分类配色主题标识，为空时由公开站按默认规则回退",
     )
+    sort_order: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        comment="排序值，数字越小越靠前",
+    )
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
@@ -38,10 +57,25 @@ class Tag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("name", name="uq_tags_name"),
         UniqueConstraint("slug", name="uq_tags_slug"),
         CheckConstraint("revision > 0", name="ck_tags_revision"),
+        CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_tags_sort_order"),
+        Index("ix_tags_sort_order", "sort_order", "name", "id"),
+        Index("ix_tags_featured_sort", "is_featured", "sort_order", "name", "id"),
         {"comment": "博客文章标签"},
     )
     name: Mapped[str] = mapped_column(String(80), comment="标签名称")
     slug: Mapped[str] = mapped_column(String(120), comment="标签唯一标识")
+    sort_order: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        comment="排序值，数字越小越靠前",
+    )
+    is_featured: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        comment="是否推荐到公开站首页展示",
+    )
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 

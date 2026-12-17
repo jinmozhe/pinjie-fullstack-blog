@@ -2,6 +2,8 @@
 
 ## 博客未发布
 
+- 新增分类排序、标签排序与首页推荐标签全栈能力：Backend 为 `categories` 与 `tags` 表新增 `sort_order` 排序值（默认 `0`，范围 `-9999..9999`，升序排列，同值按名称与 ID 排），为 `tags` 新增 `is_featured` 首页推荐标记（默认 `false`）及增量迁移 `20261217_02`；管理端支持创建/编辑设置排序与标签推荐、标签按推荐状态筛选以及 `PATCH /api/v1/admin/blog/{categories|tags}/{target_id}/sort` 与 `PATCH /api/v1/admin/blog/tags/{target_id}/featured` 行内快捷更新，同时拒绝分类写入推荐标记；公开端分类、标签与文章关联标签统一按新排序返回并透出 `sort_order` 与标签 `is_featured`；同步导出 `openapi.json` 与 `@pinjie/api-client`；Admin 分类与标签管理页新增排序列行内数字保存、标签首页推荐列内开关及筛选下拉；Web 首页标签区优先全量展示已推荐的公开标签，全站无推荐公开标签时按排序兜底展示前 12 个公开标签，顶部导航、手机抽屉、分类侧栏、标签归档与关于页同步按新排序生效。
+
 - 新增文章类型（普通、置顶、推荐）与首页分栏全栈能力：Backend 为 `posts` 新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束、`ix_posts_type_reading` 索引与增量迁移 `20261217_01`，不限制置顶与推荐数量；管理端支持创建/编辑设置类型、列表按类型筛选及 `PATCH /api/v1/admin/blog/posts/{post_id}/type` 行内快捷切换；公开端新增 `GET /api/v1/blog/home` 聚合端点，按首次发布时间倒序返回最新 1 篇置顶、最新至多 2 篇推荐及默认 9 条普通最新文章，同时保持 `GET /api/v1/blog/posts` 全量语义不变；同步导出 `openapi.json` 与 `@pinjie/api-client`；Admin 文章列表与编辑页接入类型筛选与切换；Web 首页改读 `/api/v1/blog/home`，严格按状态展示（缺位不补位、自适应隐藏空栏并保持单 `<h1>`），第 1 页下方固定取 9 条普通最新文章且保持无分页条。
 
 - 新增分类 6 套“近墨者”预设配色方案配置全栈能力并统一文章卡片排版：Backend 为 `categories` 新增可空 `color_theme` 列、6 项受控枚举 `CategoryColorTheme` 与增量迁移 `20261216_02`（墨青蓝、砖红、青绿、琥珀棕、橄榄绿、绛梅红），管理与公开分类接口透出 `color_theme` 且拒绝标签写入配色；同步导出 `openapi.json` 并生成 `@pinjie/api-client`；Admin 分类管理新增列表配色预览与 6 套色板选择器；Web 端补全 6 套设计变量并优先消费后端指定分类配色，同时隐藏首页“最新文章”卡片日期、统一全站卡片标题 2 行与摘要 3 行截断占位（含无摘要 3 行空白占位）。

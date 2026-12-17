@@ -8,7 +8,7 @@ import { ArticlePagination } from "./ArticlePagination";
 import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
 import { Navigation } from "./Navigation";
-import { HomeReadingContent } from "./pages";
+import { HomeReadingContent, selectHomeTags } from "./pages";
 import { ReadingLink } from "./ReadingLink";
 import { formatPublished, listUrl, pageNumber, serializeJsonLd } from "./urls";
 
@@ -342,5 +342,63 @@ describe("首页按文章类型分栏展示", () => {
     expect(screen.queryByLabelText("置顶与推荐")).toBeNull();
     expect(screen.queryByLabelText("近期推荐")).toBeNull();
     expect(screen.getByRole("link", { name: "仅普通文章" })).toBeVisible();
+  });
+
+  it("prioritizes all featured tags on home without truncation and falls back to top 12 when none featured", () => {
+    const featuredTags = Array.from({ length: 14 }, (_, idx) => ({
+      name: `推荐${idx + 1}`,
+      slug: `featured-${idx + 1}`,
+      sort_order: idx,
+      is_featured: true,
+      post_count: 1,
+    }));
+    const normalTag = {
+      name: "普通标签",
+      slug: "normal-tag",
+      sort_order: -1,
+      is_featured: false,
+      post_count: 5,
+    };
+    const featuredResult = selectHomeTags([normalTag, ...featuredTags]);
+    expect(featuredResult.isFeaturedMode).toBe(true);
+    expect(featuredResult.items).toHaveLength(14);
+    expect(featuredResult.items.some((item) => item.slug === "normal-tag")).toBe(
+      false,
+    );
+
+    const fallbackTags = Array.from({ length: 15 }, (_, idx) => ({
+      name: `标签${idx + 1}`,
+      slug: `tag-${idx + 1}`,
+      sort_order: idx,
+      is_featured: false,
+      post_count: 1,
+    }));
+    const fallbackResult = selectHomeTags(fallbackTags);
+    expect(fallbackResult.isFeaturedMode).toBe(false);
+    expect(fallbackResult.items).toHaveLength(12);
+    expect(fallbackResult.items[0]?.slug).toBe("tag-1");
+
+    render(
+      <HomeReadingContent
+        page={1}
+        site={{ title: "近墨者", description: "个人博客" }}
+        tags={[normalTag, ...featuredTags.slice(0, 2)]}
+        home={{
+          pinned: sample("top-post", "置顶头条", "pinned"),
+          recommended: [],
+          latest: {
+            items: [],
+            page: 1,
+            page_size: 9,
+            total: 0,
+            total_pages: 0,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByLabelText("推荐标签")).toBeVisible();
+    expect(screen.getByRole("link", { name: "# 推荐1" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "# 推荐2" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "# 普通标签" })).toBeNull();
   });
 });

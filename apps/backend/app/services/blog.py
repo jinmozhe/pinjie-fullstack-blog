@@ -45,12 +45,14 @@ from app.domains.blog.schemas import (
     PostTypeUpdate,
     PostUpdate,
     SlugSuggestion,
+    TagFeaturedUpdate,
     TaxonomyCreate,
     TaxonomyDelete,
     TaxonomyImpact,
     TaxonomyPage,
     TaxonomyRead,
     TaxonomySlugSuggestInput,
+    TaxonomySortUpdate,
     TaxonomyUpdate,
 )
 from app.domains.blog.slug import SlugTarget, build_slug_candidates, pick_unique_slug, slug_lookup_prefix
@@ -60,13 +62,16 @@ T = TypeVar("T")
 
 
 def _to_taxonomy_read(row: TaxonomyModel) -> TaxonomyRead:
-    """显式将分类或标签 ORM 转为管理端响应 DTO，避免 Tag 缺少配色列引发歧义。"""
+    """显式将分类或标签 ORM 转为管理端响应 DTO，区分分类配色与标签推荐字段。"""
     color_theme = CategoryColorTheme(row.color_theme) if isinstance(row, Category) and row.color_theme else None
+    is_featured = row.is_featured if isinstance(row, Tag) else None
     return TaxonomyRead(
         id=row.id,
         name=row.name,
         slug=row.slug,
         color_theme=color_theme,
+        sort_order=row.sort_order,
+        is_featured=is_featured,
         revision=row.revision,
         created_at=row.created_at,
         updated_at=row.updated_at,
@@ -395,9 +400,18 @@ class BlogService:
             PostBatch(targets=[PostTarget(id=post_id, revision=revision)]), action=action
         )
 
-    async def list_taxonomy(self, kind: TaxonomyName, *, page: int, page_size: int) -> TaxonomyPage:
+    async def list_taxonomy(
+        self,
+        kind: TaxonomyName,
+        *,
+        page: int,
+        page_size: int,
+        is_featured: bool | None = None,
+    ) -> TaxonomyPage:
         async def operation() -> TaxonomyPage:
-            rows, total = await self._repository.list_taxonomy(kind, page=page, page_size=page_size)
+            rows, total = await self._repository.list_taxonomy(
+                kind, page=page, page_size=page_size, is_featured=is_featured
+            )
             return TaxonomyPage.create(
                 items=[_to_taxonomy_read(row) for row in rows], page=page, page_size=page_size, total=total
             )
@@ -411,6 +425,12 @@ class BlogService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="标签不支持单独配置配色主题",
             )
+        if kind == "categories" and payload.is_featured is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="分类不支持首页推荐设置",
+            )
         id_ = new_uuid7()
 
         async def operation() -> TaxonomyRead:
@@ -420,10 +440,18 @@ class BlogService:
                     name=payload.name,
                     slug=payload.slug,
                     color_theme=payload.color_theme.value if payload.color_theme else None,
+                    sort_order=payload.sort_order,
                     revision=1,
                 )
             else:
-                row = Tag(id=id_, name=payload.name, slug=payload.slug, revision=1)
+                row = Tag(
+                    id=id_,
+                    name=payload.name,
+                    slug=payload.slug,
+                    sort_order=payload.sort_order,
+                    is_featured=bool(payload.is_featured),
+                    revision=1,
+                )
             self._repository.add(row)
             await self._repository.flush()
             return _to_taxonomy_read(row)
@@ -437,21 +465,66 @@ class BlogService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="标签不支持单独配置配色主题",
             )
+        if kind == "categories" and payload.is_featured is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="分类不支持首页推荐设置",
+            )
 
         async def operation() -> TaxonomyRead:
             rows = await self._require_taxonomy(kind, [id_], lock=True)
             row = rows[0]
             require_revision(row.revision, payload.revision)
-            row.name, row.slug = payload.name, payload.slug
+            row.name, row.slug, row.sort_order = payload.name, payload.slug, payload.sort_order
             if isinstance(row, Category):
                 row.color_theme = payload.color_theme.value if payload.color_theme else None
+            elif payload.is_featured is not None:
+                row.is_featured = payload.is_featured
             row.revision += 1
             row.updated_at = datetime.now(UTC)
             await self._repository.flush()
             return _to_taxonomy_read(row)
 
-        fields = ["name", "slug", "color_theme"] if kind == "categories" else ["name", "slug"]
+        fields = (
+            ["name", "slug", "color_theme", "sort_order"]
+            if kind == "categories"
+            else ["name", "slug", "sort_order", "is_featured"]
+        )
         return await self._write(f"{kind}:update", kind, id_, {"fields": fields}, operation)
+
+    async def update_taxonomy_sort(
+        self, kind: TaxonomyName, id_: uuid.UUID, payload: TaxonomySortUpdate
+    ) -> TaxonomyRead:
+        """单独更新分类或标签排序值，遵循写锁、revision 校验与审计记录。"""
+
+        async def operation() -> TaxonomyRead:
+            rows = await self._require_taxonomy(kind, [id_], lock=True)
+            row = rows[0]
+            require_revision(row.revision, payload.revision)
+            row.sort_order = payload.sort_order
+            row.revision += 1
+            row.updated_at = datetime.now(UTC)
+            await self._repository.flush()
+            return _to_taxonomy_read(row)
+
+        return await self._write(f"{kind}:update", kind, id_, {"sort_order": payload.sort_order}, operation)
+
+    async def update_tag_featured(self, id_: uuid.UUID, payload: TagFeaturedUpdate) -> TaxonomyRead:
+        """单独切换标签首页推荐状态，遵循写锁、revision 校验与审计记录。"""
+
+        async def operation() -> TaxonomyRead:
+            rows = await self._require_taxonomy("tags", [id_], lock=True)
+            row = rows[0]
+            require_revision(row.revision, payload.revision)
+            if isinstance(row, Tag):
+                row.is_featured = payload.is_featured
+            row.revision += 1
+            row.updated_at = datetime.now(UTC)
+            await self._repository.flush()
+            return _to_taxonomy_read(row)
+
+        return await self._write("tags:update", "tags", id_, {"is_featured": payload.is_featured}, operation)
 
     async def _require_taxonomy(
         self, kind: TaxonomyName, ids: list[uuid.UUID], *, lock: bool = False

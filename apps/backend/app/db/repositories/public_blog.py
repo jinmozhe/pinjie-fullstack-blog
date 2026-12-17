@@ -101,6 +101,8 @@ class PublicBlogRepository:
             statement = statement.where(model.slug == slug)
         total = int((await self._session.scalars(select(func.count()).select_from(statement.subquery()))).one())
         rows = await self._session.execute(
-            statement.order_by(model.name, model.id).offset((page - 1) * page_size).limit(page_size)
+            statement.order_by(model.sort_order.asc(), model.name.asc(), model.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         return [(cast(TaxonomyModel, row[0]), int(row[1])) for row in rows], total

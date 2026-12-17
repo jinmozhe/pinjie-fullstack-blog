@@ -17,8 +17,10 @@ from app.domains.blog.schemas import (
     PostType,
     PostTypeUpdate,
     PostUpdate,
+    TagFeaturedUpdate,
     TaxonomyCreate,
     TaxonomySlugSuggestInput,
+    TaxonomySortUpdate,
 )
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 
@@ -173,3 +175,26 @@ def test_post_type_defaults_to_normal_and_rejects_unknown_values() -> None:
     assert updated.post_type is PostType.RECOMMENDED
     with pytest.raises(ValidationError):
         PostTypeUpdate(revision=1, post_type="featured")  # type: ignore[arg-type]
+
+
+def test_taxonomy_sort_order_and_tag_featured_validation() -> None:
+    default_taxonomy = TaxonomyCreate(name="工程实践", slug="engineering")
+    assert default_taxonomy.sort_order == 0
+    assert default_taxonomy.is_featured is None
+
+    featured_tag = TaxonomyCreate(name="FastAPI", slug="fastapi", sort_order=-10, is_featured=True)
+    assert featured_tag.sort_order == -10
+    assert featured_tag.is_featured is True
+
+    sort_patch = TaxonomySortUpdate(revision=2, sort_order=5)
+    assert sort_patch.sort_order == 5
+
+    featured_patch = TagFeaturedUpdate(revision=2, is_featured=False)
+    assert featured_patch.is_featured is False
+
+    for bad_sort in (-10000, 10000, "10", True):
+        with pytest.raises(ValidationError):
+            TaxonomySortUpdate(revision=1, sort_order=bad_sort)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError):
+        TagFeaturedUpdate(revision=1, is_featured="yes")  # type: ignore[arg-type]
