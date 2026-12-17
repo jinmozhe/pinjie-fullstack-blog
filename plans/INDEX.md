@@ -23,3 +23,4 @@
 | `plans/2026-12-16_第三方AI生图与文章封面生成全栈计划.md` | 已结束 | 已完成；Backend、API Client、Admin 与文档全栈实现及轻量门禁通过，重型测试、真实迁移与权限同步按策略未执行 | Backend、Database、API Client、Admin、Deployment、Documentation | 后台配置 OpenAI 兼容第三方 AI 接口与可编辑多风格提示词模板，支持文章封面一键 AI 生成并入库本站 WebP 资产 |
 | `plans/2026-12-16_分类预设配色方案配置全栈计划.md` | 已结束 | 已完成；Backend、Database 迁移脚本、API Client、Admin、Web 与文档全栈实现及轻量门禁通过，重型测试与真实迁移按策略未执行 | Backend、Database、API Client、Admin、Web、Documentation | 固定 6 套“近墨者”协调分类预设配色方案，支持后台分类管理自主指定并同步公开站渲染 |
 | `plans/2026-12-17_首页置顶推荐与最新文章分栏全栈计划.md` | 已结束 | 已完成；Backend、Database 迁移脚本、API Client、Admin、Web 与文档全栈实现及轻量门禁通过，重型测试与真实数据库迁移按策略未执行 | Backend、Database、API Client、Admin、Web、Documentation | 文章新增类型字段（普通/置顶/推荐，不限数量）与公开首页聚合接口，严格按状态展示最新 1 篇置顶大图、最新 2 篇推荐及下方普通最新文章 |
+| `plans/2026-12-17_分类标签排序与首页推荐标签全栈计划.md` | 已结束 | 已完成；Backend、Database 迁移脚本、API Client、Admin、Web 与文档全栈实现及轻量门禁通过，重型测试与真实数据库迁移按策略未执行 | Backend、Database、API Client、Admin、Web、Documentation | 为分类与标签新增显式排序值（升序、默认 0），为标签新增首页推荐标记并实现后台行内快捷编辑与公开首页推荐优先兜底展示 |

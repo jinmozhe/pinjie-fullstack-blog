@@ -90,11 +90,25 @@ class BlogRepository:
         # SQLAlchemy widens the selected union to Base; model is restricted above.
         return [cast(TaxonomyModel, row) for row in await self.session.scalars(query)]
 
-    async def list_taxonomy(self, kind: TaxonomyName, *, page: int, page_size: int) -> tuple[list[TaxonomyModel], int]:
+    async def list_taxonomy(
+        self,
+        kind: TaxonomyName,
+        *,
+        page: int,
+        page_size: int,
+        is_featured: bool | None = None,
+    ) -> tuple[list[TaxonomyModel], int]:
         model: type[Category] | type[Tag] = Category if kind == "categories" else Tag
-        total = await self.session.scalar(select(func.count()).select_from(model))
+        filters: list[ColumnElement[bool]] = []
+        if kind == "tags" and is_featured is not None:
+            filters.append(Tag.is_featured.is_(is_featured))
+        total = await self.session.scalar(select(func.count()).select_from(model).where(*filters))
         rows = await self.session.scalars(
-            select(model).order_by(model.name, model.id).offset((page - 1) * page_size).limit(page_size)
+            select(model)
+            .where(*filters)
+            .order_by(model.sort_order.asc(), model.name.asc(), model.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         )
         return [cast(TaxonomyModel, row) for row in rows], int(total or 0)
 
@@ -103,7 +117,7 @@ class BlogRepository:
             select(PostTag.post_id, Tag)
             .join(Tag, Tag.id == PostTag.tag_id)
             .where(PostTag.post_id.in_(ids))
-            .order_by(Tag.name, Tag.id)
+            .order_by(Tag.sort_order.asc(), Tag.name.asc(), Tag.id.asc())
         )
         result: dict[uuid.UUID, list[Tag]] = {}
         for post_id, tag in rows:

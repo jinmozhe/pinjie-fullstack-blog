@@ -2307,6 +2307,18 @@ export type PublicTaxonomy = {
      * 分类预设配色主题标识
      */
     color_theme?: CategoryColorTheme | null;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到首页展示，仅标签返回布尔值
+     */
+    is_featured?: boolean | null;
 };
 
 /**
@@ -2327,6 +2339,18 @@ export type PublicTaxonomyCount = {
      * 分类预设配色主题标识
      */
     color_theme?: CategoryColorTheme | null;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到首页展示，仅标签返回布尔值
+     */
+    is_featured?: boolean | null;
     /**
      * Post Count
      */
@@ -4358,6 +4382,24 @@ export type SystemTelemetryRead = {
 };
 
 /**
+ * TagFeaturedUpdate
+ *
+ * 快捷切换标签首页推荐状态。
+ */
+export type TagFeaturedUpdate = {
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到公开站首页展示
+     */
+    is_featured: boolean;
+};
+
+/**
  * TaxonomyCreate
  */
 export type TaxonomyCreate = {
@@ -4375,6 +4417,18 @@ export type TaxonomyCreate = {
      * 分类预设配色主题标识（仅分类支持，标签须为空）
      */
     color_theme?: CategoryColorTheme | null;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前，范围 -9999 至 9999
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到公开站首页展示（仅标签支持，分类须为空）
+     */
+    is_featured?: boolean | null;
 };
 
 /**
@@ -4435,6 +4489,18 @@ export type TaxonomyRead = {
      */
     color_theme?: CategoryColorTheme | null;
     /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前，范围 -9999 至 9999
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到公开站首页展示（仅标签支持，分类须为空）
+     */
+    is_featured?: boolean | null;
+    /**
      * Revision
      */
     revision: number;
@@ -4475,6 +4541,24 @@ export type TaxonomySlugSuggestInput = {
 };
 
 /**
+ * TaxonomySortUpdate
+ *
+ * 快捷更新分类或标签排序值。
+ */
+export type TaxonomySortUpdate = {
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前，范围 -9999 至 9999
+     */
+    sort_order: number;
+};
+
+/**
  * TaxonomyTargets
  */
 export type TaxonomyTargets = {
@@ -4502,6 +4586,18 @@ export type TaxonomyUpdate = {
      * 分类预设配色主题标识（仅分类支持，标签须为空）
      */
     color_theme?: CategoryColorTheme | null;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前，范围 -9999 至 9999
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到公开站首页展示（仅标签支持，分类须为空）
+     */
+    is_featured?: boolean | null;
     /**
      * Revision
      */
@@ -7698,6 +7794,60 @@ export type UpdateCategoryApiV1AdminBlogCategoriesTargetIdPutResponses = {
 
 export type UpdateCategoryApiV1AdminBlogCategoriesTargetIdPutResponse = UpdateCategoryApiV1AdminBlogCategoriesTargetIdPutResponses[keyof UpdateCategoryApiV1AdminBlogCategoriesTargetIdPutResponses];
 
+export type UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchData = {
+    body: TaxonomySortUpdate;
+    path: {
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/categories/{target_id}/sort';
+};
+
+export type UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchError = UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchErrors[keyof UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchErrors];
+
+export type UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelTaxonomyRead;
+};
+
+export type UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchResponse = UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchResponses[keyof UpdateCategorySortApiV1AdminBlogCategoriesTargetIdSortPatchResponses];
+
 export type CategoryDeleteImpactApiV1AdminBlogCategoriesDeleteImpactPostData = {
     body: TaxonomyTargets;
     path?: never;
@@ -7808,6 +7958,12 @@ export type ListTagsApiV1AdminBlogTagsGetData = {
          * Page Size
          */
         page_size?: number;
+        /**
+         * Is Featured
+         *
+         * 按首页推荐状态筛选
+         */
+        is_featured?: boolean | null;
     };
     url: '/api/v1/admin/blog/tags';
 };
@@ -8005,6 +8161,114 @@ export type UpdateTagApiV1AdminBlogTagsTargetIdPutResponses = {
 };
 
 export type UpdateTagApiV1AdminBlogTagsTargetIdPutResponse = UpdateTagApiV1AdminBlogTagsTargetIdPutResponses[keyof UpdateTagApiV1AdminBlogTagsTargetIdPutResponses];
+
+export type UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchData = {
+    body: TaxonomySortUpdate;
+    path: {
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/tags/{target_id}/sort';
+};
+
+export type UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchError = UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchErrors[keyof UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchErrors];
+
+export type UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelTaxonomyRead;
+};
+
+export type UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchResponse = UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchResponses[keyof UpdateTagSortApiV1AdminBlogTagsTargetIdSortPatchResponses];
+
+export type UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchData = {
+    body: TagFeaturedUpdate;
+    path: {
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/tags/{target_id}/featured';
+};
+
+export type UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchError = UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchErrors[keyof UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchErrors];
+
+export type UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelTaxonomyRead;
+};
+
+export type UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchResponse = UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchResponses[keyof UpdateTagFeaturedApiV1AdminBlogTagsTargetIdFeaturedPatchResponses];
 
 export type TagDeleteImpactApiV1AdminBlogTagsDeleteImpactPostData = {
     body: TaxonomyTargets;

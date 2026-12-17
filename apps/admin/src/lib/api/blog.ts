@@ -2,8 +2,9 @@ import type {
   BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult,
   ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
   PageResultPostSummary, PageResultTaxonomyRead, PostBatch, PostCreate, PostRead,
-  PostSlugSuggestInput, PostStatusUpdate, PostTypeUpdate, PostUpdate, SlugSuggestion, TaxonomyCreate,
-  TaxonomyDelete, TaxonomyImpact, TaxonomyRead, TaxonomySlugSuggestInput, TaxonomyUpdate,
+  PostSlugSuggestInput, PostStatusUpdate, PostTypeUpdate, PostUpdate, SlugSuggestion, TagFeaturedUpdate,
+  TaxonomyCreate, TaxonomyDelete, TaxonomyImpact, TaxonomyRead, TaxonomySlugSuggestInput,
+  TaxonomySortUpdate, TaxonomyUpdate,
 } from "@pinjie/api-client";
 
 import { apiRequest, jsonBody } from "./http";
@@ -29,9 +30,17 @@ export const blogApi = {
   preview: (markdown: string) => apiRequest<MarkdownPreview>(`${root}/preview`, { method: "POST", body: jsonBody({ markdown }) }),
   suggestPostSlug: (input: PostSlugSuggestInput) => apiRequest<SlugSuggestion>(`${root}/posts/slug-suggest`, { method: "POST", body: jsonBody(input) }),
   suggestTaxonomySlug: (kind: TaxonomyKind, input: TaxonomySlugSuggestInput) => apiRequest<SlugSuggestion>(`${root}/${kind}/slug-suggest`, { method: "POST", body: jsonBody(input) }),
-  taxonomy: (kind: TaxonomyKind, page = 1, pageSize = 20) => apiRequest<PageResultTaxonomyRead>(`${root}/${kind}?page=${page}&page_size=${pageSize}`),
+  taxonomy: (kind: TaxonomyKind, page = 1, pageSize = 20, options?: { is_featured?: boolean }) => {
+    const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    if (kind === "tags" && options?.is_featured !== undefined) {
+      query.set("is_featured", String(options.is_featured));
+    }
+    return apiRequest<PageResultTaxonomyRead>(`${root}/${kind}?${query}`);
+  },
   createTaxonomy: (kind: TaxonomyKind, input: TaxonomyCreate) => apiRequest<TaxonomyRead>(`${root}/${kind}`, { method: "POST", body: jsonBody(input) }),
   updateTaxonomy: (kind: TaxonomyKind, id: string, input: TaxonomyUpdate) => apiRequest<TaxonomyRead>(`${root}/${kind}/${id}`, { method: "PUT", body: jsonBody(input) }),
+  updateTaxonomySort: (kind: TaxonomyKind, id: string, input: TaxonomySortUpdate) => apiRequest<TaxonomyRead>(`${root}/${kind}/${id}/sort`, { method: "PATCH", body: jsonBody(input) }),
+  updateTagFeatured: (id: string, input: TagFeaturedUpdate) => apiRequest<TaxonomyRead>(`${root}/tags/${id}/featured`, { method: "PATCH", body: jsonBody(input) }),
   deleteImpact: (kind: TaxonomyKind, targetIds: string[]) => apiRequest<TaxonomyImpact>(`${root}/${kind}/delete-impact`, { method: "POST", body: jsonBody({ target_ids: targetIds }) }),
   deleteTaxonomy: (kind: TaxonomyKind, input: TaxonomyDelete) => apiRequest<BlogBatchResult>(`${root}/${kind}/delete-batch`, { method: "POST", body: jsonBody(input) }),
   coverAiOptions: () => apiRequest<BlogCoverAiOptionsRead>(`${root}/cover/ai-options`),

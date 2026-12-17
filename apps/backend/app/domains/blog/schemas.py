@@ -10,6 +10,7 @@ from app.domains.assets.schemas import AssetRead
 from app.domains.settings.ai_defaults import AIStylePresetKey, validate_ai_image_size
 
 Slug = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+TaxonomySortOrder = Annotated[int, Field(ge=-9999, le=9999, strict=True)]
 
 
 class PostStatus(StrEnum):
@@ -51,6 +52,15 @@ class TaxonomyCreate(BlogInput):
     color_theme: CategoryColorTheme | None = Field(
         default=None,
         description="分类预设配色主题标识（仅分类支持，标签须为空）",
+    )
+    sort_order: TaxonomySortOrder = Field(
+        default=0,
+        description="排序值，数字越小越靠前，范围 -9999 至 9999",
+    )
+    is_featured: bool | None = Field(
+        default=None,
+        strict=True,
+        description="是否推荐到公开站首页展示（仅标签支持，分类须为空）",
     )
 
     @field_validator("name")
@@ -161,6 +171,18 @@ class PostStatusUpdate(RevisionInput):
 
 class PostTypeUpdate(RevisionInput):
     post_type: PostType
+
+
+class TaxonomySortUpdate(RevisionInput):
+    """快捷更新分类或标签排序值。"""
+
+    sort_order: TaxonomySortOrder = Field(description="排序值，数字越小越靠前，范围 -9999 至 9999")
+
+
+class TagFeaturedUpdate(RevisionInput):
+    """快捷切换标签首页推荐状态。"""
+
+    is_featured: bool = Field(strict=True, description="是否推荐到公开站首页展示")
 
 
 class PostTarget(RevisionInput):

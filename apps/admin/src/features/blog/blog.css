@@ -27,6 +27,8 @@
 .blog-media-tips li + li { margin-top: 4px; }
 .blog-slug-generate-btn { height: 22px; padding-inline: 2px; }
 .blog-post-type-select { width: 84px; }
+.blog-sort-input { width: 84px; }
+.blog-featured-filter { width: 132px; }
 .blog-ai-cover-preview { width: 100%; aspect-ratio: 2.35 / 1; object-fit: cover; border-radius: 8px; display: block; border: 1px solid #e6ebf0; }
 .blog-ai-cover-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .blog-theme-pill {

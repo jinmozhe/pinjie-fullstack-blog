@@ -68,14 +68,28 @@ export async function homeMetadata(
   };
 }
 
-/** 首页热门标签区块，供置顶双栏与无置顶自适应布局复用。 */
+/** 计算首页标签展示集合：存在推荐标签时展示全部推荐公开标签，否则按排序兜底展示前 12 个。 */
+export function selectHomeTags(tags: PublicTaxonomyCount[]): {
+  items: PublicTaxonomyCount[];
+  isFeaturedMode: boolean;
+} {
+  const featured = tags.filter((item) => item.is_featured === true);
+  if (featured.length > 0) {
+    return { items: featured, isFeaturedMode: true };
+  }
+  return { items: tags.slice(0, 12), isFeaturedMode: false };
+}
+
+/** 首页标签区块，供置顶双栏与无置顶自适应布局复用。 */
 function HomeHotTagsSection({ tags }: { tags: PublicTaxonomyCount[] }) {
-  if (tags.length === 0) return null;
+  const { items, isFeaturedMode } = selectHomeTags(tags);
+  if (items.length === 0) return null;
+  const heading = isFeaturedMode ? "推荐标签" : "热门标签";
   return (
-    <section aria-label="热门标签">
+    <section aria-label={heading}>
       <div className="mb-3.5 flex items-center justify-between">
         <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-          热门标签
+          {heading}
         </span>
         <ReadingLink
           href="/tags"
@@ -85,7 +99,7 @@ function HomeHotTagsSection({ tags }: { tags: PublicTaxonomyCount[] }) {
         </ReadingLink>
       </div>
       <div className="flex flex-wrap gap-2">
-        {tags.slice(0, 12).map((tagItem) => (
+        {items.map((tagItem) => (
           <ReadingLink
             key={tagItem.slug}
             href={`/tags/${tagItem.slug}`}

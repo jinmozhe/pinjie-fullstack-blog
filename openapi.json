@@ -5815,6 +5815,93 @@
         }
       }
     },
+    "/api/v1/admin/blog/categories/{target_id}/sort": {
+      "patch": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "快捷更新分类排序值",
+        "operationId": "update_category_sort_api_v1_admin_blog_categories__target_id__sort_patch",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomySortUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/categories/delete-impact": {
       "post": {
         "tags": [
@@ -5999,6 +6086,24 @@
               "default": 20,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "is_featured",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按首页推荐状态筛选",
+              "title": "Is Featured"
+            },
+            "description": "按首页推荐状态筛选"
           },
           {
             "name": "pinjie_blog_admin_access",
@@ -6252,6 +6357,180 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TaxonomyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/tags/{target_id}/sort": {
+      "patch": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "快捷更新标签排序值",
+        "operationId": "update_tag_sort_api_v1_admin_blog_tags__target_id__sort_patch",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomySortUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/tags/{target_id}/featured": {
+      "patch": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "快捷切换标签首页推荐状态",
+        "operationId": "update_tag_featured_api_v1_admin_blog_tags__target_id__featured_patch",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Target Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagFeaturedUpdate"
               }
             }
           }
@@ -10360,6 +10639,24 @@
               }
             ],
             "description": "分类预设配色主题标识"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到首页展示，仅标签返回布尔值"
           }
         },
         "additionalProperties": false,
@@ -10391,6 +10688,24 @@
               }
             ],
             "description": "分类预设配色主题标识"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到首页展示，仅标签返回布尔值"
           },
           "post_count": {
             "type": "integer",
@@ -12941,6 +13256,28 @@
         ],
         "title": "SystemTelemetryRead"
       },
+      "TagFeaturedUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision"
+          },
+          "is_featured": {
+            "type": "boolean",
+            "title": "Is Featured",
+            "description": "是否推荐到公开站首页展示"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "is_featured"
+        ],
+        "title": "TagFeaturedUpdate",
+        "description": "快捷切换标签首页推荐状态。"
+      },
       "TaxonomyCreate": {
         "properties": {
           "name": {
@@ -12967,6 +13304,26 @@
               }
             ],
             "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": -9999.0,
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前，范围 -9999 至 9999",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到公开站首页展示（仅标签支持，分类须为空）"
           }
         },
         "additionalProperties": false,
@@ -13066,6 +13423,26 @@
             ],
             "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
           },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": -9999.0,
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前，范围 -9999 至 9999",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到公开站首页展示（仅标签支持，分类须为空）"
+          },
           "revision": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -13131,6 +13508,30 @@
         ],
         "title": "TaxonomySlugSuggestInput"
       },
+      "TaxonomySortUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": -9999.0,
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前，范围 -9999 至 9999"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "sort_order"
+        ],
+        "title": "TaxonomySortUpdate",
+        "description": "快捷更新分类或标签排序值。"
+      },
       "TaxonomyTargets": {
         "properties": {
           "target_ids": {
@@ -13177,6 +13578,26 @@
               }
             ],
             "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": -9999.0,
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前，范围 -9999 至 9999",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到公开站首页展示（仅标签支持，分类须为空）"
           },
           "revision": {
             "type": "integer",

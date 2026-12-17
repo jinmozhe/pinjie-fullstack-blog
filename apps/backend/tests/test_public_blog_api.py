@@ -14,6 +14,8 @@ from app.domains.blog.public_schemas import (
     PublicPostRead,
     PublicPostSummary,
     PublicTaxonomy,
+    PublicTaxonomyCount,
+    PublicTaxonomyPage,
 )
 from app.domains.blog.schemas import CategoryColorTheme, PostType
 from app.main import create_app
@@ -134,3 +136,25 @@ async def test_public_home_returns_pinned_recommended_and_normal_latest(public_a
             bad = await client.get("/api/v1/blog/home", params=params)
             assert bad.status_code == 422
             assert bad.headers["cache-control"] == "no-store"
+
+
+async def test_public_taxonomy_exposes_sort_order_and_tag_featured_flag(public_app):
+    app, service = public_app
+    service.list_taxonomy.return_value = PublicTaxonomyPage.create(
+        items=[
+            PublicTaxonomyCount(name="FastAPI", slug="fastapi", sort_order=1, is_featured=True, post_count=3),
+            PublicTaxonomyCount(name="Next.js", slug="nextjs", sort_order=2, is_featured=False, post_count=2),
+        ],
+        page=1,
+        page_size=100,
+        total=2,
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        response = await client.get("/api/v1/blog/taxonomy/tags")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    items = response.json()["data"]["items"]
+    assert items[0]["sort_order"] == 1
+    assert items[0]["is_featured"] is True
+    assert items[1]["sort_order"] == 2
+    assert items[1]["is_featured"] is False

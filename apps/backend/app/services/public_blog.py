@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
-from app.db.models import Category, Post
+from app.db.models import Category, Post, Tag
 from app.db.repositories.asset import AssetRepository
 from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
 from app.db.repositories.public_blog import PublicBlogRepository
@@ -36,6 +36,13 @@ def _taxonomy_color_theme(row: TaxonomyModel) -> CategoryColorTheme | None:
     return None
 
 
+def _taxonomy_is_featured(row: TaxonomyModel) -> bool | None:
+    """仅标签返回首页推荐标记，分类恒返回空。"""
+    if isinstance(row, Tag):
+        return row.is_featured
+    return None
+
+
 class PublicBlogService:
     def __init__(self, *, session: AsyncSession, settings: Settings) -> None:
         self._repository = PublicBlogRepository(session)
@@ -56,7 +63,13 @@ class PublicBlogService:
             return []
         categories = await self._content.taxonomy("categories", list({p.category_id for p in posts if p.category_id}))
         category_map = {
-            row.id: PublicTaxonomy(name=row.name, slug=row.slug, color_theme=_taxonomy_color_theme(row))
+            row.id: PublicTaxonomy(
+                name=row.name,
+                slug=row.slug,
+                color_theme=_taxonomy_color_theme(row),
+                sort_order=row.sort_order,
+                is_featured=None,
+            )
             for row in categories
         }
         tags = await self._content.tags_for_posts([p.id for p in posts])
@@ -69,7 +82,15 @@ class PublicBlogService:
                 summary=post.summary,
                 post_type=PostType(post.post_type),
                 category=category_map.get(post.category_id) if post.category_id else None,
-                tags=[PublicTaxonomy(name=tag.name, slug=tag.slug) for tag in tags.get(post.id, [])],
+                tags=[
+                    PublicTaxonomy(
+                        name=tag.name,
+                        slug=tag.slug,
+                        sort_order=tag.sort_order,
+                        is_featured=tag.is_featured,
+                    )
+                    for tag in tags.get(post.id, [])
+                ],
                 cover_url=cover_map[post.cover_asset_id][0]
                 if post.cover_asset_id and post.cover_asset_id in cover_map
                 else None,
@@ -145,6 +166,8 @@ class PublicBlogService:
                         name=row.name,
                         slug=row.slug,
                         color_theme=_taxonomy_color_theme(row),
+                        sort_order=row.sort_order,
+                        is_featured=_taxonomy_is_featured(row),
                         post_count=count,
                     )
                     for row, count in rows
@@ -166,6 +189,8 @@ class PublicBlogService:
                 name=row.name,
                 slug=row.slug,
                 color_theme=_taxonomy_color_theme(row),
+                sort_order=row.sort_order,
+                is_featured=_taxonomy_is_featured(row),
                 post_count=count,
             )
 

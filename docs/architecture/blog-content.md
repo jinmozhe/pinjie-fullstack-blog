@@ -16,13 +16,13 @@
 | `apps/admin/src/features/blog/` | 文章列表、回收站、编辑器、分类和标签管理 |
 | `apps/admin/src/lib/api/blog.ts` | 使用生成 DTO 和现有 HTTP 管道访问后台接口 |
 
-管理接口位于 `/api/v1/admin/blog`，提供文章列表（支持按状态、类型、分类、标签与北京时间发布日期筛选）、详情、发布、保存、状态切换、类型切换（`PATCH /posts/{post_id}/type`）、单条及批量删除恢复、Markdown 预览、文章与分类标签网址标识自动建议、文章 AI 封面生成选项与生图接口（`/cover/ai-options`、`/cover/generate`）、分类标签管理及删除影响预览。精确方法、字段与响应以根 `openapi.json` 为准。客户端由 `pnpm generate-api` 生成，不另存 DTO。
+管理接口位于 `/api/v1/admin/blog`，提供文章列表（支持按状态、类型、分类、标签与北京时间发布日期筛选）、详情、发布、保存、状态切换、类型切换（`PATCH /posts/{post_id}/type`）、单条及批量删除恢复、Markdown 预览、文章与分类标签网址标识自动建议、文章 AI 封面生成选项与生图接口（`/cover/ai-options`、`/cover/generate`）、分类标签管理（含排序快捷更新 `PATCH /{categories|tags}/{target_id}/sort`、标签推荐筛选与快捷切换 `PATCH /tags/{target_id}/featured`）及删除影响预览。精确方法、字段与响应以根 `openapi.json` 为准。客户端由 `pnpm generate-api` 生成，不另存 DTO。
 
 端点使用现有管理员权威会话，按 `posts:*`、`categories:*`、`tags:*` 检查权限；写入和预览要求 CSRF。成功响应为 `Cache-Control: no-store`。博客请求正文不进入错误请求体采集，审计只记录动作、对象及字段名称等必要信息，不保存正文历史。
 
 ## 数据与生命周期
 
-- `posts` 保存当前文章；`post_type` 区分 `normal`（普通默认）、`pinned`（置顶）与 `recommended`（推荐），不限制置顶与推荐总数，隐藏或恢复文章时保留原类型且公开读取始终按 `public` 与 `deleted_at IS NULL` 过滤；`categories`、`tags` 各自维护唯一名称和 slug，其中 `categories` 另存可选的 `color_theme` 预设配色主题标识（固定 6 套受控枚举值，标签不支持单独配色）；`post_tags` 保存多标签关联；`post_assets` 保存正文与封面引用。
+- `posts` 保存当前文章；`post_type` 区分 `normal`（普通默认）、`pinned`（置顶）与 `recommended`（推荐），不限制置顶与推荐总数，隐藏或恢复文章时保留原类型且公开读取始终按 `public` 与 `deleted_at IS NULL` 过滤；`categories`、`tags` 各自维护唯一名称、slug 与显式排序值 `sort_order`（默认 `0`，范围 `-9999..9999`，管理端列表、文章关联标签及公开查询均按 `sort_order ASC, name ASC, id ASC` 稳定排序），其中 `categories` 另存可选的 `color_theme` 预设配色主题标识（固定 6 套受控枚举值，标签不支持单独配色），`tags` 另存 `is_featured` 首页推荐布尔标记（默认 `false`，分类不支持首页推荐设置）；`post_tags` 保存多标签关联；`post_assets` 保存正文与封面引用。
 - 新文章只有点击发布才入库，初始状态为 `public`；修改正文不会改变状态。`hidden` 与独立 `deleted_at` 可以同时存在。
 - 软删除保留正文、slug、分类标签和资产引用。恢复清空软删除字段并改为 `hidden`，首次发布时间不变。没有永久删除、自动清空或历史版本接口。
 - slug 发布后不可修改，回收站继续占用。写文章、分类与标签支持人工输入或调用后台建议接口按关键词提炼与数据库查重自动生成（文章使用连字符分词，分类与标签仅保留名称自带连字符；重复时优先语义扩展，无词可补时递增数字后缀）。`revision` 是并发校验号，不是可回滚的文章版本。
@@ -65,7 +65,7 @@
 
 列表、计数、详情、分类标签以及站点地图每次读取均过滤 public 且 deleted_at 为空。列表不加载 Markdown，分类标签和封面使用批量查询，避免逐文章加载。数据库失败映射 503，失败与空数据严格区分；公开 API 的正常响应和已处理错误均设置 no-store。不能把运行前未执行内容表迁移的故障解释为暂无文章。
 
-Web 路由为 `/`、`/posts/{slug}`、`/categories/{slug}`、`/tags`、`/tags/{slug}`、`/about`、`/search?q=...` 与 `/rss.xml`，page 参数承载分页；超过已有页数的后续页返回不存在，首页空列表正常显示暂无文章。分类标签描述从名称生成，SEO 不增加管理字段。公开导航展示全部有关联公开文章的分类和标签，按后端分页读取后组合，数量随内容规模增长。
+Web 路由为 `/`、`/posts/{slug}`、`/categories/{slug}`、`/tags`、`/tags/{slug}`、`/about`、`/search?q=...` 与 `/rss.xml`，page 参数承载分页；超过已有页数的后续页返回不存在，首页空列表正常显示暂无文章。分类标签描述从名称生成，SEO 不增加管理字段。公开导航展示全部有关联公开文章的分类和标签，按后端 `sort_order ASC, name ASC, id ASC` 分页读取后组合，数量随内容规模增长；首页标签区优先展示全部 `is_featured` 为真的公开标签（不截断），若全站无推荐公开标签则按排序兜底展示前 12 个公开标签，手机抽屉与分类页侧栏继续按排序展示前 12 个公开标签。
 
 ## SEO 与缓存边界
 
@@ -78,6 +78,6 @@ Web 路由为 `/`、`/posts/{slug}`、`/categories/{slug}`、`/tags`、`/tags/{s
 
 ## 迁移与验证边界
 
-增量迁移 `20260909_01` 基于 `20260829_01` 增加五张表，不重建旧迁移。增量迁移 `20261215_01` 基于 `20260909_01` 为 `assets` 增加可空缩略图列（`thumb_file_key`、`thumb_url`、`thumb_file_size`），供公开文章摘要与详情返回 `cover_thumb_url` 并支持全站封面 `2.35:1` 比例及 PC/移动端分端按需加载。增量迁移 `20261216_01` 基于 `20261215_01` 在 `system_settings` 中初始化 `ai` 配置分组，用于后台配置第三方 OpenAI 兼容生图接口与提示词模板。增量迁移 `20261216_02` 基于 `20261216_01` 为 `categories` 表新增可空 `color_theme` 列与受控取值检查约束，供后台分类管理指定 6 套预设配色并在公开接口透出。增量迁移 `20261217_01` 基于 `20261216_02` 为 `posts` 表新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束与 `ix_posts_type_reading` 复合索引，支撑后台类型筛选切换与公开首页按类型分栏读取。内容表降级入口明确拒绝自动删表，已有文章后采用前向修复或经授权的数据库及图片备份恢复。
+增量迁移 `20260909_01` 基于 `20260829_01` 增加五张表，不重建旧迁移。增量迁移 `20261215_01` 基于 `20260909_01` 为 `assets` 增加可空缩略图列（`thumb_file_key`、`thumb_url`、`thumb_file_size`），供公开文章摘要与详情返回 `cover_thumb_url` 并支持全站封面 `2.35:1` 比例及 PC/移动端分端按需加载。增量迁移 `20261216_01` 基于 `20261215_01` 在 `system_settings` 中初始化 `ai` 配置分组，用于后台配置第三方 OpenAI 兼容生图接口与提示词模板。增量迁移 `20261216_02` 基于 `20261216_01` 为 `categories` 表新增可空 `color_theme` 列与受控取值检查约束，供后台分类管理指定 6 套预设配色并在公开接口透出。增量迁移 `20261217_01` 基于 `20261216_02` 为 `posts` 表新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束与 `ix_posts_type_reading` 复合索引，支撑后台类型筛选切换与公开首页按类型分栏读取。增量迁移 `20261217_02` 基于 `20261217_01` 为 `categories` 与 `tags` 表新增 `sort_order` 排序列（默认 `0`）、范围检查约束与排序索引，并为 `tags` 表新增 `is_featured` 首页推荐列（默认 `false`）与推荐排序复合索引。内容表降级入口明确拒绝自动删表，已有文章后采用前向修复或经授权的数据库及图片备份恢复。
 
 Backend 安全规则、API 权限、数据库生命周期与并发，以及 Admin 关键交互已有测试源码。默认只运行项目轻量门禁；pytest、Vitest、数据库迁移、构建和浏览器验证必须按本次任务授权执行。测试源码和静态检查不能证明真实写作链路、迁移或页面体验通过。

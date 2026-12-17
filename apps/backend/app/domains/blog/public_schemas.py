@@ -11,6 +11,8 @@ class PublicTaxonomy(BlogInput):
     name: str
     slug: str
     color_theme: CategoryColorTheme | None = Field(default=None, description="分类预设配色主题标识")
+    sort_order: int = Field(default=0, description="排序值，数字越小越靠前")
+    is_featured: bool | None = Field(default=None, description="是否推荐到首页展示，仅标签返回布尔值")
 
 
 class PublicTaxonomyCount(PublicTaxonomy):

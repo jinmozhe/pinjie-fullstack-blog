@@ -33,12 +33,14 @@ from .schemas import (
     PostUpdate,
     RevisionInput,
     SlugSuggestion,
+    TagFeaturedUpdate,
     TaxonomyCreate,
     TaxonomyDelete,
     TaxonomyImpact,
     TaxonomyPage,
     TaxonomyRead,
     TaxonomySlugSuggestInput,
+    TaxonomySortUpdate,
     TaxonomyTargets,
     TaxonomyUpdate,
 )
@@ -320,6 +322,22 @@ async def update_category(
     )
 
 
+@router.patch(
+    "/categories/{target_id}/sort",
+    response_model=ResponseModel[TaxonomyRead],
+    summary="快捷更新分类排序值",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.CATEGORIES_UPDATE))],
+)
+async def update_category_sort(
+    target_id: uuid.UUID, payload: TaxonomySortUpdate, service: BlogServiceDependency
+) -> ResponseModel[TaxonomyRead]:
+    return success_response(
+        data=await service.update_taxonomy_sort("categories", target_id, payload),
+        request_id=current_request_id(),
+        message="分类排序已更新",
+    )
+
+
 @router.post(
     "/categories/delete-impact",
     response_model=ResponseModel[TaxonomyImpact],
@@ -358,9 +376,11 @@ async def list_tags(
     service: BlogServiceDependency,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    is_featured: Annotated[bool | None, Query(description="按首页推荐状态筛选")] = None,
 ) -> ResponseModel[TaxonomyPage]:
     return success_response(
-        data=await service.list_taxonomy("tags", page=page, page_size=page_size), request_id=current_request_id()
+        data=await service.list_taxonomy("tags", page=page, page_size=page_size, is_featured=is_featured),
+        request_id=current_request_id(),
     )
 
 
@@ -405,6 +425,38 @@ async def update_tag(
         data=await service.update_taxonomy("tags", target_id, payload),
         request_id=current_request_id(),
         message="标签已保存",
+    )
+
+
+@router.patch(
+    "/tags/{target_id}/sort",
+    response_model=ResponseModel[TaxonomyRead],
+    summary="快捷更新标签排序值",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.TAGS_UPDATE))],
+)
+async def update_tag_sort(
+    target_id: uuid.UUID, payload: TaxonomySortUpdate, service: BlogServiceDependency
+) -> ResponseModel[TaxonomyRead]:
+    return success_response(
+        data=await service.update_taxonomy_sort("tags", target_id, payload),
+        request_id=current_request_id(),
+        message="标签排序已更新",
+    )
+
+
+@router.patch(
+    "/tags/{target_id}/featured",
+    response_model=ResponseModel[TaxonomyRead],
+    summary="快捷切换标签首页推荐状态",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.TAGS_UPDATE))],
+)
+async def update_tag_featured(
+    target_id: uuid.UUID, payload: TagFeaturedUpdate, service: BlogServiceDependency
+) -> ResponseModel[TaxonomyRead]:
+    return success_response(
+        data=await service.update_tag_featured(target_id, payload),
+        request_id=current_request_id(),
+        message="标签推荐状态已更新",
     )
 
 

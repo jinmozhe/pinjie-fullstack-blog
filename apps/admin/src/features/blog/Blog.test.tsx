@@ -1,4 +1,4 @@
-import type { AdminRead, PostCreate, PostSummary, PostTypeUpdate, TaxonomyCreate, TaxonomyImpact, TaxonomyRead } from "@pinjie/api-client";
+import type { AdminRead, PostCreate, PostSummary, PostTypeUpdate, TagFeaturedUpdate, TaxonomyCreate, TaxonomyImpact, TaxonomyRead, TaxonomySortUpdate } from "@pinjie/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConfigProvider } from "antd";
@@ -135,7 +135,64 @@ describe("博客写作", () => {
     fireEvent.change(within(dialog).getByLabelText("网址标识"), { target: { value: "reading" } });
     fireEvent.click(within(dialog).getByRole("radio", { name: /琥珀棕/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: /保存/ }));
-    await waitFor(() => expect(createdPayload).toEqual({ name: "读书笔记", slug: "reading", color_theme: "amber_ochre" }));
+    await waitFor(() => expect(createdPayload).toEqual({ name: "读书笔记", slug: "reading", color_theme: "amber_ochre", sort_order: 0 }));
+  });
+
+  it("分类列表支持行内修改排序并提交 revision", async () => {
+    let sortPayload: TaxonomySortUpdate | null = null;
+    server.use(
+      http.get(`${base}/categories`, () => envelope({ items: [{ ...category, sort_order: 2 }], page: 1, page_size: 20, total: 1, total_pages: 1 })),
+      http.patch(`${base}/categories/${category.id}/sort`, async ({ request }) => {
+        sortPayload = await request.json() as TaxonomySortUpdate;
+        return envelope({ ...category, sort_order: sortPayload.sort_order, revision: 2 });
+      }),
+    );
+    mount(<TaxonomyPage kind="categories" />);
+    const input = await screen.findByLabelText("修改分类排序：日常");
+    expect(input).toHaveValue("2");
+    fireEvent.change(input, { target: { value: "10" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(sortPayload).toEqual({ revision: 1, sort_order: 10 }));
+  });
+
+  it("标签列表支持首页推荐筛选、行内切换推荐与新建提交排序推荐字段", async () => {
+    const tagRow: TaxonomyRead = {
+      id: "01900000-0000-7000-8000-000000000009",
+      name: "FastAPI",
+      slug: "fastapi",
+      sort_order: 1,
+      is_featured: false,
+      revision: 1,
+      created_at: "2026-09-09T00:00:00Z",
+      updated_at: "2026-09-09T00:00:00Z",
+    };
+    let featuredPayload: TagFeaturedUpdate | null = null;
+    let createdPayload: TaxonomyCreate | null = null;
+    server.use(
+      http.get(`${base}/tags`, () => envelope({ items: [tagRow], page: 1, page_size: 20, total: 1, total_pages: 1 })),
+      http.patch(`${base}/tags/${tagRow.id}/featured`, async ({ request }) => {
+        featuredPayload = await request.json() as TagFeaturedUpdate;
+        return envelope({ ...tagRow, is_featured: featuredPayload.is_featured, revision: 2 });
+      }),
+      http.post(`${base}/tags`, async ({ request }) => {
+        createdPayload = await request.json() as TaxonomyCreate;
+        return envelope({ ...tagRow, ...createdPayload });
+      }),
+    );
+    mount(<TaxonomyPage kind="tags" />);
+    const toggle = await screen.findByRole("switch", { name: "设为推荐标签：FastAPI" });
+    expect(screen.getByLabelText("首页推荐筛选")).toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(featuredPayload).toEqual({ revision: 1, is_featured: true }));
+
+    fireEvent.click(screen.getByRole("button", { name: /新建标签/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("名称"), { target: { value: "React" } });
+    fireEvent.change(within(dialog).getByLabelText("网址标识"), { target: { value: "react" } });
+    fireEvent.change(within(dialog).getByLabelText("排序值"), { target: { value: "-5" } });
+    fireEvent.click(within(dialog).getByRole("switch", { name: "首页推荐" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /保存/ }));
+    await waitFor(() => expect(createdPayload).toEqual({ name: "React", slug: "react", sort_order: -5, is_featured: true }));
   });
 
   it("文章列表支持按类型筛选并快捷切换文章类型", async () => {
