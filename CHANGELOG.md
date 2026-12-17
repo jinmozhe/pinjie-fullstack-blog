@@ -2,6 +2,12 @@
 
 ## 博客未发布
 
+- 新增文章类型（普通、置顶、推荐）与首页分栏全栈能力：Backend 为 `posts` 新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束、`ix_posts_type_reading` 索引与增量迁移 `20261217_01`，不限制置顶与推荐数量；管理端支持创建/编辑设置类型、列表按类型筛选及 `PATCH /api/v1/admin/blog/posts/{post_id}/type` 行内快捷切换；公开端新增 `GET /api/v1/blog/home` 聚合端点，按首次发布时间倒序返回最新 1 篇置顶、最新至多 2 篇推荐及默认 9 条普通最新文章，同时保持 `GET /api/v1/blog/posts` 全量语义不变；同步导出 `openapi.json` 与 `@pinjie/api-client`；Admin 文章列表与编辑页接入类型筛选与切换；Web 首页改读 `/api/v1/blog/home`，严格按状态展示（缺位不补位、自适应隐藏空栏并保持单 `<h1>`），第 1 页下方固定取 9 条普通最新文章且保持无分页条。
+
+- 新增分类 6 套“近墨者”预设配色方案配置全栈能力并统一文章卡片排版：Backend 为 `categories` 新增可空 `color_theme` 列、6 项受控枚举 `CategoryColorTheme` 与增量迁移 `20261216_02`（墨青蓝、砖红、青绿、琥珀棕、橄榄绿、绛梅红），管理与公开分类接口透出 `color_theme` 且拒绝标签写入配色；同步导出 `openapi.json` 并生成 `@pinjie/api-client`；Admin 分类管理新增列表配色预览与 6 套色板选择器；Web 端补全 6 套设计变量并优先消费后端指定分类配色，同时隐藏首页“最新文章”卡片日期、统一全站卡片标题 2 行与摘要 3 行截断占位（含无摘要 3 行空白占位）。
+
+- 新增后台第三方 AI 接口设置与文章封面一键 AI 生成全栈能力：Backend 在 `system_settings` 新增 `ai` 分组（增量迁移 `20261216_01`）及 `settings:ai:read` / `settings:ai:update` 权限，引入 `httpx` 与 `cryptography` 生产依赖，使用独立 `SETTINGS_ENCRYPTION_KEY` 对第三方 API Key 对称加密落库并脱敏展示，提供 `/api/v1/admin/settings/ai`、`/api/v1/admin/settings/ai/models`（支持拉取 `/v1/models` 并标记生图候选）及 `/api/v1/admin/blog/cover/ai-options`、`/api/v1/admin/blog/cover/generate` 接口，内置 4 套对齐“近墨者”配色的风格预设与可编辑提示词模板，默认原生 `1504x640` 精确 `2.35:1` 尺寸并保留按需居中裁切兜底，兼容 `b64_json` 与临时 `url` 下载后统一经 `article` 资产管线压成无 EXIF WebP 主图与 720px 缩略图入库；同步更新 `openapi.json`、`@pinjie/api-client`、Admin 系统设置“AI 接口设置”标签页、文章编辑器 AI 生成封面弹窗、ADR 0017 与架构文档。
+
 - 统一博客全站文章封面为 `2.35:1`（对齐微信公众号头条封面比例）并新增 `720px` WebP 缩略图与分端加载：Backend 保留 `article` 主图上限 `1600x3200`，对宽于 `720px` 的文章与商品静图同步派生 `720px` 宽、预算 `60 KB` 的 `*_thumb.webp` 缩略图，通过增量迁移 `20261215_01` 为 `assets` 表补充可空缩略图字段并在 `AssetRead`、`PublicPostSummary` 与 `PublicPostRead` 中输出 `thumb_url` / `cover_thumb_url`；同步导出 `openapi.json` 与 `@pinjie/api-client`；Web 端 5 处封面位统一采用 `aspect-[2.35/1]`，列表、卡片与相关阅读优先加载缩略图，首页精选与详情顶部封面通过原生 `<picture>` 在移动端强制走缩略图、PC 端走主图；Admin 资产列表缩略图预览同步优先使用 `thumb_url`。
 
 - 为图片上传增加服务端 WebP 处理流水线：新增 `apps/backend/app/services/storage/images.py`，对文章（`article`）、头像（`avatar`）、商品（`product`）和站点 LOGO（`settings-media`）上传的静态图片（JPEG/PNG/WebP）执行安全解码、EXIF 方向固化、有效透明通道检测、sRGB 规范化、按场景只缩不放缩放及无 EXIF 的阶梯质量 WebP 编码，统一以 `.webp` 落盘到既有受控目录，同时保持文章场景 GIF 动图原样透传；放宽静态图片原图体积上限并同步 Admin 校验文案、架构文档与测试源码（不改动数据库表结构与 OpenAPI 契约）。

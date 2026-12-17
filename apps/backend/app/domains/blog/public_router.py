@@ -6,7 +6,15 @@ from app.api.dependencies import PublicBlogServiceDependency
 from app.core.context import current_request_id
 from app.core.response import ResponseModel, success_response
 
-from .public_schemas import PublicPostPage, PublicPostQuery, PublicPostRead, PublicTaxonomyCount, PublicTaxonomyPage
+from .public_schemas import (
+    PublicHomePage,
+    PublicHomeQuery,
+    PublicPostPage,
+    PublicPostQuery,
+    PublicPostRead,
+    PublicTaxonomyCount,
+    PublicTaxonomyPage,
+)
 from .schemas import TaxonomyKind
 
 
@@ -25,6 +33,13 @@ router = APIRouter(
     },
 )
 PublicSlug = Annotated[str, Path(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+
+
+@router.get("/home", response_model=ResponseModel[PublicHomePage], summary="读取首页置顶大图、推荐文章与普通最新文章")
+async def public_home(
+    service: PublicBlogServiceDependency, query: Annotated[PublicHomeQuery, Query()]
+) -> ResponseModel[PublicHomePage]:
+    return success_response(data=await service.home(query), request_id=current_request_id())
 
 
 @router.get("/posts", response_model=ResponseModel[PublicPostPage], summary="分页读取或搜索公开文章标题和摘要")

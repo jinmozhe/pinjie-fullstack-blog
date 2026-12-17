@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hashlib
 import hmac
 import secrets
@@ -8,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import jwt
+from cryptography.fernet import Fernet, InvalidToken
 from jwt import InvalidTokenError
 from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
@@ -158,6 +160,38 @@ def constant_time_token_matches(token: str, expected_digest: str, key: str) -> b
     return hmac.compare_digest(token_digest(token, key), expected_digest)
 
 
+def _derive_fernet_key(master_key: str) -> bytes:
+    """从至少 32 字节的应用主密钥经 SHA-256 派生标准 32 字节 Fernet 密钥。"""
+    encoded = master_key.encode("utf-8")
+    if len(encoded) < 32:
+        raise ValueError("encryption master key must contain at least 32 UTF-8 bytes")
+    return base64.urlsafe_b64encode(hashlib.sha256(encoded).digest())
+
+
+def encrypt_secret(plaintext: str, master_key: str) -> str:
+    """使用独立主密钥对称加密第三方敏感凭据。"""
+    fernet = Fernet(_derive_fernet_key(master_key))
+    return fernet.encrypt(plaintext.encode("utf-8")).decode("ascii")
+
+
+def decrypt_secret(ciphertext: str, master_key: str) -> str:
+    """使用独立主密钥解密第三方敏感凭据；密钥不匹配或密文损坏时抛出明确异常。"""
+    fernet = Fernet(_derive_fernet_key(master_key))
+    try:
+        return fernet.decrypt(ciphertext.encode("ascii")).decode("utf-8")
+    except (InvalidToken, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("failed to decrypt stored secret") from exc
+
+
+def mask_api_key(api_key: str) -> str:
+    """生成用于前端展示的脱敏密钥预览，仅保留少量尾号字符。"""
+    cleaned = api_key.strip()
+    if len(cleaned) <= 4:
+        return "****"
+    prefix = "sk-" if cleaned.startswith("sk-") and len(cleaned) > 7 else ""
+    return f"{prefix}****{cleaned[-4:]}"
+
+
 __all__ = [
     "AccessTokenClaims",
     "Audience",
@@ -166,6 +200,9 @@ __all__ = [
     "constant_time_token_matches",
     "create_access_token",
     "decode_access_token",
+    "decrypt_secret",
+    "encrypt_secret",
+    "mask_api_key",
     "new_anonymized_username",
     "new_opaque_token",
     "token_digest",

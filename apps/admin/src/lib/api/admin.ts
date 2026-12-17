@@ -1,4 +1,5 @@
 import type {
+  AdminAiSettingRead,
   AdminAuthSessionOut,
   AdminRegistrationSettingRead,
   AdminSiteSettingRead,
@@ -11,6 +12,9 @@ import type {
   AdminUserCreateIn,
   AdminUserRead,
   AdminUpdateIn,
+  AiModelsProbeIn,
+  AiModelsProbeResult,
+  AiSettingPatchIn,
   AssetBulkDeleteIn,
   AssetBulkDeleteResult,
   AssetRead,
@@ -234,6 +238,17 @@ export const adminApi = {
   updateRegistrationSetting: (input: RegistrationSettingPatchIn) =>
     apiRequest<AdminRegistrationSettingRead>("/api/v1/admin/settings/registration", {
       method: "PATCH",
+      body: jsonBody(input),
+    }),
+  aiSetting: () => apiRequest<AdminAiSettingRead>("/api/v1/admin/settings/ai"),
+  updateAiSetting: (input: AiSettingPatchIn) =>
+    apiRequest<AdminAiSettingRead>("/api/v1/admin/settings/ai", {
+      method: "PATCH",
+      body: jsonBody(input),
+    }),
+  probeAiModels: (input: AiModelsProbeIn) =>
+    apiRequest<AiModelsProbeResult>("/api/v1/admin/settings/ai/models", {
+      method: "POST",
       body: jsonBody(input),
     }),
 };

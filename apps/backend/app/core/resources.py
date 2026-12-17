@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
@@ -14,9 +15,11 @@ class AppResources:
     session_factory: async_sessionmaker[AsyncSession]
     redis: Redis | None
     password_manager: PasswordManager
+    http_client: httpx.AsyncClient
     settings_media_ready: bool = False
 
     async def close(self) -> None:
+        await self.http_client.aclose()
         if self.redis is not None:
             await self.redis.aclose()
         await self.engine.dispose()
@@ -36,9 +39,15 @@ def create_resources(settings: Settings) -> AppResources:
         native_inet_types=False,
     )
     session_factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+    http_client = httpx.AsyncClient(
+        follow_redirects=False,
+        limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        timeout=httpx.Timeout(connect=10.0, read=settings.ai_image_timeout_seconds, write=30.0, pool=10.0),
+    )
     return AppResources(
         engine=engine,
         session_factory=session_factory,
         redis=create_redis_client(settings),
         password_manager=PasswordManager(settings.password_hash_concurrency),
+        http_client=http_client,
     )

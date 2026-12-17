@@ -1,4 +1,4 @@
-import type { PostBatch, PostSummary } from "@pinjie/api-client";
+import type { PostBatch, PostSummary, PostType } from "@pinjie/api-client";
 import { DeleteOutlined, EditOutlined, PlusOutlined, UndoOutlined } from "@ant-design/icons";
 import { ProFormDateRangePicker, ProTable } from "@ant-design/pro-components";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { canAccess, useCurrentAdmin } from "@/features/auth";
 import { blogApi, type PostFilters } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
+import { POST_TYPE_META, POST_TYPE_OPTIONS, resolvePostType } from "./postTypes";
 import { TaxonomySelect } from "./TaxonomySelect";
 import { formatBlogTime } from "./time";
 import "./blog.css";
@@ -40,7 +41,11 @@ export default function PostsPage() {
     mutationFn: (post: PostSummary) => blogApi.updateStatus(post.id, { revision: post.revision, status: post.status === "public" ? "hidden" : "public" }),
     onSuccess: async () => { message.success("文章状态已更新"); await invalidate(); },
   });
-  const busy = lifecycle.isPending || status.isPending || Boolean(confirmation);
+  const postTypeMutation = useMutation({
+    mutationFn: ({ post, post_type }: { post: PostSummary; post_type: PostType }) => blogApi.updatePostType(post.id, { revision: post.revision, post_type }),
+    onSuccess: async () => { message.success("文章类型已更新"); await invalidate(); },
+  });
+  const busy = lifecycle.isPending || status.isPending || postTypeMutation.isPending || Boolean(confirmation);
   const changeFilters = (values: Partial<PostFilters>) => { setFilters((old) => ({ ...old, ...values, page: 1 })); setSelected([]); };
   const batch = (rows: PostSummary[]): PostBatch => ({ targets: rows.map((row) => ({ id: row.id, revision: row.revision })) });
   const selectedBatch = () => batch((query.data?.items ?? []).filter((row) => selected.includes(row.id)));
@@ -58,11 +63,19 @@ export default function PostsPage() {
     catch (error) { message.error(errorMessage(error)); }
     finally { operationLock.current = false; }
   };
+  const changePostType = async (post: PostSummary, postType: PostType) => {
+    if (operationLock.current || resolvePostType(post.post_type) === postType) return;
+    operationLock.current = true;
+    try { await postTypeMutation.mutateAsync({ post, post_type: postType }); }
+    catch (error) { message.error(errorMessage(error)); }
+    finally { operationLock.current = false; }
+  };
   if (!canRead) return <PageFrame title="文章管理" description="管理文章和回收站。"><Alert type="warning" title="没有查看权限" /></PageFrame>;
   return <PageFrame title="文章管理" description="发布时间与日期筛选均使用北京时间。回收站只提供恢复，恢复后保持隐藏。">
     <Tabs activeKey={filters.deleted ? "deleted" : "current"} onChange={(key) => changeFilters({ deleted: key === "deleted" })} items={[{ key: "current", label: "文章" }, { key: "deleted", label: "回收站" }]} />
     <div className="blog-filters">
       <Select aria-label="公开状态" allowClear placeholder="全部状态" value={filters.status ?? undefined} options={[{ value: "public", label: "公开" }, { value: "hidden", label: "隐藏" }]} onChange={(value: "public" | "hidden" | undefined) => changeFilters({ status: value })} />
+      <Select aria-label="文章类型" allowClear placeholder="全部类型" value={filters.post_type ?? undefined} options={POST_TYPE_OPTIONS} onChange={(value: PostType | undefined) => changeFilters({ post_type: value })} />
       <TaxonomySelect kind="categories" disabled={!canAccess(current, "categories:read")} value={filters.category_id} onChange={(value) => changeFilters({ category_id: typeof value === "string" ? value : undefined })} />
       <TaxonomySelect kind="tags" disabled={!canAccess(current, "tags:read")} value={filters.tag_id} onChange={(value) => changeFilters({ tag_id: typeof value === "string" ? value : undefined })} />
       <div className="blog-date-range">
@@ -100,6 +113,13 @@ export default function PostsPage() {
         { title: "标题", dataIndex: "title", ellipsis: true, onCell: () => ({ style: { minWidth: 120, maxWidth: 0 } }) },
         { title: "分类", render: (_, row) => row.category?.name ?? "无分类", ellipsis: true, width: "12%", onCell: () => ({ style: { minWidth: 80, maxWidth: 0 } }) },
         { title: "标签", ellipsis: true, width: "16%", onCell: () => ({ style: { minWidth: 80, maxWidth: 0 } }), render: (_, row) => row.tags.map((tag) => tag.name).join("、") || "无标签" },
+        { title: "类型", width: "1%", render: (_, row) => {
+          const currentType = resolvePostType(row.post_type);
+          const meta = POST_TYPE_META[currentType];
+          return filters.deleted || !canUpdate
+            ? <Tag color={meta.color}>{meta.label}</Tag>
+            : <Select size="small" className="blog-post-type-select" aria-label={`修改文章类型：${row.title}`} value={currentType} options={POST_TYPE_OPTIONS} disabled={busy} loading={postTypeMutation.isPending && postTypeMutation.variables?.post.id === row.id} onChange={(value: PostType) => void changePostType(row, value)} />;
+        } },
         { title: "状态", width: "1%", render: (_, row) => filters.deleted || !canUpdate
           ? <Tag color={row.status === "public" ? "green" : "default"}>{row.status === "public" ? "公开" : "隐藏"}</Tag>
           : <Switch checked={row.status === "public"} checkedChildren="公开" unCheckedChildren="隐藏" aria-label={`${row.status === "public" ? "隐藏" : "公开"}文章：${row.title}`} disabled={busy} loading={status.isPending && status.variables?.id === row.id} onChange={() => void toggle(row)} /> },

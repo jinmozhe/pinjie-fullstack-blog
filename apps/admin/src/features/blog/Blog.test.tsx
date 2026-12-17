@@ -1,4 +1,4 @@
-import type { AdminRead, PostCreate, TaxonomyImpact, TaxonomyRead } from "@pinjie/api-client";
+import type { AdminRead, PostCreate, PostSummary, PostTypeUpdate, TaxonomyCreate, TaxonomyImpact, TaxonomyRead } from "@pinjie/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConfigProvider } from "antd";
@@ -11,6 +11,7 @@ import { AdminContext } from "@/features/auth";
 import { server } from "@/test/setup";
 
 import PostEditorPage from "./PostEditorPage";
+import PostsPage from "./PostsPage";
 import { TaxonomyPage } from "./TaxonomyPage";
 import { formatBlogTime } from "./time";
 
@@ -115,5 +116,63 @@ describe("博客写作", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /自动生成/ }));
     await waitFor(() => expect(within(dialog).getByLabelText("网址标识")).toHaveValue("jishusuibi"));
     expect(captured).toEqual({ name: "技术随笔", exclude_id: category.id });
+  });
+
+  it("新建分类默认预选墨青蓝并支持选择预设配色主题保存", async () => {
+    let createdPayload: TaxonomyCreate | null = null;
+    server.use(
+      http.get(`${base}/categories`, () => envelope({ items: [], page: 1, page_size: 20, total: 0, total_pages: 0 })),
+      http.post(`${base}/categories`, async ({ request }) => {
+        createdPayload = await request.json() as TaxonomyCreate;
+        return envelope({ ...category, ...createdPayload });
+      }),
+    );
+    mount(<TaxonomyPage kind="categories" />);
+    fireEvent.click(await screen.findByRole("button", { name: /新建分类/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("radio", { name: /墨青蓝/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.change(within(dialog).getByLabelText("名称"), { target: { value: "读书笔记" } });
+    fireEvent.change(within(dialog).getByLabelText("网址标识"), { target: { value: "reading" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /琥珀棕/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /保存/ }));
+    await waitFor(() => expect(createdPayload).toEqual({ name: "读书笔记", slug: "reading", color_theme: "amber_ochre" }));
+  });
+
+  it("文章列表支持按类型筛选并快捷切换文章类型", async () => {
+    emptyTaxonomy();
+    const post: PostSummary = {
+      id: "01900000-0000-7000-8000-000000000003",
+      title: "普通文章示例",
+      slug: "normal-post-demo",
+      summary: "摘要",
+      status: "public",
+      post_type: "normal",
+      category: null,
+      tags: [],
+      cover_asset_id: null,
+      cover_url: null,
+      published_at: "2026-09-09T00:00:00Z",
+      updated_at: "2026-09-09T00:00:00Z",
+      deleted_at: null,
+      revision: 1,
+    };
+    const queries: string[] = [];
+    let typePayload: PostTypeUpdate | null = null;
+    server.use(
+      http.get(`${base}/posts`, ({ request }) => {
+        queries.push(new globalThis.URL(request.url).searchParams.get("post_type") ?? "");
+        return envelope({ items: [post], page: 1, page_size: 20, total: 1, total_pages: 1 });
+      }),
+      http.patch(`${base}/posts/${post.id}/type`, async ({ request }) => {
+        typePayload = await request.json() as PostTypeUpdate;
+        return envelope({ ...post, markdown: "# 正文", post_type: typePayload.post_type, revision: 2 });
+      }),
+    );
+    mount(<PostsPage />);
+    await screen.findByText("普通文章示例");
+    expect(queries[0]).toBe("");
+    expect(screen.getByLabelText("文章类型")).toBeInTheDocument();
+    expect(screen.getByLabelText("修改文章类型：普通文章示例")).toBeInTheDocument();
+    expect(typePayload).toBeNull();
   });
 });

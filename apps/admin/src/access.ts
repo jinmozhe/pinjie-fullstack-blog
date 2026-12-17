@@ -13,6 +13,7 @@ export default function access(initialState?: AdminInitialState) {
     canSettings: Boolean(admin && (admin.is_superuser || [
       "settings:site:read",
       "settings:registration:read",
+      "settings:ai:read",
     ].some((permission) => admin.permissions.includes(permission)))),
     canSystem: Boolean(admin && (admin.is_superuser || admin.permissions.includes("system:overview:read"))),
     canSecurity: Boolean(admin && (admin.is_superuser || [

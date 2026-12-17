@@ -2,7 +2,7 @@ import type { PostCreate, PostRead } from "@pinjie/api-client";
 import { ArrowLeftOutlined, BoldOutlined, CodeOutlined, DeleteOutlined, EyeOutlined, FileImageOutlined, ItalicOutlined, LinkOutlined, OrderedListOutlined, SaveOutlined, ThunderboltOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { history, useParams } from "@umijs/max";
-import { Alert, Button, Form, Input, Space, Tabs, Typography, Upload, message } from "antd";
+import { Alert, Button, Form, Input, Select, Space, Tabs, Typography, Upload, message } from "antd";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 
@@ -13,12 +13,14 @@ import { adminApi } from "@/lib/api/admin";
 import { blogApi } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
+import { CoverGeneratorModal } from "./CoverGeneratorModal";
+import { POST_TYPE_OPTIONS, resolvePostType } from "./postTypes";
 import { TaxonomySelect } from "./TaxonomySelect";
 import { formatBlogTime } from "./time";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 import "./blog.css";
 
-const EMPTY_POST: PostCreate = { title: "", slug: "", summary: "", markdown: "", category_id: null, tag_ids: [], cover_asset_id: null };
+const EMPTY_POST: PostCreate = { title: "", slug: "", summary: "", markdown: "", category_id: null, tag_ids: [], cover_asset_id: null, post_type: "normal" };
 
 export default function PostEditorPage() {
   const { postId } = useParams<{ postId?: string }>();
@@ -41,6 +43,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [removeCover, setRemoveCover] = useState(false);
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
   const [coverUrl, setCoverUrl] = useState<string | null>(initial?.cover_url ?? null);
   const [tab, setTab] = useState("write");
   const [preview, setPreview] = useState<{ source: string; html: string } | null>(null);
@@ -48,7 +51,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
   const uploadLock = useRef(false);
   const slugLock = useRef(false);
   const textarea = useRef<ComponentRef<typeof Input.TextArea>>(null);
-  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id } : EMPTY_POST;
+  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id, post_type: resolvePostType(initial.post_type) } : EMPTY_POST;
   const markdown = Form.useWatch("markdown", form) ?? values.markdown;
   const save = useMutation({
     mutationFn: (input: PostCreate) => {
@@ -65,7 +68,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
     submitting.current = true;
     try {
       const input = await form.validateFields();
-      await save.mutateAsync({ ...input, category_id: input.category_id || null, tag_ids: input.tag_ids ?? [], cover_asset_id: input.cover_asset_id || null });
+      await save.mutateAsync({ ...input, category_id: input.category_id || null, tag_ids: input.tag_ids ?? [], cover_asset_id: input.cover_asset_id || null, post_type: resolvePostType(input.post_type) });
       allowNavigation(); setDirty(false);
       message.success(initial ? "文章已保存" : "文章已发布");
       await queryClient.invalidateQueries({ queryKey: ["blog"] });
@@ -160,6 +163,9 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
         <aside>
           <Form.Item name="category_id" label="分类"><TaxonomySelect kind="categories" selectedOptions={initial?.category ? [initial.category] : []} disabled={busy || !canAccess(current, "categories:read")} /></Form.Item>
           <Form.Item name="tag_ids" label="标签（最多 20 个）"><TaxonomySelect kind="tags" multiple selectedOptions={initial?.tags} disabled={busy || !canAccess(current, "tags:read")} /></Form.Item>
+          <Form.Item name="post_type" label="文章类型" extra="首页大图展示最新 1 篇置顶，右侧展示最新 2 篇推荐，普通文章按发布时间展示在最新文章区。">
+            <Select options={POST_TYPE_OPTIONS} disabled={busy} />
+          </Form.Item>
           <Form.Item name="cover_asset_id" hidden><Input /></Form.Item>
           <div className="blog-cover">
             <p className="blog-cover-title">封面图片（可选）</p>
@@ -169,6 +175,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
             {coverUrl && <img src={coverUrl} alt="文章封面" />}
             <Space wrap>
               <Upload accept="image/png,image/jpeg,image/webp,image/gif" showUploadList={false} disabled={busy} beforeUpload={(file) => { void upload(file, true); return false; }}><Button icon={<UploadOutlined />} loading={uploading} disabled={busy}>{coverUrl ? "更换封面" : "上传封面"}</Button></Upload>
+              <Button icon={<ThunderboltOutlined />} disabled={busy} onClick={() => setCoverModalOpen(true)}>AI 生成封面</Button>
               {coverUrl && <Button danger icon={<DeleteOutlined />} disabled={busy} onClick={() => setRemoveCover(true)}>移除封面</Button>}
             </Space>
           </div>
@@ -189,5 +196,21 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
       </div>
     </Form>
     <StandardConfirmModal open={removeCover} title="移除文章封面" description="只解除当前文章的封面选择，保存文章后生效；图片资产会保留。" loading={false} onCancel={() => setRemoveCover(false)} onConfirm={async () => { form.setFieldValue("cover_asset_id", null); setCoverUrl(null); setDirty(true); setRemoveCover(false); }} />
+    <CoverGeneratorModal
+      open={coverModalOpen}
+      article={{
+        title: String(form.getFieldValue("title") ?? ""),
+        summary: String(form.getFieldValue("summary") ?? ""),
+        markdown: String(form.getFieldValue("markdown") ?? ""),
+        categoryId: (form.getFieldValue("category_id") as string | null | undefined) ?? null,
+      }}
+      onCancel={() => setCoverModalOpen(false)}
+      onApply={(asset) => {
+        form.setFieldValue("cover_asset_id", asset.id);
+        setCoverUrl(asset.url);
+        setDirty(true);
+        message.success("已采用 AI 生成的封面，保存或发布文章后生效");
+      }}
+    />
   </PageFrame>;
 }

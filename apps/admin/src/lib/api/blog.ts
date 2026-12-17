@@ -1,7 +1,8 @@
 import type {
-  BlogBatchResult, ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
+  BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult,
+  ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
   PageResultPostSummary, PageResultTaxonomyRead, PostBatch, PostCreate, PostRead,
-  PostSlugSuggestInput, PostStatusUpdate, PostUpdate, SlugSuggestion, TaxonomyCreate,
+  PostSlugSuggestInput, PostStatusUpdate, PostTypeUpdate, PostUpdate, SlugSuggestion, TaxonomyCreate,
   TaxonomyDelete, TaxonomyImpact, TaxonomyRead, TaxonomySlugSuggestInput, TaxonomyUpdate,
 } from "@pinjie/api-client";
 
@@ -23,6 +24,7 @@ export const blogApi = {
   createPost: (input: PostCreate) => apiRequest<PostRead>(`${root}/posts`, { method: "POST", body: jsonBody(input) }),
   updatePost: (id: string, input: PostUpdate) => apiRequest<PostRead>(`${root}/posts/${id}`, { method: "PUT", body: jsonBody(input) }),
   updateStatus: (id: string, input: PostStatusUpdate) => apiRequest<PostRead>(`${root}/posts/${id}/status`, { method: "PATCH", body: jsonBody(input) }),
+  updatePostType: (id: string, input: PostTypeUpdate) => apiRequest<PostRead>(`${root}/posts/${id}/type`, { method: "PATCH", body: jsonBody(input) }),
   lifecycle: (action: "delete" | "restore", input: PostBatch) => apiRequest<BlogBatchResult>(`${root}/posts/${action}-batch`, { method: "POST", body: jsonBody(input) }),
   preview: (markdown: string) => apiRequest<MarkdownPreview>(`${root}/preview`, { method: "POST", body: jsonBody({ markdown }) }),
   suggestPostSlug: (input: PostSlugSuggestInput) => apiRequest<SlugSuggestion>(`${root}/posts/slug-suggest`, { method: "POST", body: jsonBody(input) }),
@@ -32,4 +34,6 @@ export const blogApi = {
   updateTaxonomy: (kind: TaxonomyKind, id: string, input: TaxonomyUpdate) => apiRequest<TaxonomyRead>(`${root}/${kind}/${id}`, { method: "PUT", body: jsonBody(input) }),
   deleteImpact: (kind: TaxonomyKind, targetIds: string[]) => apiRequest<TaxonomyImpact>(`${root}/${kind}/delete-impact`, { method: "POST", body: jsonBody({ target_ids: targetIds }) }),
   deleteTaxonomy: (kind: TaxonomyKind, input: TaxonomyDelete) => apiRequest<BlogBatchResult>(`${root}/${kind}/delete-batch`, { method: "POST", body: jsonBody(input) }),
+  coverAiOptions: () => apiRequest<BlogCoverAiOptionsRead>(`${root}/cover/ai-options`),
+  generateCover: (input: CoverGenerateInput) => apiRequest<CoverGenerateResult>(`${root}/cover/generate`, { method: "POST", body: jsonBody(input) }),
 };

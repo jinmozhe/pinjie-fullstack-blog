@@ -20,3 +20,6 @@
 | `plans/2026-09-09_博客首版全栈实施计划.md` | 实施中 | 不适用 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 第一阶段完成；第二阶段后台写作及第三阶段统一设计、公开阅读、搜索与 SEO 源码完成，迁移和动态验收未执行 |
 | `plans/2026-12-15_图片上传WebP处理计划.md` | 已结束 | 已完成；静图转 WebP 与轻量门禁通过，重型测试按策略未执行 | Backend、Admin、Documentation | 静态图片上传缩放压缩为无 EXIF 的 WebP 落盘（文章、头像、站点 LOGO），GIF 动图原样透传 |
 | `plans/2026-12-15_封面统一比例与WebP缩略图全栈计划.md` | 已结束 | 已完成；封面 2.35:1 统一、720px 缩略图、迁移与三端轻量门禁通过，重型测试与真实迁移按策略未执行 | Backend、Database、API Client、Web、Admin、Documentation | 全站封面统一 2.35:1 比例，新增 720px WebP 缩略图及 PC/移动端分端按需加载 |
+| `plans/2026-12-16_第三方AI生图与文章封面生成全栈计划.md` | 已结束 | 已完成；Backend、API Client、Admin 与文档全栈实现及轻量门禁通过，重型测试、真实迁移与权限同步按策略未执行 | Backend、Database、API Client、Admin、Deployment、Documentation | 后台配置 OpenAI 兼容第三方 AI 接口与可编辑多风格提示词模板，支持文章封面一键 AI 生成并入库本站 WebP 资产 |
+| `plans/2026-12-16_分类预设配色方案配置全栈计划.md` | 已结束 | 已完成；Backend、Database 迁移脚本、API Client、Admin、Web 与文档全栈实现及轻量门禁通过，重型测试与真实迁移按策略未执行 | Backend、Database、API Client、Admin、Web、Documentation | 固定 6 套“近墨者”协调分类预设配色方案，支持后台分类管理自主指定并同步公开站渲染 |
+| `plans/2026-12-17_首页置顶推荐与最新文章分栏全栈计划.md` | 已结束 | 已完成；Backend、Database 迁移脚本、API Client、Admin、Web 与文档全栈实现及轻量门禁通过，重型测试与真实数据库迁移按策略未执行 | Backend、Database、API Client、Admin、Web、Documentation | 文章新增类型字段（普通/置顶/推荐，不限数量）与公开首页聚合接口，严格按状态展示最新 1 篇置顶大图、最新 2 篇推荐及下方普通最新文章 |

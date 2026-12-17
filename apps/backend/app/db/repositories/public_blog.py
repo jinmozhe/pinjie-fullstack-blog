@@ -42,6 +42,41 @@ class PublicBlogRepository:
         )
         return list(rows), total
 
+    async def home_posts(self, *, page: int, page_size: int) -> tuple[Post | None, list[Post], list[Post], int]:
+        """按文章类型分别读取公开最新 1 篇置顶、最新至多 2 篇推荐及普通文章分页。"""
+        base_filters = public_post_predicates()
+        pinned = (
+            await self._session.scalars(
+                select(Post)
+                .options(defer(Post.markdown))
+                .where(*base_filters, Post.post_type == "pinned")
+                .order_by(Post.published_at.desc(), Post.id.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        recommended = list(
+            await self._session.scalars(
+                select(Post)
+                .options(defer(Post.markdown))
+                .where(*base_filters, Post.post_type == "recommended")
+                .order_by(Post.published_at.desc(), Post.id.desc())
+                .limit(2)
+            )
+        )
+        normal_filters = (*base_filters, Post.post_type == "normal")
+        total = int((await self._session.scalars(select(func.count()).select_from(Post).where(*normal_filters))).one())
+        latest = list(
+            await self._session.scalars(
+                select(Post)
+                .options(defer(Post.markdown))
+                .where(*normal_filters)
+                .order_by(Post.published_at.desc(), Post.id.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        )
+        return pinned, recommended, latest, total
+
     async def get_post(self, slug: str) -> Post | None:
         return (
             await self._session.scalars(select(Post).where(*public_post_predicates(), Post.slug == slug))

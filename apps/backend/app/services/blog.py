@@ -28,6 +28,7 @@ from app.domains.blog.rules import (
 )
 from app.domains.blog.schemas import (
     BlogBatchResult,
+    CategoryColorTheme,
     MarkdownPreview,
     PostBatch,
     PostContent,
@@ -40,6 +41,8 @@ from app.domains.blog.schemas import (
     PostStatusUpdate,
     PostSummary,
     PostTarget,
+    PostType,
+    PostTypeUpdate,
     PostUpdate,
     SlugSuggestion,
     TaxonomyCreate,
@@ -54,6 +57,20 @@ from app.domains.blog.slug import SlugTarget, build_slug_candidates, pick_unique
 from app.services.security_events import AuditCoordinator
 
 T = TypeVar("T")
+
+
+def _to_taxonomy_read(row: TaxonomyModel) -> TaxonomyRead:
+    """显式将分类或标签 ORM 转为管理端响应 DTO，避免 Tag 缺少配色列引发歧义。"""
+    color_theme = CategoryColorTheme(row.color_theme) if isinstance(row, Category) and row.color_theme else None
+    return TaxonomyRead(
+        id=row.id,
+        name=row.name,
+        slug=row.slug,
+        color_theme=color_theme,
+        revision=row.revision,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
 
 
 class BlogService:
@@ -164,6 +181,7 @@ class BlogService:
                 page_size=query.page_size,
                 deleted=query.deleted,
                 status=query.status,
+                post_type=query.post_type.value if query.post_type else None,
                 category_id=query.category_id,
                 tag_id=query.tag_id,
                 published_from=start,
@@ -195,7 +213,7 @@ class BlogService:
         categories = await self._repository.taxonomy(
             "categories", list({post.category_id for post in posts if post.category_id})
         )
-        category_map = {item.id: TaxonomyRead.model_validate(item) for item in categories}
+        category_map = {item.id: _to_taxonomy_read(item) for item in categories}
         tags = await self._repository.tags_for_posts([post.id for post in posts])
         covers = await self._assets.get_many(list({post.cover_asset_id for post in posts if post.cover_asset_id}))
         cover_map = {asset.id: asset.url for asset in covers}
@@ -207,8 +225,9 @@ class BlogService:
                 summary=post.summary,
                 markdown=post.markdown,
                 status=PostStatus(post.status),
+                post_type=PostType(post.post_type),
                 category=category_map.get(post.category_id) if post.category_id else None,
-                tags=[TaxonomyRead.model_validate(tag) for tag in tags.get(post.id, [])],
+                tags=[_to_taxonomy_read(tag) for tag in tags.get(post.id, [])],
                 cover_asset_id=post.cover_asset_id,
                 cover_url=cover_map.get(post.cover_asset_id) if post.cover_asset_id else None,
                 published_at=post.published_at,
@@ -268,6 +287,7 @@ class BlogService:
                 category_id=payload.category_id,
                 cover_asset_id=payload.cover_asset_id,
                 status="public",
+                post_type=payload.post_type.value,
                 revision=1,
                 published_at=now,
                 created_at=now,
@@ -280,7 +300,13 @@ class BlogService:
             await self._repository.flush()
             return (await self._present([post]))[0]
 
-        return await self._write("posts:create", "post", post_id, {"published": True}, operation)
+        return await self._write(
+            "posts:create",
+            "post",
+            post_id,
+            {"published": True, "post_type": payload.post_type.value},
+            operation,
+        )
 
     async def update_post(self, post_id: uuid.UUID, payload: PostUpdate) -> PostRead:
         rendered = await self._render(payload.markdown)
@@ -292,6 +318,7 @@ class BlogService:
             assets = await self._validate_content(payload, rendered, post_id=post.id)
             for field in ("title", "summary", "markdown", "category_id", "cover_asset_id"):
                 setattr(post, field, getattr(payload, field))
+            post.post_type = payload.post_type.value
             post.revision += 1
             post.updated_at = datetime.now(UTC)
             await self._repository.replace_tags(post.id, payload.tag_ids)
@@ -303,7 +330,7 @@ class BlogService:
             "posts:update",
             "post",
             post_id,
-            {"fields": ["title", "summary", "markdown", "category_id", "tag_ids", "cover_asset_id"]},
+            {"fields": ["title", "summary", "markdown", "category_id", "tag_ids", "cover_asset_id", "post_type"]},
             operation,
         )
 
@@ -319,6 +346,21 @@ class BlogService:
             return (await self._present([post]))[0]
 
         return await self._write("posts:update", "post", post_id, {"status": payload.status.value}, operation)
+
+    async def update_post_type(self, post_id: uuid.UUID, payload: PostTypeUpdate) -> PostRead:
+        """单独切换文章展示类型，不限制置顶与推荐数量。"""
+
+        async def operation() -> PostRead:
+            post = await self._require_post(post_id, lock=True)
+            require_lifecycle(is_deleted=post.deleted_at is not None, expect_deleted=False)
+            require_revision(post.revision, payload.revision)
+            post.post_type = payload.post_type.value
+            post.revision += 1
+            post.updated_at = datetime.now(UTC)
+            await self._repository.flush()
+            return (await self._present([post]))[0]
+
+        return await self._write("posts:update", "post", post_id, {"post_type": payload.post_type.value}, operation)
 
     async def change_lifecycle(self, payload: PostBatch, *, action: Literal["delete", "restore"]) -> BlogBatchResult:
         expected = {target.id: target.revision for target in payload.targets}
@@ -357,35 +399,59 @@ class BlogService:
         async def operation() -> TaxonomyPage:
             rows, total = await self._repository.list_taxonomy(kind, page=page, page_size=page_size)
             return TaxonomyPage.create(
-                items=[TaxonomyRead.model_validate(row) for row in rows], page=page, page_size=page_size, total=total
+                items=[_to_taxonomy_read(row) for row in rows], page=page, page_size=page_size, total=total
             )
 
         return await self._database(operation)
 
     async def create_taxonomy(self, kind: TaxonomyName, payload: TaxonomyCreate) -> TaxonomyRead:
+        if kind == "tags" and payload.color_theme is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="标签不支持单独配置配色主题",
+            )
         id_ = new_uuid7()
 
         async def operation() -> TaxonomyRead:
-            model = Category if kind == "categories" else Tag
-            row = model(id=id_, name=payload.name, slug=payload.slug, revision=1)
+            if kind == "categories":
+                row: TaxonomyModel = Category(
+                    id=id_,
+                    name=payload.name,
+                    slug=payload.slug,
+                    color_theme=payload.color_theme.value if payload.color_theme else None,
+                    revision=1,
+                )
+            else:
+                row = Tag(id=id_, name=payload.name, slug=payload.slug, revision=1)
             self._repository.add(row)
             await self._repository.flush()
-            return TaxonomyRead.model_validate(row)
+            return _to_taxonomy_read(row)
 
         return await self._write(f"{kind}:create", kind, id_, {"created": True}, operation)
 
     async def update_taxonomy(self, kind: TaxonomyName, id_: uuid.UUID, payload: TaxonomyUpdate) -> TaxonomyRead:
+        if kind == "tags" and payload.color_theme is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="标签不支持单独配置配色主题",
+            )
+
         async def operation() -> TaxonomyRead:
             rows = await self._require_taxonomy(kind, [id_], lock=True)
             row = rows[0]
             require_revision(row.revision, payload.revision)
             row.name, row.slug = payload.name, payload.slug
+            if isinstance(row, Category):
+                row.color_theme = payload.color_theme.value if payload.color_theme else None
             row.revision += 1
             row.updated_at = datetime.now(UTC)
             await self._repository.flush()
-            return TaxonomyRead.model_validate(row)
+            return _to_taxonomy_read(row)
 
-        return await self._write(f"{kind}:update", kind, id_, {"fields": ["name", "slug"]}, operation)
+        fields = ["name", "slug", "color_theme"] if kind == "categories" else ["name", "slug"]
+        return await self._write(f"{kind}:update", kind, id_, {"fields": fields}, operation)
 
     async def _require_taxonomy(
         self, kind: TaxonomyName, ids: list[uuid.UUID], *, lock: bool = False
@@ -406,7 +472,7 @@ class BlogService:
             }
         )
         return TaxonomyImpact(
-            targets=[TaxonomyRead.model_validate(row) for row in rows],
+            targets=[_to_taxonomy_read(row) for row in rows],
             affected_posts=len(affected),
             confirmation=digest,
         )

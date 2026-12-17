@@ -34,7 +34,11 @@ def _normalize_path(path: str) -> str:
 
 def is_sensitive_route(route_template: str) -> bool:
     path = _normalize_path(route_template)
-    return path in _SENSITIVE_ROUTES or path.startswith("/api/v1/admin/blog/")
+    return (
+        path in _SENSITIVE_ROUTES
+        or path.startswith("/api/v1/admin/blog/")
+        or path.startswith("/api/v1/admin/settings/ai")
+    )
 
 
 def _sanitize_value(value: Any) -> Any:

@@ -122,6 +122,14 @@ class Settings(BaseSettings):
     )
     settings_media_root: Path = Field(default=Path("settings-media"), validation_alias="SETTINGS_MEDIA_ROOT")
     settings_media_base_url: str = Field(default="/static/settings", validation_alias="SETTINGS_MEDIA_BASE_URL")
+    settings_encryption_key: str | None = Field(default=None, validation_alias="SETTINGS_ENCRYPTION_KEY")
+    ai_image_timeout_seconds: float = Field(
+        default=90.0,
+        validation_alias="AI_IMAGE_TIMEOUT_SECONDS",
+        ge=10.0,
+        le=300.0,
+    )
+    ai_allow_private_network: bool = Field(default=False, validation_alias="AI_ALLOW_PRIVATE_NETWORK")
 
     @field_validator("api_v1_str")
     @classmethod
@@ -213,6 +221,7 @@ class Settings(BaseSettings):
             if self.redis_url != self.test_redis_url:
                 raise ValueError("REDIS_URL must match TEST_REDIS_URL in test environment")
         self._validate_authentication_secrets()
+        self._validate_settings_encryption_key()
         self._validate_trusted_proxy_cidrs()
         self._validate_browser_origins()
         if self.session_absolute_ttl_days <= self.refresh_idle_ttl_days:
@@ -258,6 +267,23 @@ class Settings(BaseSettings):
             values.append(value)
         if len(set(values)) != len(values):
             raise ValueError("JWT and token HMAC keys must all be different")
+
+    def _validate_settings_encryption_key(self) -> None:
+        if self.settings_encryption_key is None or self.settings_encryption_key == "":
+            return
+        if len(self.settings_encryption_key.encode("utf-8")) < 32:
+            raise ValueError("SETTINGS_ENCRYPTION_KEY must contain at least 32 UTF-8 bytes")
+        lowered = self.settings_encryption_key.lower()
+        if any(marker in lowered for marker in {"replace_with", "change_me", "example", "placeholder"}):
+            raise ValueError("SETTINGS_ENCRYPTION_KEY must not use a template value")
+        auth_keys = {
+            self.web_jwt_secret,
+            self.admin_jwt_secret,
+            self.web_token_hmac_key,
+            self.admin_token_hmac_key,
+        }
+        if self.settings_encryption_key in auth_keys:
+            raise ValueError("SETTINGS_ENCRYPTION_KEY must be different from authentication secrets")
 
     def _validate_trusted_proxy_cidrs(self) -> None:
         import ipaddress

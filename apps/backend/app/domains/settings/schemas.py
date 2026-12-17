@@ -7,6 +7,18 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .ai_defaults import (
+    DEFAULT_AI_CONTENT_MAX_CHARS,
+    DEFAULT_AI_COVER_PROMPT_TEMPLATE,
+    DEFAULT_AI_IMAGE_QUALITY,
+    DEFAULT_AI_IMAGE_SIZE,
+    DEFAULT_AI_STYLE_PRESET,
+    AIImageQuality,
+    AIStylePresetKey,
+    normalize_ai_base_url,
+    validate_ai_image_size,
+)
+
 
 def _trim(value: str) -> str:
     return unicodedata.normalize("NFC", value).strip()
@@ -137,10 +149,235 @@ class SiteProfileRead(BaseModel):
     description: str = Field(description="Web 默认站点描述")
 
 
+class AIStylePresetRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: AIStylePresetKey = Field(description="风格预设唯一标识")
+    label: str = Field(description="风格名称")
+    description: str = Field(description="风格适用说明")
+    prompt: str = Field(description="内置风格描述文案")
+
+
+class AISettingValue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=False, strict=True, description="是否启用 AI 文章封面生成")
+    base_url: str = Field(default="", max_length=500, description="第三方 OpenAI 兼容接口基础地址")
+    api_key_ciphertext: str | None = Field(default=None, max_length=4096, description="加密保存的 API Key 密文")
+    api_key_hint: str | None = Field(default=None, max_length=32, description="脱敏后的 API Key 尾号提示")
+    image_model: str = Field(default="", max_length=120, description="默认使用的生图模型标识")
+    image_size: str = Field(default=DEFAULT_AI_IMAGE_SIZE, max_length=32, description="默认生图尺寸")
+    image_quality: AIImageQuality = Field(default=DEFAULT_AI_IMAGE_QUALITY, description="默认生图画质档位")
+    crop_to_cover_ratio: bool = Field(
+        default=True, strict=True, description="原图非 2.35:1 时是否自动居中裁切为标准封面比例"
+    )
+    content_max_chars: int = Field(
+        default=DEFAULT_AI_CONTENT_MAX_CHARS,
+        ge=200,
+        le=6000,
+        description="发送给生图模型前的文章正文截取字数上限",
+    )
+    style_preset: AIStylePresetKey = Field(default=DEFAULT_AI_STYLE_PRESET, description="默认封面视觉风格预设")
+    custom_style_prompt: str = Field(default="", max_length=1000, description="自定义风格描述")
+    prompt_template: str = Field(
+        default=DEFAULT_AI_COVER_PROMPT_TEMPLATE,
+        min_length=1,
+        max_length=8000,
+        description="封面生图主提示词模板",
+    )
+
+    @field_validator("base_url")
+    @classmethod
+    def check_base_url(cls, value: str) -> str:
+        return normalize_ai_base_url(value)
+
+    @field_validator("image_model")
+    @classmethod
+    def trim_image_model(cls, value: str) -> str:
+        return _trim(value)
+
+    @field_validator("image_size")
+    @classmethod
+    def check_image_size(cls, value: str) -> str:
+        return validate_ai_image_size(value)
+
+    @field_validator("custom_style_prompt")
+    @classmethod
+    def trim_custom_style_prompt(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("prompt_template")
+    @classmethod
+    def check_prompt_template(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("提示词模板不能为空")
+        return cleaned
+
+
+class AdminAISettingRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(description="是否启用 AI 文章封面生成")
+    base_url: str = Field(description="第三方 OpenAI 兼容接口基础地址")
+    api_key_configured: bool = Field(description="是否已配置 API Key")
+    api_key_hint: str | None = Field(description="脱敏后的 API Key 尾号提示")
+    encryption_ready: bool = Field(description="后端密钥加密配置 SETTINGS_ENCRYPTION_KEY 是否已就绪")
+    image_model: str = Field(description="默认使用的生图模型标识")
+    image_size: str = Field(description="默认生图尺寸")
+    image_quality: AIImageQuality = Field(description="默认生图画质档位")
+    crop_to_cover_ratio: bool = Field(description="原图非 2.35:1 时是否自动居中裁切为标准封面比例")
+    content_max_chars: int = Field(description="文章正文清洗后的截取字数上限")
+    style_preset: AIStylePresetKey = Field(description="默认封面视觉风格预设")
+    custom_style_prompt: str = Field(description="自定义风格描述")
+    prompt_template: str = Field(description="封面生图主提示词模板")
+    default_prompt_template: str = Field(description="系统内置默认封面生图主提示词模板")
+    style_presets: list[AIStylePresetRead] = Field(description="内置视觉风格预设清单")
+    revision: int = Field(gt=0, description="当前设置修订号")
+    updated_at: datetime = Field(description="最近更新时间")
+    updated_by: AdminSummaryRead | None = Field(description="最后修改管理员摘要")
+
+
+class AISettingPatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    revision: int = Field(gt=0, description="读取设置时获得的修订号")
+    enabled: bool | None = Field(default=None, strict=True, description="是否启用 AI 文章封面生成")
+    base_url: str | None = Field(default=None, max_length=500, description="第三方 OpenAI 兼容接口基础地址")
+    api_key: str | None = Field(default=None, max_length=512, description="新的第三方 API Key，不传或为空时不修改")
+    clear_api_key: bool | None = Field(default=None, strict=True, description="是否清除已保存的 API Key")
+    image_model: str | None = Field(default=None, max_length=120, description="默认使用的生图模型标识")
+    image_size: str | None = Field(default=None, max_length=32, description="默认生图尺寸")
+    image_quality: AIImageQuality | None = Field(default=None, description="默认生图画质档位")
+    crop_to_cover_ratio: bool | None = Field(
+        default=None, strict=True, description="原图非 2.35:1 时是否自动居中裁切为标准封面比例"
+    )
+    content_max_chars: int | None = Field(default=None, ge=200, le=6000, description="正文截取字数上限")
+    style_preset: AIStylePresetKey | None = Field(default=None, description="默认封面视觉风格预设")
+    custom_style_prompt: str | None = Field(default=None, max_length=1000, description="自定义风格描述")
+    prompt_template: str | None = Field(default=None, max_length=8000, description="封面生图主提示词模板")
+
+    @field_validator("base_url")
+    @classmethod
+    def check_optional_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return normalize_ai_base_url(value)
+
+    @field_validator("api_key")
+    @classmethod
+    def trim_optional_api_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @field_validator("image_model")
+    @classmethod
+    def trim_optional_image_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _trim(value)
+
+    @field_validator("image_size")
+    @classmethod
+    def check_optional_image_size(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return validate_ai_image_size(value)
+
+    @field_validator("custom_style_prompt")
+    @classmethod
+    def trim_optional_custom_style(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip()
+
+    @field_validator("prompt_template")
+    @classmethod
+    def check_optional_prompt_template(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("提示词模板不能为空")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_patch(self) -> AISettingPatchIn:
+        if not (self.model_fields_set - {"revision"}):
+            raise ValueError("at least one setting field is required")
+        if self.clear_api_key and self.api_key is not None:
+            raise ValueError("cannot set api_key and clear_api_key at the same time")
+        return self
+
+
+class AIModelsProbeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str | None = Field(default=None, max_length=500, description="可选临时测试地址，不传则使用已保存地址")
+    api_key: str | None = Field(default=None, max_length=512, description="可选临时测试密钥，不传则使用已保存密钥")
+
+    @field_validator("base_url")
+    @classmethod
+    def check_probe_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = normalize_ai_base_url(value)
+        return cleaned or None
+
+    @field_validator("api_key")
+    @classmethod
+    def trim_probe_api_key(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class AIModelItemRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(description="模型唯一标识")
+    owned_by: str | None = Field(default=None, description="上游返回的模型归属方")
+    is_image_candidate: bool = Field(description="是否命中常见生图模型命名特征")
+
+
+class AIModelsProbeResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str = Field(description="本次实际探测的上游接口地址")
+    models: list[AIModelItemRead] = Field(description="按生图候选优先排序的可用模型列表")
+
+
+class BlogCoverAIOptionsRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(description="后台是否已开启 AI 封面生成")
+    configured: bool = Field(description="后台 AI 接口地址、密钥、加密配置与生图模型是否均已就绪")
+    image_model: str = Field(description="当前生效的生图模型标识")
+    image_size: str = Field(description="当前默认生图尺寸")
+    image_quality: AIImageQuality = Field(description="当前默认生图画质档位")
+    crop_to_cover_ratio: bool = Field(description="当前默认是否自动居中裁切为 2.35:1")
+    content_max_chars: int = Field(description="正文清洗截取字数上限")
+    style_preset: AIStylePresetKey = Field(description="当前默认视觉风格预设")
+    custom_style_prompt: str = Field(description="当前保存的自定义风格描述")
+    prompt_template: str = Field(description="当前生效的封面生图主提示词模板")
+    style_presets: list[AIStylePresetRead] = Field(description="内置视觉风格预设清单")
+
+
 __all__ = [
+    "AIModelItemRead",
+    "AIModelsProbeIn",
+    "AIModelsProbeResult",
+    "AISettingPatchIn",
+    "AISettingValue",
+    "AIStylePresetRead",
+    "AdminAISettingRead",
     "AdminRegistrationSettingRead",
     "AdminSiteSettingRead",
     "AdminSummaryRead",
+    "BlogCoverAIOptionsRead",
     "RegistrationSettingPatchIn",
     "RegistrationSettingValue",
     "SiteLogoRead",
