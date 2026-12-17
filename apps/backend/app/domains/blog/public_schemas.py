@@ -4,12 +4,13 @@ from pydantic import Field, field_validator
 
 from app.core.pagination import PageResult
 
-from .schemas import BlogInput, Slug
+from .schemas import BlogInput, CategoryColorTheme, PostType, Slug
 
 
 class PublicTaxonomy(BlogInput):
     name: str
     slug: str
+    color_theme: CategoryColorTheme | None = Field(default=None, description="分类预设配色主题标识")
 
 
 class PublicTaxonomyCount(PublicTaxonomy):
@@ -20,6 +21,7 @@ class PublicPostSummary(BlogInput):
     title: str
     slug: str
     summary: str
+    post_type: PostType = PostType.NORMAL
     category: PublicTaxonomy | None
     tags: list[PublicTaxonomy]
     cover_url: str | None
@@ -45,5 +47,20 @@ class PublicPostQuery(BlogInput):
         return value.strip()
 
 
+class PublicHomeQuery(BlogInput):
+    """公开首页聚合查询参数，默认固定读取 9 条普通类型的最新文章。"""
+
+    page: int = Field(default=1, ge=1, le=1000000)
+    page_size: int = Field(default=9, ge=1, le=100)
+
+
 PublicPostPage = PageResult[PublicPostSummary]
 PublicTaxonomyPage = PageResult[PublicTaxonomyCount]
+
+
+class PublicHomePage(BlogInput):
+    """公开首页聚合响应：最新 1 篇置顶、最新至多 2 篇推荐与普通最新文章分页。"""
+
+    pinned: PublicPostSummary | None = None
+    recommended: list[PublicPostSummary] = Field(default_factory=list)
+    latest: PublicPostPage

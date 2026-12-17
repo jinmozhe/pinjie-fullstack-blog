@@ -4,6 +4,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.dependencies import (
+    AdminSystemSettingsServiceDependency,
+    AIImageServiceDependency,
     BlogServiceDependency,
     require_admin_csrf,
     require_any_permission,
@@ -12,9 +14,12 @@ from app.api.dependencies import (
 from app.core.context import current_request_id
 from app.core.response import ResponseModel, success_response
 from app.domains.admin.permissions import PermissionCode
+from app.domains.settings.schemas import BlogCoverAIOptionsRead
 
 from .schemas import (
     BlogBatchResult,
+    CoverGenerateInput,
+    CoverGenerateResult,
     MarkdownPreview,
     MarkdownPreviewInput,
     PostBatch,
@@ -24,6 +29,7 @@ from .schemas import (
     PostRead,
     PostSlugSuggestInput,
     PostStatusUpdate,
+    PostTypeUpdate,
     PostUpdate,
     RevisionInput,
     SlugSuggestion,
@@ -106,6 +112,38 @@ async def suggest_post_slug(
     return success_response(data=await service.suggest_post_slug(payload), request_id=current_request_id())
 
 
+@router.get(
+    "/cover/ai-options",
+    response_model=ResponseModel[BlogCoverAIOptionsRead],
+    summary="获取文章编辑器所需的 AI 封面生成选项与风格预设",
+    dependencies=[Depends(require_any_permission(PermissionCode.POSTS_CREATE, PermissionCode.POSTS_UPDATE))],
+)
+async def get_cover_ai_options(
+    service: AdminSystemSettingsServiceDependency,
+) -> ResponseModel[BlogCoverAIOptionsRead]:
+    return success_response(data=await service.blog_cover_ai_options(), request_id=current_request_id())
+
+
+@router.post(
+    "/cover/generate",
+    response_model=ResponseModel[CoverGenerateResult],
+    summary="结合文章内容与提示词模板调用第三方 AI 生成封面图并入库资产",
+    dependencies=[
+        Depends(require_admin_csrf),
+        Depends(require_any_permission(PermissionCode.POSTS_CREATE, PermissionCode.POSTS_UPDATE)),
+    ],
+)
+async def generate_blog_cover(
+    payload: CoverGenerateInput,
+    service: AIImageServiceDependency,
+) -> ResponseModel[CoverGenerateResult]:
+    return success_response(
+        data=await service.generate_blog_cover(payload),
+        request_id=current_request_id(),
+        message="封面图已生成并入库",
+    )
+
+
 @router.post(
     "/posts/delete-batch",
     response_model=ResponseModel[BlogBatchResult],
@@ -169,6 +207,22 @@ async def update_post_status(
 ) -> ResponseModel[PostRead]:
     return success_response(
         data=await service.update_status(post_id, payload), request_id=current_request_id(), message="文章状态已更新"
+    )
+
+
+@router.patch(
+    "/posts/{post_id}/type",
+    response_model=ResponseModel[PostRead],
+    summary="切换文章展示类型（普通、置顶、推荐）",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.POSTS_UPDATE))],
+)
+async def update_post_type(
+    post_id: uuid.UUID, payload: PostTypeUpdate, service: BlogServiceDependency
+) -> ResponseModel[PostRead]:
+    return success_response(
+        data=await service.update_post_type(post_id, payload),
+        request_id=current_request_id(),
+        message="文章类型已更新",
     )
 
 

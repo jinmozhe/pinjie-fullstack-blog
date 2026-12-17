@@ -6,6 +6,8 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.pagination import PageResult
+from app.domains.assets.schemas import AssetRead
+from app.domains.settings.ai_defaults import AIStylePresetKey, validate_ai_image_size
 
 Slug = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 
@@ -15,9 +17,28 @@ class PostStatus(StrEnum):
     HIDDEN = "hidden"
 
 
+class PostType(StrEnum):
+    """文章展示类型：普通、置顶、推荐。"""
+
+    NORMAL = "normal"
+    PINNED = "pinned"
+    RECOMMENDED = "recommended"
+
+
 class TaxonomyKind(StrEnum):
     CATEGORIES = "categories"
     TAGS = "tags"
+
+
+class CategoryColorTheme(StrEnum):
+    """近墨者 6 套预设分类配色主题标识。"""
+
+    INK_BLUE = "ink_blue"
+    TERRACOTTA = "terracotta"
+    JADE_TEAL = "jade_teal"
+    AMBER_OCHRE = "amber_ochre"
+    MOSS_OLIVE = "moss_olive"
+    ROSE_CLAY = "rose_clay"
 
 
 class BlogInput(BaseModel):
@@ -27,6 +48,10 @@ class BlogInput(BaseModel):
 class TaxonomyCreate(BlogInput):
     name: str = Field(min_length=1, max_length=80)
     slug: Slug
+    color_theme: CategoryColorTheme | None = Field(
+        default=None,
+        description="分类预设配色主题标识（仅分类支持，标签须为空）",
+    )
 
     @field_validator("name")
     @classmethod
@@ -57,6 +82,7 @@ class PostContent(BlogInput):
     category_id: uuid.UUID | None = None
     tag_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     cover_asset_id: uuid.UUID | None = None
+    post_type: PostType = PostType.NORMAL
 
     @field_validator("title", "markdown")
     @classmethod
@@ -87,6 +113,7 @@ class PostSummary(BlogInput):
     slug: str
     summary: str
     status: PostStatus
+    post_type: PostType = PostType.NORMAL
     category: TaxonomyRead | None
     tags: list[TaxonomyRead]
     cover_asset_id: uuid.UUID | None
@@ -108,6 +135,7 @@ class PostListQuery(BlogInput):
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)
     status: PostStatus | None = None
+    post_type: PostType | None = None
     deleted: bool = False
     category_id: uuid.UUID | None = None
     tag_id: uuid.UUID | None = None
@@ -129,6 +157,10 @@ class RevisionInput(BlogInput):
 
 class PostStatusUpdate(RevisionInput):
     status: PostStatus
+
+
+class PostTypeUpdate(RevisionInput):
+    post_type: PostType
 
 
 class PostTarget(RevisionInput):
@@ -208,3 +240,48 @@ class TaxonomySlugSuggestInput(BlogInput):
 class SlugSuggestion(BlogInput):
     slug: Slug
     deduplicated: bool
+
+
+class CoverGenerateInput(BlogInput):
+    title: str = Field(min_length=1, max_length=200, description="文章标题")
+    summary: str = Field(default="", max_length=500, description="文章摘要")
+    markdown: str = Field(default="", max_length=200000, description="文章 Markdown 正文")
+    category_id: uuid.UUID | None = Field(default=None, description="文章所选分类 ID")
+    category_name: str | None = Field(default=None, max_length=80, description="可选分类名称，未传分类 ID 时作为补充")
+    style_preset: AIStylePresetKey | None = Field(default=None, description="可选单篇覆盖视觉风格预设")
+    custom_style_prompt: str | None = Field(default=None, max_length=1000, description="可选单篇覆盖自定义风格描述")
+    extra_instruction: str | None = Field(default=None, max_length=500, description="可选单次额外画面补充要求")
+    prompt_override: str | None = Field(default=None, max_length=12000, description="可选直接覆盖的完整提示词")
+    image_size: str | None = Field(default=None, max_length=32, description="可选单次覆盖生图尺寸")
+    crop_to_cover_ratio: bool | None = Field(default=None, strict=True, description="可选单次覆盖 2.35:1 居中裁切开关")
+
+    @field_validator("title")
+    @classmethod
+    def nonblank_cover_title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("文章标题不能为空")
+        return stripped
+
+    @field_validator("image_size")
+    @classmethod
+    def check_cover_image_size(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return validate_ai_image_size(value)
+
+    @field_validator("category_name", "custom_style_prompt", "extra_instruction", "prompt_override")
+    @classmethod
+    def trim_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class CoverGenerateResult(BlogInput):
+    asset: AssetRead = Field(description="生成并落盘后的本站 article 场景资产")
+    model: str = Field(description="本次实际调用的生图模型标识")
+    size: str = Field(description="本次请求上游使用的尺寸参数")
+    cropped: bool = Field(description="本次是否在入库前执行了 2.35:1 居中裁切")
+    prompt_used: str = Field(description="本次实际发送给生图模型的完整提示词")

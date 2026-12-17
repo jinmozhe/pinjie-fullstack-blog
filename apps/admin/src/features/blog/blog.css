@@ -26,8 +26,82 @@
 .blog-media-tips { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.65; }
 .blog-media-tips li + li { margin-top: 4px; }
 .blog-slug-generate-btn { height: 22px; padding-inline: 2px; }
+.blog-post-type-select { width: 84px; }
+.blog-ai-cover-preview { width: 100%; aspect-ratio: 2.35 / 1; object-fit: cover; border-radius: 8px; display: block; border: 1px solid #e6ebf0; }
+.blog-ai-cover-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.blog-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.blog-theme-pill-auto {
+  background: #edf1f5;
+  color: #4a5663;
+  font-weight: 500;
+}
+.blog-theme-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.blog-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.blog-theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.blog-theme-option:hover:not(:disabled) {
+  border-color: #9db2c2;
+  background: #fafcfd;
+}
+.blog-theme-option:focus-visible {
+  outline: 2px solid #2b5876;
+  outline-offset: 2px;
+}
+.blog-theme-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.blog-theme-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+.blog-theme-check {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.blog-theme-option-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #667180;
+}
 @media (max-width: 900px) {
   .blog-editor-grid { grid-template-columns: minmax(0, 1fr); }
   .blog-filters > .ant-select, .blog-filters > .blog-taxonomy-select { min-width: 0; flex: 1 1 150px; }
   .blog-date-range { flex: 1 1 280px; }
+}
+@media (max-width: 560px) {
+  .blog-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

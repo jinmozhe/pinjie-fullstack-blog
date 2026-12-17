@@ -35,5 +35,6 @@ export default defineConfig({
   define: {
     "process.env.APP_ENV": process.env.APP_ENV ?? "development",
     "process.env.VITE_API_URL": process.env.VITE_API_URL ?? "",
+    "process.env.VITE_WEB_URL": process.env.VITE_WEB_URL ?? "",
   },
 });

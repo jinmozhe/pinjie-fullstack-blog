@@ -1,4 +1,6 @@
-export type CategoryThemeKey = "tech" | "biz" | "life";
+import type { CategoryColorTheme } from "@pinjie/api-client";
+
+export type CategoryThemeKey = CategoryColorTheme;
 
 export type CategoryTheme = {
   key: CategoryThemeKey;
@@ -10,36 +12,71 @@ export type CategoryTheme = {
 };
 
 const CATEGORY_THEMES: Record<CategoryThemeKey, CategoryTheme> = {
-  tech: {
-    key: "tech",
+  ink_blue: {
+    key: "ink_blue",
     graphic: "#2B5876",
     tint: "#E4EDF3",
     text: "#1F4560",
     gradientFrom: "#DCE7EF",
     gradientTo: "#F4F7FA",
   },
-  biz: {
-    key: "biz",
+  terracotta: {
+    key: "terracotta",
     graphic: "#B5472F",
     tint: "#FBEAE5",
     text: "#9C3A25",
     gradientFrom: "#F6EBE7",
     gradientTo: "#FAF7F5",
   },
-  life: {
-    key: "life",
+  jade_teal: {
+    key: "jade_teal",
     graphic: "#1F7A70",
     tint: "#DFF1EE",
     text: "#17625A",
     gradientFrom: "#DDEFEC",
     gradientTo: "#F5F9F9",
   },
+  amber_ochre: {
+    key: "amber_ochre",
+    graphic: "#9E6324",
+    tint: "#F9F0DD",
+    text: "#7A4A16",
+    gradientFrom: "#F4E9D4",
+    gradientTo: "#FAF8F3",
+  },
+  moss_olive: {
+    key: "moss_olive",
+    graphic: "#557034",
+    tint: "#EAF1E1",
+    text: "#3E5522",
+    gradientFrom: "#E2ECDA",
+    gradientTo: "#F7FAF4",
+  },
+  rose_clay: {
+    key: "rose_clay",
+    graphic: "#94435E",
+    tint: "#F6E9EE",
+    text: "#78324A",
+    gradientFrom: "#F1E3E8",
+    gradientTo: "#FAF6F8",
+  },
 };
 
+function isCategoryThemeKey(value: string): value is CategoryThemeKey {
+  return Object.prototype.hasOwnProperty.call(CATEGORY_THEMES, value);
+}
+
 export function getCategoryTheme(
-  category?: { slug: string; name: string } | null,
+  category?: {
+    slug: string;
+    name: string;
+    color_theme?: CategoryColorTheme | string | null;
+  } | null,
 ): CategoryTheme {
-  if (!category) return CATEGORY_THEMES.tech;
+  if (!category) return CATEGORY_THEMES.ink_blue;
+  if (category.color_theme && isCategoryThemeKey(category.color_theme)) {
+    return CATEGORY_THEMES[category.color_theme];
+  }
   const target = `${category.slug} ${category.name}`.toLowerCase();
   if (
     target.includes("biz") ||
@@ -48,7 +85,7 @@ export function getCategoryTheme(
     target.includes("独立") ||
     target.includes("商业")
   ) {
-    return CATEGORY_THEMES.biz;
+    return CATEGORY_THEMES.terracotta;
   }
   if (
     target.includes("life") ||
@@ -57,7 +94,7 @@ export function getCategoryTheme(
     target.includes("随笔") ||
     target.includes("阅读")
   ) {
-    return CATEGORY_THEMES.life;
+    return CATEGORY_THEMES.jade_teal;
   }
   if (
     target.includes("ai") ||
@@ -65,15 +102,19 @@ export function getCategoryTheme(
     target.includes("dev") ||
     target.includes("技术")
   ) {
-    return CATEGORY_THEMES.tech;
+    return CATEGORY_THEMES.ink_blue;
   }
-  // 其余分类按 slug 稳定映射到三套已登记配色，避免未登记色值
+  // 历史未指定配色主题的分类按 slug 稳定回退到既有三套配色，避免旧数据突然变色
   let hash = 0;
   for (let i = 0; i < category.slug.length; i += 1) {
     hash = (hash * 31 + category.slug.charCodeAt(i)) >>> 0;
   }
-  const keys: CategoryThemeKey[] = ["tech", "biz", "life"];
-  return CATEGORY_THEMES[keys[hash % keys.length] ?? "tech"];
+  const fallbackKeys: CategoryThemeKey[] = [
+    "ink_blue",
+    "terracotta",
+    "jade_teal",
+  ];
+  return CATEGORY_THEMES[fallbackKeys[hash % fallbackKeys.length] ?? "ink_blue"];
 }
 
 export type TocHeading = {

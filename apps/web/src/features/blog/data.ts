@@ -1,11 +1,13 @@
 import {
   getSiteProfileApiV1SystemSiteProfileGet,
+  publicHomeApiV1BlogHomeGet,
   publicPostsApiV1BlogPostsGet,
   publicPostApiV1BlogPostsSlugGet,
   publicTaxonomiesApiV1BlogTaxonomyKindGet,
   publicTaxonomyApiV1BlogTaxonomyKindSlugGet,
 } from "@pinjie/api-client";
 import type {
+  PublicHomeApiV1BlogHomeGetData,
   PublicPostsApiV1BlogPostsGetData,
   PublicTaxonomyCount,
   TaxonomyKind,
@@ -49,6 +51,21 @@ export const getPublicPost = cache(async (slug: string) => {
   if (!result.data) missingOrFailure(result.response?.status ?? 503);
   return result.data.data;
 });
+
+const fetchHomePage = cache(async (page: number, pageSize: number) => {
+  const result = await publicHomeApiV1BlogHomeGet({
+    client: serverClient(),
+    query: { page, page_size: pageSize },
+    throwOnError: true,
+  });
+  return result.data.data;
+});
+
+const HOME_LATEST_PAGE_SIZE = 9;
+
+export function getPublicHome(query?: PublicHomeApiV1BlogHomeGetData["query"]) {
+  return fetchHomePage(query?.page ?? 1, HOME_LATEST_PAGE_SIZE);
+}
 
 const fetchPostPage = cache(
   async (

@@ -15,10 +15,20 @@ class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("name", name="uq_categories_name"),
         UniqueConstraint("slug", name="uq_categories_slug"),
         CheckConstraint("revision > 0", name="ck_categories_revision"),
+        CheckConstraint(
+            "color_theme IS NULL OR color_theme IN ('ink_blue', 'terracotta', 'jade_teal', 'amber_ochre', 'moss_olive', 'rose_clay')",
+            name="ck_categories_color_theme",
+        ),
         {"comment": "博客文章分类，每篇文章最多一个分类"},
     )
     name: Mapped[str] = mapped_column(String(80), comment="分类名称")
     slug: Mapped[str] = mapped_column(String(120), comment="分类唯一标识")
+    color_theme: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+        default=None,
+        comment="预设分类配色主题标识，为空时由公开站按默认规则回退",
+    )
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
@@ -40,8 +50,10 @@ class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __table_args__ = (
         UniqueConstraint("slug", name="uq_posts_slug"),
         CheckConstraint("status IN ('public', 'hidden')", name="ck_posts_status"),
+        CheckConstraint("post_type IN ('normal', 'pinned', 'recommended')", name="ck_posts_post_type"),
         CheckConstraint("revision > 0", name="ck_posts_revision"),
         Index("ix_posts_reading", "deleted_at", "status", "published_at", "id"),
+        Index("ix_posts_type_reading", "deleted_at", "status", "post_type", "published_at", "id"),
         Index("ix_posts_category", "category_id"),
         {"comment": "博客当前文章，软删除与公开状态独立"},
     )
@@ -50,6 +62,12 @@ class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     summary: Mapped[str] = mapped_column(String(500), default="", comment="可选文章摘要")
     markdown: Mapped[str] = mapped_column(Text, comment="Markdown 当前正文，不保留历史版本")
     status: Mapped[str] = mapped_column(String(16), default="public", comment="public 公开或 hidden 隐藏")
+    post_type: Mapped[str] = mapped_column(
+        String(16),
+        default="normal",
+        server_default="normal",
+        comment="文章类型：normal 普通、pinned 置顶、recommended 推荐",
+    )
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("categories.id", ondelete="RESTRICT"), nullable=True, comment="可空分类"
     )

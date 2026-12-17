@@ -501,6 +501,7 @@ function resolveAdminConfig() {
     HOST: LOOPBACK_HOST,
     PORT: String(ADMIN_PORT),
     BACKEND_INTERNAL_URL: BACKEND_URL,
+    VITE_WEB_URL: WEB_ORIGIN,
   });
   const effectivePort = Number(env.PORT);
   const port = Number.isInteger(effectivePort) && effectivePort > 0 && effectivePort <= 65535

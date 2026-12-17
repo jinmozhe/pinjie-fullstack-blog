@@ -5,6 +5,180 @@ export type ClientOptions = {
 };
 
 /**
+ * AIModelItemRead
+ */
+export type AiModelItemRead = {
+    /**
+     * Id
+     *
+     * 模型唯一标识
+     */
+    id: string;
+    /**
+     * Owned By
+     *
+     * 上游返回的模型归属方
+     */
+    owned_by?: string | null;
+    /**
+     * Is Image Candidate
+     *
+     * 是否命中常见生图模型命名特征
+     */
+    is_image_candidate: boolean;
+};
+
+/**
+ * AIModelsProbeIn
+ */
+export type AiModelsProbeIn = {
+    /**
+     * Base Url
+     *
+     * 可选临时测试地址，不传则使用已保存地址
+     */
+    base_url?: string | null;
+    /**
+     * Api Key
+     *
+     * 可选临时测试密钥，不传则使用已保存密钥
+     */
+    api_key?: string | null;
+};
+
+/**
+ * AIModelsProbeResult
+ */
+export type AiModelsProbeResult = {
+    /**
+     * Base Url
+     *
+     * 本次实际探测的上游接口地址
+     */
+    base_url: string;
+    /**
+     * Models
+     *
+     * 按生图候选优先排序的可用模型列表
+     */
+    models: Array<AiModelItemRead>;
+};
+
+/**
+ * AISettingPatchIn
+ */
+export type AiSettingPatchIn = {
+    /**
+     * Revision
+     *
+     * 读取设置时获得的修订号
+     */
+    revision: number;
+    /**
+     * Enabled
+     *
+     * 是否启用 AI 文章封面生成
+     */
+    enabled?: boolean | null;
+    /**
+     * Base Url
+     *
+     * 第三方 OpenAI 兼容接口基础地址
+     */
+    base_url?: string | null;
+    /**
+     * Api Key
+     *
+     * 新的第三方 API Key，不传或为空时不修改
+     */
+    api_key?: string | null;
+    /**
+     * Clear Api Key
+     *
+     * 是否清除已保存的 API Key
+     */
+    clear_api_key?: boolean | null;
+    /**
+     * Image Model
+     *
+     * 默认使用的生图模型标识
+     */
+    image_model?: string | null;
+    /**
+     * Image Size
+     *
+     * 默认生图尺寸
+     */
+    image_size?: string | null;
+    /**
+     * Image Quality
+     *
+     * 默认生图画质档位
+     */
+    image_quality?: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+    /**
+     * Crop To Cover Ratio
+     *
+     * 原图非 2.35:1 时是否自动居中裁切为标准封面比例
+     */
+    crop_to_cover_ratio?: boolean | null;
+    /**
+     * Content Max Chars
+     *
+     * 正文截取字数上限
+     */
+    content_max_chars?: number | null;
+    /**
+     * Style Preset
+     *
+     * 默认封面视觉风格预设
+     */
+    style_preset?: 'minimal_geometric' | 'warm_hand_drawn' | 'clean_tech_3d' | 'modern_ink' | 'custom' | null;
+    /**
+     * Custom Style Prompt
+     *
+     * 自定义风格描述
+     */
+    custom_style_prompt?: string | null;
+    /**
+     * Prompt Template
+     *
+     * 封面生图主提示词模板
+     */
+    prompt_template?: string | null;
+};
+
+/**
+ * AIStylePresetRead
+ */
+export type AiStylePresetRead = {
+    /**
+     * Key
+     *
+     * 风格预设唯一标识
+     */
+    key: 'minimal_geometric' | 'warm_hand_drawn' | 'clean_tech_3d' | 'modern_ink' | 'custom';
+    /**
+     * Label
+     *
+     * 风格名称
+     */
+    label: string;
+    /**
+     * Description
+     *
+     * 风格适用说明
+     */
+    description: string;
+    /**
+     * Prompt
+     *
+     * 内置风格描述文案
+     */
+    prompt: string;
+};
+
+/**
  * AccountDeleteIn
  */
 export type AccountDeleteIn = {
@@ -26,6 +200,118 @@ export type ActionResult = {
      * 操作是否已经完成
      */
     completed?: boolean;
+};
+
+/**
+ * AdminAISettingRead
+ */
+export type AdminAiSettingRead = {
+    /**
+     * Enabled
+     *
+     * 是否启用 AI 文章封面生成
+     */
+    enabled: boolean;
+    /**
+     * Base Url
+     *
+     * 第三方 OpenAI 兼容接口基础地址
+     */
+    base_url: string;
+    /**
+     * Api Key Configured
+     *
+     * 是否已配置 API Key
+     */
+    api_key_configured: boolean;
+    /**
+     * Api Key Hint
+     *
+     * 脱敏后的 API Key 尾号提示
+     */
+    api_key_hint: string | null;
+    /**
+     * Encryption Ready
+     *
+     * 后端密钥加密配置 SETTINGS_ENCRYPTION_KEY 是否已就绪
+     */
+    encryption_ready: boolean;
+    /**
+     * Image Model
+     *
+     * 默认使用的生图模型标识
+     */
+    image_model: string;
+    /**
+     * Image Size
+     *
+     * 默认生图尺寸
+     */
+    image_size: string;
+    /**
+     * Image Quality
+     *
+     * 默认生图画质档位
+     */
+    image_quality: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    /**
+     * Crop To Cover Ratio
+     *
+     * 原图非 2.35:1 时是否自动居中裁切为标准封面比例
+     */
+    crop_to_cover_ratio: boolean;
+    /**
+     * Content Max Chars
+     *
+     * 文章正文清洗后的截取字数上限
+     */
+    content_max_chars: number;
+    /**
+     * Style Preset
+     *
+     * 默认封面视觉风格预设
+     */
+    style_preset: 'minimal_geometric' | 'warm_hand_drawn' | 'clean_tech_3d' | 'modern_ink' | 'custom';
+    /**
+     * Custom Style Prompt
+     *
+     * 自定义风格描述
+     */
+    custom_style_prompt: string;
+    /**
+     * Prompt Template
+     *
+     * 封面生图主提示词模板
+     */
+    prompt_template: string;
+    /**
+     * Default Prompt Template
+     *
+     * 系统内置默认封面生图主提示词模板
+     */
+    default_prompt_template: string;
+    /**
+     * Style Presets
+     *
+     * 内置视觉风格预设清单
+     */
+    style_presets: Array<AiStylePresetRead>;
+    /**
+     * Revision
+     *
+     * 当前设置修订号
+     */
+    revision: number;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+    /**
+     * 最后修改管理员摘要
+     */
+    updated_by: AdminSummaryRead | null;
 };
 
 /**
@@ -743,6 +1029,78 @@ export type BlogBatchResult = {
 };
 
 /**
+ * BlogCoverAIOptionsRead
+ */
+export type BlogCoverAiOptionsRead = {
+    /**
+     * Enabled
+     *
+     * 后台是否已开启 AI 封面生成
+     */
+    enabled: boolean;
+    /**
+     * Configured
+     *
+     * 后台 AI 接口地址、密钥、加密配置与生图模型是否均已就绪
+     */
+    configured: boolean;
+    /**
+     * Image Model
+     *
+     * 当前生效的生图模型标识
+     */
+    image_model: string;
+    /**
+     * Image Size
+     *
+     * 当前默认生图尺寸
+     */
+    image_size: string;
+    /**
+     * Image Quality
+     *
+     * 当前默认生图画质档位
+     */
+    image_quality: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+    /**
+     * Crop To Cover Ratio
+     *
+     * 当前默认是否自动居中裁切为 2.35:1
+     */
+    crop_to_cover_ratio: boolean;
+    /**
+     * Content Max Chars
+     *
+     * 正文清洗截取字数上限
+     */
+    content_max_chars: number;
+    /**
+     * Style Preset
+     *
+     * 当前默认视觉风格预设
+     */
+    style_preset: 'minimal_geometric' | 'warm_hand_drawn' | 'clean_tech_3d' | 'modern_ink' | 'custom';
+    /**
+     * Custom Style Prompt
+     *
+     * 当前保存的自定义风格描述
+     */
+    custom_style_prompt: string;
+    /**
+     * Prompt Template
+     *
+     * 当前生效的封面生图主提示词模板
+     */
+    prompt_template: string;
+    /**
+     * Style Presets
+     *
+     * 内置视觉风格预设清单
+     */
+    style_presets: Array<AiStylePresetRead>;
+};
+
+/**
  * Body_update_site_logo_api_v1_admin_settings_site_logo_put
  */
 export type BodyUpdateSiteLogoApiV1AdminSettingsSiteLogoPut = {
@@ -777,9 +1135,122 @@ export type BodyUploadAssetApiV1AssetsUploadPost = {
 };
 
 /**
+ * CategoryColorTheme
+ *
+ * 近墨者 6 套预设分类配色主题标识。
+ */
+export type CategoryColorTheme = 'ink_blue' | 'terracotta' | 'jade_teal' | 'amber_ochre' | 'moss_olive' | 'rose_clay';
+
+/**
  * ConfirmationAction
  */
 export type ConfirmationAction = 'users:disable' | 'users:credentials:reset' | 'users:sessions:revoke' | 'admins:create' | 'admins:superuser:change' | 'admins:status:change' | 'admins:credentials:reset' | 'admins:roles:assign' | 'admins:sessions:revoke' | 'roles:delete' | 'roles:permissions:assign' | 'assets:delete';
+
+/**
+ * CoverGenerateInput
+ */
+export type CoverGenerateInput = {
+    /**
+     * Title
+     *
+     * 文章标题
+     */
+    title: string;
+    /**
+     * Summary
+     *
+     * 文章摘要
+     */
+    summary?: string;
+    /**
+     * Markdown
+     *
+     * 文章 Markdown 正文
+     */
+    markdown?: string;
+    /**
+     * Category Id
+     *
+     * 文章所选分类 ID
+     */
+    category_id?: string | null;
+    /**
+     * Category Name
+     *
+     * 可选分类名称，未传分类 ID 时作为补充
+     */
+    category_name?: string | null;
+    /**
+     * Style Preset
+     *
+     * 可选单篇覆盖视觉风格预设
+     */
+    style_preset?: 'minimal_geometric' | 'warm_hand_drawn' | 'clean_tech_3d' | 'modern_ink' | 'custom' | null;
+    /**
+     * Custom Style Prompt
+     *
+     * 可选单篇覆盖自定义风格描述
+     */
+    custom_style_prompt?: string | null;
+    /**
+     * Extra Instruction
+     *
+     * 可选单次额外画面补充要求
+     */
+    extra_instruction?: string | null;
+    /**
+     * Prompt Override
+     *
+     * 可选直接覆盖的完整提示词
+     */
+    prompt_override?: string | null;
+    /**
+     * Image Size
+     *
+     * 可选单次覆盖生图尺寸
+     */
+    image_size?: string | null;
+    /**
+     * Crop To Cover Ratio
+     *
+     * 可选单次覆盖 2.35:1 居中裁切开关
+     */
+    crop_to_cover_ratio?: boolean | null;
+};
+
+/**
+ * CoverGenerateResult
+ */
+export type CoverGenerateResult = {
+    /**
+     * 生成并落盘后的本站 article 场景资产
+     */
+    asset: AssetRead;
+    /**
+     * Model
+     *
+     * 本次实际调用的生图模型标识
+     */
+    model: string;
+    /**
+     * Size
+     *
+     * 本次请求上游使用的尺寸参数
+     */
+    size: string;
+    /**
+     * Cropped
+     *
+     * 本次是否在入库前执行了 2.35:1 居中裁切
+     */
+    cropped: boolean;
+    /**
+     * Prompt Used
+     *
+     * 本次实际发送给生图模型的完整提示词
+     */
+    prompt_used: string;
+};
 
 /**
  * DatabaseHealthRead
@@ -1485,6 +1956,7 @@ export type PostCreate = {
      * Cover Asset Id
      */
     cover_asset_id?: string | null;
+    post_type?: PostType;
     /**
      * Slug
      */
@@ -1517,6 +1989,7 @@ export type PostRead = {
      * 当前状态代码
      */
     status: PostStatus;
+    post_type?: PostType;
     category: TaxonomyRead | null;
     /**
      * Tags
@@ -1609,6 +2082,7 @@ export type PostSummary = {
      * 当前状态代码
      */
     status: PostStatus;
+    post_type?: PostType;
     category: TaxonomyRead | null;
     /**
      * Tags
@@ -1659,6 +2133,24 @@ export type PostTarget = {
 };
 
 /**
+ * PostType
+ *
+ * 文章展示类型：普通、置顶、推荐。
+ */
+export type PostType = 'normal' | 'pinned' | 'recommended';
+
+/**
+ * PostTypeUpdate
+ */
+export type PostTypeUpdate = {
+    /**
+     * Revision
+     */
+    revision: number;
+    post_type: PostType;
+};
+
+/**
  * PostUpdate
  */
 export type PostUpdate = {
@@ -1686,10 +2178,25 @@ export type PostUpdate = {
      * Cover Asset Id
      */
     cover_asset_id?: string | null;
+    post_type?: PostType;
     /**
      * Revision
      */
     revision: number;
+};
+
+/**
+ * PublicHomePage
+ *
+ * 公开首页聚合响应：最新 1 篇置顶、最新至多 2 篇推荐与普通最新文章分页。
+ */
+export type PublicHomePage = {
+    pinned?: PublicPostSummary | null;
+    /**
+     * Recommended
+     */
+    recommended?: Array<PublicPostSummary>;
+    latest: PageResultPublicPostSummary;
 };
 
 /**
@@ -1708,6 +2215,7 @@ export type PublicPostRead = {
      * Summary
      */
     summary: string;
+    post_type?: PostType;
     category: PublicTaxonomy | null;
     /**
      * Tags
@@ -1755,6 +2263,7 @@ export type PublicPostSummary = {
      * Summary
      */
     summary: string;
+    post_type?: PostType;
     category: PublicTaxonomy | null;
     /**
      * Tags
@@ -1794,6 +2303,10 @@ export type PublicTaxonomy = {
      * Slug
      */
     slug: string;
+    /**
+     * 分类预设配色主题标识
+     */
+    color_theme?: CategoryColorTheme | null;
 };
 
 /**
@@ -1810,6 +2323,10 @@ export type PublicTaxonomyCount = {
      * Slug
      */
     slug: string;
+    /**
+     * 分类预设配色主题标识
+     */
+    color_theme?: CategoryColorTheme | null;
     /**
      * Post Count
      */
@@ -1981,6 +2498,34 @@ export type RequestLogRead = {
 };
 
 /**
+ * ResponseModel[AIModelsProbeResult]
+ */
+export type ResponseModelAiModelsProbeResult = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: AiModelsProbeResult;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
  * ResponseModel[ActionResult]
  */
 export type ResponseModelActionResult = {
@@ -2000,6 +2545,34 @@ export type ResponseModelActionResult = {
      * 响应业务数据
      */
     data: ActionResult;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[AdminAISettingRead]
+ */
+export type ResponseModelAdminAiSettingRead = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: AdminAiSettingRead;
     /**
      * Request Id
      *
@@ -2280,6 +2853,62 @@ export type ResponseModelBlogBatchResult = {
      * 响应业务数据
      */
     data: BlogBatchResult;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[BlogCoverAIOptionsRead]
+ */
+export type ResponseModelBlogCoverAiOptionsRead = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: BlogCoverAiOptionsRead;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[CoverGenerateResult]
+ */
+export type ResponseModelCoverGenerateResult = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: CoverGenerateResult;
     /**
      * Request Id
      *
@@ -2672,6 +3301,34 @@ export type ResponseModelPostRead = {
      * 响应业务数据
      */
     data: PostRead;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PublicHomePage]
+ */
+export type ResponseModelPublicHomePage = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PublicHomePage;
     /**
      * Request Id
      *
@@ -3714,6 +4371,10 @@ export type TaxonomyCreate = {
      * Slug
      */
     slug: string;
+    /**
+     * 分类预设配色主题标识（仅分类支持，标签须为空）
+     */
+    color_theme?: CategoryColorTheme | null;
 };
 
 /**
@@ -3769,6 +4430,10 @@ export type TaxonomyRead = {
      * Slug
      */
     slug: string;
+    /**
+     * 分类预设配色主题标识（仅分类支持，标签须为空）
+     */
+    color_theme?: CategoryColorTheme | null;
     /**
      * Revision
      */
@@ -3833,6 +4498,10 @@ export type TaxonomyUpdate = {
      * Slug
      */
     slug: string;
+    /**
+     * 分类预设配色主题标识（仅分类支持，标签须为空）
+     */
+    color_theme?: CategoryColorTheme | null;
     /**
      * Revision
      */
@@ -5986,6 +6655,81 @@ export type UpdateRegistrationSettingApiV1AdminSettingsRegistrationPatchResponse
 
 export type UpdateRegistrationSettingApiV1AdminSettingsRegistrationPatchResponse = UpdateRegistrationSettingApiV1AdminSettingsRegistrationPatchResponses[keyof UpdateRegistrationSettingApiV1AdminSettingsRegistrationPatchResponses];
 
+export type GetAiSettingApiV1AdminSettingsAiGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/ai';
+};
+
+export type GetAiSettingApiV1AdminSettingsAiGetErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type GetAiSettingApiV1AdminSettingsAiGetError = GetAiSettingApiV1AdminSettingsAiGetErrors[keyof GetAiSettingApiV1AdminSettingsAiGetErrors];
+
+export type GetAiSettingApiV1AdminSettingsAiGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelAdminAiSettingRead;
+};
+
+export type GetAiSettingApiV1AdminSettingsAiGetResponse = GetAiSettingApiV1AdminSettingsAiGetResponses[keyof GetAiSettingApiV1AdminSettingsAiGetResponses];
+
+export type UpdateAiSettingApiV1AdminSettingsAiPatchData = {
+    body: AiSettingPatchIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/ai';
+};
+
+export type UpdateAiSettingApiV1AdminSettingsAiPatchErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateAiSettingApiV1AdminSettingsAiPatchError = UpdateAiSettingApiV1AdminSettingsAiPatchErrors[keyof UpdateAiSettingApiV1AdminSettingsAiPatchErrors];
+
+export type UpdateAiSettingApiV1AdminSettingsAiPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelAdminAiSettingRead;
+};
+
+export type UpdateAiSettingApiV1AdminSettingsAiPatchResponse = UpdateAiSettingApiV1AdminSettingsAiPatchResponses[keyof UpdateAiSettingApiV1AdminSettingsAiPatchResponses];
+
+export type ProbeAiModelsApiV1AdminSettingsAiModelsPostData = {
+    body: AiModelsProbeIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/ai/models';
+};
+
+export type ProbeAiModelsApiV1AdminSettingsAiModelsPostErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type ProbeAiModelsApiV1AdminSettingsAiModelsPostError = ProbeAiModelsApiV1AdminSettingsAiModelsPostErrors[keyof ProbeAiModelsApiV1AdminSettingsAiModelsPostErrors];
+
+export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelAiModelsProbeResult;
+};
+
+export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponse = ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses[keyof ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses];
+
 export type ListPostsApiV1AdminBlogPostsGetData = {
     body?: never;
     path?: never;
@@ -6002,6 +6746,10 @@ export type ListPostsApiV1AdminBlogPostsGetData = {
          * Status
          */
         status?: PostStatus | null;
+        /**
+         * Post Type
+         */
+        post_type?: PostType | null;
         /**
          * Deleted
          */
@@ -6214,6 +6962,104 @@ export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses = {
 };
 
 export type SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponse = SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses[keyof SuggestPostSlugApiV1AdminBlogPostsSlugSuggestPostResponses];
+
+export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/cover/ai-options';
+};
+
+export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetError = GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetErrors[keyof GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetErrors];
+
+export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogCoverAiOptionsRead;
+};
+
+export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponse = GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses[keyof GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses];
+
+export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostData = {
+    body: CoverGenerateInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/cover/generate';
+};
+
+export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostError = GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors[keyof GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors];
+
+export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelCoverGenerateResult;
+};
+
+export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostResponse = GenerateBlogCoverApiV1AdminBlogCoverGeneratePostResponses[keyof GenerateBlogCoverApiV1AdminBlogCoverGeneratePostResponses];
 
 export type DeletePostsApiV1AdminBlogPostsDeleteBatchPostData = {
     body: PostBatch;
@@ -6533,6 +7379,60 @@ export type UpdatePostStatusApiV1AdminBlogPostsPostIdStatusPatchResponses = {
 };
 
 export type UpdatePostStatusApiV1AdminBlogPostsPostIdStatusPatchResponse = UpdatePostStatusApiV1AdminBlogPostsPostIdStatusPatchResponses[keyof UpdatePostStatusApiV1AdminBlogPostsPostIdStatusPatchResponses];
+
+export type UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchData = {
+    body: PostTypeUpdate;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/posts/{post_id}/type';
+};
+
+export type UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchError = UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchErrors[keyof UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchErrors];
+
+export type UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPostRead;
+};
+
+export type UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchResponse = UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchResponses[keyof UpdatePostTypeApiV1AdminBlogPostsPostIdTypePatchResponses];
 
 export type RestorePostApiV1AdminBlogPostsPostIdRestorePostData = {
     body: RevisionInput;
@@ -7203,6 +8103,46 @@ export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses = {
 };
 
 export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponse = DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses[keyof DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses];
+
+export type PublicHomeApiV1BlogHomeGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/blog/home';
+};
+
+export type PublicHomeApiV1BlogHomeGetErrors = {
+    /**
+     * 内容不存在或不可公开访问
+     */
+    404: unknown;
+    /**
+     * 查询参数无效
+     */
+    422: unknown;
+    /**
+     * 文章服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PublicHomeApiV1BlogHomeGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPublicHomePage;
+};
+
+export type PublicHomeApiV1BlogHomeGetResponse = PublicHomeApiV1BlogHomeGetResponses[keyof PublicHomeApiV1BlogHomeGetResponses];
 
 export type PublicPostsApiV1BlogPostsGetData = {
     body?: never;

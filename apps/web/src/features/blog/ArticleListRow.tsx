@@ -9,7 +9,7 @@ export function ArticleListRow({ post }: { post: PublicPostSummary }) {
   const categoryTheme = getCategoryTheme(post.category);
 
   return (
-    <article className="flex flex-col gap-4 border-b border-[var(--line)] py-6 first:pt-2 md:flex-row md:items-center md:gap-6">
+    <article className="flex flex-col gap-4 border-b border-[var(--line)] py-6 first:pt-2 md:flex-row md:items-start md:gap-6">
       <ReadingLink
         href={`/posts/${post.slug}`}
         aria-label={`阅读：${post.title}`}
@@ -47,13 +47,13 @@ export function ArticleListRow({ post }: { post: PublicPostSummary }) {
         <h2 className="mt-2 font-serif text-list-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
           <ReadingLink
             href={`/posts/${post.slug}`}
-            className="transition-colors duration-hover hover:text-[var(--brand)]"
+            className="line-clamp-2 transition-colors duration-hover hover:text-[var(--brand)]"
           >
             {post.title}
           </ReadingLink>
         </h2>
-        {post.summary && (
-          <p className="mt-2 line-clamp-2 text-ui text-[var(--text-sub)] [overflow-wrap:anywhere]">
+        {post.summary?.trim() && (
+          <p className="mt-2 line-clamp-2 text-summary text-[var(--text-sub)] [overflow-wrap:anywhere]">
             {post.summary}
           </p>
         )}

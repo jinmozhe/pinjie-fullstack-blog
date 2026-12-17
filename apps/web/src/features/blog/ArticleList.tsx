@@ -12,12 +12,16 @@ export function ArticleList({
   query,
   filtered = false,
   layout = "grid",
+  showPagination = true,
+  showDate = true,
 }: {
   data: PageResultPublicPostSummary;
   path: string;
   query?: string;
   filtered?: boolean;
   layout?: "grid" | "rows";
+  showPagination?: boolean;
+  showDate?: boolean;
 }) {
   return (
     <section aria-label="文章列表">
@@ -31,7 +35,7 @@ export function ArticleList({
         ) : (
           <div className="grid min-w-0 grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
             {data.items.map((post) => (
-              <ArticleCard key={post.slug} post={post} />
+              <ArticleCard key={post.slug} post={post} showDate={showDate} />
             ))}
           </div>
         )
@@ -60,12 +64,14 @@ export function ArticleList({
           )}
         </div>
       )}
-      <ArticlePagination
-        page={data.page}
-        totalPages={data.total_pages}
-        path={path}
-        query={query}
-      />
+      {showPagination && (
+        <ArticlePagination
+          page={data.page}
+          totalPages={data.total_pages}
+          path={path}
+          query={query}
+        />
+      )}
     </section>
   );
 }

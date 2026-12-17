@@ -80,7 +80,7 @@ export function ArticleCover({
   src?: string | null;
   thumbSrc?: string | null;
   title: string;
-  category?: { slug: string; name: string } | null;
+  category?: { slug: string; name: string; color_theme?: string | null } | null;
   variant?: "featured" | "card" | "thumb" | "related";
   priority?: boolean;
   className?: string;
@@ -89,7 +89,7 @@ export function ArticleCover({
     variant === "featured"
       ? "w-full aspect-[2.35/1] rounded-[14px] shadow-featured"
       : variant === "thumb"
-        ? "w-full md:w-[240px] aspect-[2.35/1] rounded-[10px]"
+        ? "w-full md:w-[280px] aspect-[2.35/1] rounded-[10px]"
         : variant === "related"
           ? "w-full aspect-[2.35/1] rounded-[10px]"
           : "w-full aspect-[2.35/1] rounded-none";
@@ -111,11 +111,17 @@ export function ArticleCover({
 
   const theme = getCategoryTheme(category);
   const shapeRadius =
-    theme.key === "biz"
+    theme.key === "terracotta"
       ? "rounded-full"
-      : theme.key === "life"
+      : theme.key === "jade_teal"
         ? "rounded-[8px_8px_22px_22px]"
-        : "rounded-[12px]";
+        : theme.key === "amber_ochre"
+          ? "rounded-[18px_6px_18px_6px]"
+          : theme.key === "moss_olive"
+            ? "rounded-[22px_22px_8px_8px]"
+            : theme.key === "rose_clay"
+              ? "rounded-[6px_18px_6px_18px]"
+              : "rounded-[12px]";
 
   return (
     <div

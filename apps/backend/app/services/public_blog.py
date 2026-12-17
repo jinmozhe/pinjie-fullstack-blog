@@ -8,11 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
-from app.db.models import Post
+from app.db.models import Category, Post
 from app.db.repositories.asset import AssetRepository
-from app.db.repositories.blog import BlogRepository, TaxonomyName
+from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
 from app.db.repositories.public_blog import PublicBlogRepository
 from app.domains.blog.public_schemas import (
+    PublicHomePage,
+    PublicHomeQuery,
     PublicPostPage,
     PublicPostQuery,
     PublicPostRead,
@@ -22,8 +24,16 @@ from app.domains.blog.public_schemas import (
     PublicTaxonomyPage,
 )
 from app.domains.blog.rules import render_markdown
+from app.domains.blog.schemas import CategoryColorTheme, PostType
 
 T = TypeVar("T")
+
+
+def _taxonomy_color_theme(row: TaxonomyModel) -> CategoryColorTheme | None:
+    """仅分类返回预设配色主题标识，标签恒返回空。"""
+    if isinstance(row, Category) and row.color_theme:
+        return CategoryColorTheme(row.color_theme)
+    return None
 
 
 class PublicBlogService:
@@ -42,16 +52,22 @@ class PublicBlogService:
             ) from exc
 
     async def _present(self, posts: list[Post]) -> list[PublicPostSummary]:
-        categories = await self._content.taxonomy("categories", [p.category_id for p in posts if p.category_id])
-        category_map = {row.id: PublicTaxonomy(name=row.name, slug=row.slug) for row in categories}
+        if not posts:
+            return []
+        categories = await self._content.taxonomy("categories", list({p.category_id for p in posts if p.category_id}))
+        category_map = {
+            row.id: PublicTaxonomy(name=row.name, slug=row.slug, color_theme=_taxonomy_color_theme(row))
+            for row in categories
+        }
         tags = await self._content.tags_for_posts([p.id for p in posts])
-        covers = await self._assets.get_many([p.cover_asset_id for p in posts if p.cover_asset_id])
+        covers = await self._assets.get_many(list({p.cover_asset_id for p in posts if p.cover_asset_id}))
         cover_map = {row.id: (row.url, row.thumb_url) for row in covers}
         return [
             PublicPostSummary(
                 title=post.title,
                 slug=post.slug,
                 summary=post.summary,
+                post_type=PostType(post.post_type),
                 category=category_map.get(post.category_id) if post.category_id else None,
                 tags=[PublicTaxonomy(name=tag.name, slug=tag.slug) for tag in tags.get(post.id, [])],
                 cover_url=cover_map[post.cover_asset_id][0]
@@ -77,6 +93,36 @@ class PublicBlogService:
 
         return await self._database(operation)
 
+    async def home(self, query: PublicHomeQuery) -> PublicHomePage:
+        """读取公开首页置顶大图、最新 2 篇推荐及普通类型最新文章分页。"""
+
+        async def operation() -> PublicHomePage:
+            pinned, recommended, latest, total = await self._repository.home_posts(
+                page=query.page, page_size=query.page_size
+            )
+            combined: list[Post] = []
+            if pinned is not None:
+                combined.append(pinned)
+            combined.extend(recommended)
+            combined.extend(latest)
+            presented = await self._present(combined)
+            cursor = 0
+            pinned_summary = presented[0] if pinned is not None else None
+            if pinned is not None:
+                cursor = 1
+            recommended_summaries = presented[cursor : cursor + len(recommended)]
+            cursor += len(recommended)
+            latest_summaries = presented[cursor:]
+            return PublicHomePage(
+                pinned=pinned_summary,
+                recommended=recommended_summaries,
+                latest=PublicPostPage.create(
+                    items=latest_summaries, total=total, page=query.page, page_size=query.page_size
+                ),
+            )
+
+        return await self._database(operation)
+
     async def get_post(self, slug: str) -> PublicPostRead:
         async def operation() -> PublicPostRead:
             post = await self._repository.get_post(slug)
@@ -94,7 +140,15 @@ class PublicBlogService:
         async def operation() -> PublicTaxonomyPage:
             rows, total = await self._repository.taxonomy(kind, page=page, page_size=page_size)
             return PublicTaxonomyPage.create(
-                items=[PublicTaxonomyCount(name=row.name, slug=row.slug, post_count=count) for row, count in rows],
+                items=[
+                    PublicTaxonomyCount(
+                        name=row.name,
+                        slug=row.slug,
+                        color_theme=_taxonomy_color_theme(row),
+                        post_count=count,
+                    )
+                    for row, count in rows
+                ],
                 total=total,
                 page=page,
                 page_size=page_size,
@@ -108,6 +162,11 @@ class PublicBlogService:
             if not rows:
                 raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="分类或标签不存在")
             row, count = rows[0]
-            return PublicTaxonomyCount(name=row.name, slug=row.slug, post_count=count)
+            return PublicTaxonomyCount(
+                name=row.name,
+                slug=row.slug,
+                color_theme=_taxonomy_color_theme(row),
+                post_count=count,
+            )
 
         return await self._database(operation)

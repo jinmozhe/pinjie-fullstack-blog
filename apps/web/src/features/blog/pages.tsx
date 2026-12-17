@@ -1,4 +1,9 @@
-import type { PublicPostSummary, TaxonomyKind } from "@pinjie/api-client";
+import type {
+  PublicHomePage,
+  PublicPostSummary,
+  PublicTaxonomyCount,
+  TaxonomyKind,
+} from "@pinjie/api-client";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -11,6 +16,7 @@ import { ArticleCover } from "./CoverImage";
 import {
   getBlogNavigation,
   getBlogSite,
+  getPublicHome,
   getPublicPost,
   getPublicPosts,
   getPublicTaxonomy,
@@ -44,8 +50,8 @@ export async function homeMetadata(
 ): Promise<Metadata> {
   const site = await getBlogSite();
   const page = requirePage(params);
-  const data = await getPublicPosts({ page });
-  if (page > 1 && page > data.total_pages) notFound();
+  const home = await getPublicHome({ page });
+  if (page > 1 && page > home.latest.total_pages) notFound();
   return {
     title: {
       absolute:
@@ -62,216 +68,316 @@ export async function homeMetadata(
   };
 }
 
+/** 首页热门标签区块，供置顶双栏与无置顶自适应布局复用。 */
+function HomeHotTagsSection({ tags }: { tags: PublicTaxonomyCount[] }) {
+  if (tags.length === 0) return null;
+  return (
+    <section aria-label="热门标签">
+      <div className="mb-3.5 flex items-center justify-between">
+        <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+          热门标签
+        </span>
+        <ReadingLink
+          href="/tags"
+          className="text-[13px] font-medium text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
+        >
+          全部标签
+        </ReadingLink>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {tags.slice(0, 12).map((tagItem) => (
+          <ReadingLink
+            key={tagItem.slug}
+            href={`/tags/${tagItem.slug}`}
+            className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
+          >
+            # {tagItem.name}
+          </ReadingLink>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** 首页推荐文章列表，严格展示后端返回的至多 2 篇推荐文章。 */
+function HomeRecommendedSection({ items }: { items: PublicPostSummary[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="近期推荐">
+      <div>
+        {items.map((item, idx) => {
+          const theme = getCategoryTheme(item.category);
+          return (
+            <article
+              key={item.slug}
+              className="flex gap-3.5 border-b border-[var(--line)] py-4 first:pt-0 last:border-b-0"
+            >
+              <span
+                aria-hidden="true"
+                className="font-serif text-[26px] font-bold leading-none text-[var(--index-blue)]"
+              >
+                0{idx + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                {item.category && (
+                  <ReadingLink
+                    href={`/categories/${item.category.slug}`}
+                    className="inline-block rounded-pill px-2.5 py-[3px] text-[12px] font-bold leading-none"
+                    style={{
+                      backgroundColor: theme.tint,
+                      color: theme.text,
+                    }}
+                  >
+                    {item.category.name}
+                  </ReadingLink>
+                )}
+                <h2 className="mt-2 font-serif text-[16px] font-bold leading-[1.5] text-[var(--text)] [overflow-wrap:anywhere]">
+                  <ReadingLink
+                    href={`/posts/${item.slug}`}
+                    className="transition-colors duration-hover hover:text-[var(--brand)]"
+                  >
+                    {item.title}
+                  </ReadingLink>
+                </h2>
+                <time
+                  dateTime={item.published_at}
+                  className="mt-1 block text-[13px] text-[var(--text-muted)]"
+                >
+                  {formatDateShort(item.published_at)}
+                </time>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** 首页纯视图渲染：严格按置顶、推荐、普通三种文章类型分栏，缺位不补位，第 1 页无分页条。 */
+export function HomeReadingContent({
+  page,
+  site,
+  home,
+  tags,
+}: {
+  page: number;
+  site: { title: string; description?: string | null };
+  home: PublicHomePage;
+  tags: PublicTaxonomyCount[];
+}) {
+  const isFirstPage = page === 1;
+  const pinned = isFirstPage ? (home.pinned ?? undefined) : undefined;
+  const recommended = isFirstPage ? (home.recommended ?? []) : [];
+  const latest = home.latest;
+  const hasAnyContent = Boolean(
+    pinned || recommended.length > 0 || latest.items.length > 0,
+  );
+
+  if (!isFirstPage) {
+    return (
+      <>
+        <header className="mb-8">
+          <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+            全部文章
+          </h1>
+          <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+        </header>
+        <ArticleList data={latest} path="/" layout="grid" />
+      </>
+    );
+  }
+
+  if (!hasAnyContent) {
+    return (
+      <>
+        <header className="mb-8">
+          <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+            {site.title}
+          </h1>
+          <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+          {site.description && (
+            <p className="mt-4 max-w-[720px] text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
+              {site.description}
+            </p>
+          )}
+        </header>
+        <ArticleList data={latest} path="/" layout="grid" showPagination={false} />
+      </>
+    );
+  }
+
+  if (pinned) {
+    return (
+      <>
+        <section
+          aria-label="置顶与推荐"
+          className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
+        >
+          {/* 左侧置顶大图 */}
+          <article className="min-w-0">
+            <ReadingLink
+              href={`/posts/${pinned.slug}`}
+              aria-label={`阅读：${pinned.title}`}
+              className="block"
+            >
+              <ArticleCover
+                src={pinned.cover_url}
+                thumbSrc={pinned.cover_thumb_url}
+                title={pinned.title}
+                category={pinned.category}
+                variant="featured"
+                priority
+              />
+            </ReadingLink>
+            <div className="mt-5 flex flex-wrap items-center gap-3 md:mt-6">
+              {pinned.category ? (
+                <ReadingLink
+                  href={`/categories/${pinned.category.slug}`}
+                  className="inline-block rounded-pill px-3 py-1 text-badge font-bold transition-opacity duration-hover hover:opacity-85"
+                  style={{
+                    backgroundColor: getCategoryTheme(pinned.category).tint,
+                    color: getCategoryTheme(pinned.category).text,
+                  }}
+                >
+                  置顶 · {pinned.category.name}
+                </ReadingLink>
+              ) : (
+                <span className="inline-block rounded-pill bg-[var(--brand-tint)] px-3 py-1 text-badge font-bold text-[var(--brand-deep)]">
+                  置顶
+                </span>
+              )}
+              <time
+                dateTime={pinned.published_at}
+                className="text-meta text-[var(--text-muted)]"
+              >
+                {formatDateShort(pinned.published_at)}
+              </time>
+            </div>
+            <h1 className="mt-3 font-serif text-home-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+              <ReadingLink
+                href={`/posts/${pinned.slug}`}
+                className="transition-colors duration-hover hover:text-[var(--brand)]"
+              >
+                {pinned.title}
+              </ReadingLink>
+            </h1>
+            {pinned.summary && (
+              <p className="mt-3 text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere] md:text-[16px]">
+                {pinned.summary}
+              </p>
+            )}
+          </article>
+
+          {/* 右侧栏：推荐文章 + 热门标签 */}
+          {(recommended.length > 0 || tags.length > 0) && (
+            <aside className="min-w-0 space-y-10">
+              <HomeRecommendedSection items={recommended} />
+              <HomeHotTagsSection tags={tags} />
+            </aside>
+          )}
+        </section>
+
+        {latest.items.length > 0 && (
+          <div className="mt-14 md:mt-16">
+            <div className="mb-6">
+              <h2 className="font-serif text-section font-bold text-[var(--text)]">
+                最新文章
+              </h2>
+              <div className="mt-1.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+            </div>
+            <ArticleList
+              data={latest}
+              path="/"
+              layout="grid"
+              showPagination={false}
+              showDate={false}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // 无置顶大图：严格按状态隐藏大图位，使用站点主标题保证单 h1，并自适应排布推荐、热门标签与普通最新文章。
+  return (
+    <>
+      <header className="mb-10">
+        <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
+          {site.title}
+        </h1>
+        <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+        {site.description && (
+          <p className="mt-4 max-w-[720px] text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
+            {site.description}
+          </p>
+        )}
+      </header>
+
+      {recommended.length > 0 ? (
+        <section
+          aria-label="推荐与标签"
+          className="mb-14 grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16 md:mb-16"
+        >
+          <div className="min-w-0">
+            <HomeRecommendedSection items={recommended} />
+          </div>
+          {tags.length > 0 && (
+            <aside className="min-w-0">
+              <HomeHotTagsSection tags={tags} />
+            </aside>
+          )}
+        </section>
+      ) : (
+        tags.length > 0 && (
+          <div className="mb-12">
+            <HomeHotTagsSection tags={tags} />
+          </div>
+        )
+      )}
+
+      {latest.items.length > 0 && (
+        <div>
+          <div className="mb-6">
+            <h2 className="font-serif text-section font-bold text-[var(--text)]">
+              最新文章
+            </h2>
+            <div className="mt-1.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
+          </div>
+          <ArticleList
+            data={latest}
+            path="/"
+            layout="grid"
+            showPagination={false}
+            showDate={false}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 export async function HomeReadingPage({
   searchParams,
 }: {
   searchParams: ReadingSearchParams;
 }) {
   const page = requirePage(searchParams);
-  const [site, data, navigation] = await Promise.all([
+  const [site, home, navigation] = await Promise.all([
     getBlogSite(),
-    getPublicPosts({ page }),
+    getPublicHome({ page }),
     getBlogNavigation(),
   ]);
-  if (page > 1 && page > data.total_pages) notFound();
-
-  const isFirstPage = page === 1;
-  const featured = isFirstPage ? data.items[0] : undefined;
-  const recommended = isFirstPage ? data.items.slice(1, 3) : [];
-  const latestItems = isFirstPage
-    ? data.items.length > 3
-      ? data.items.slice(3)
-      : data.items
-    : data.items;
+  if (page > 1 && page > home.latest.total_pages) notFound();
 
   return (
     <BlogShell activeRoute="home">
-      {isFirstPage && featured ? (
-        <>
-          <section
-            aria-label="精选与推荐"
-            className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
-          >
-            {/* 左侧精选大图 */}
-            <article className="min-w-0">
-              <ReadingLink
-                href={`/posts/${featured.slug}`}
-                aria-label={`阅读：${featured.title}`}
-                className="block"
-              >
-                <ArticleCover
-                  src={featured.cover_url}
-                  thumbSrc={featured.cover_thumb_url}
-                  title={featured.title}
-                  category={featured.category}
-                  variant="featured"
-                  priority
-                />
-              </ReadingLink>
-              <div className="mt-5 flex flex-wrap items-center gap-3 md:mt-6">
-                {featured.category && (
-                  <ReadingLink
-                    href={`/categories/${featured.category.slug}`}
-                    className="inline-block rounded-pill px-3 py-1 text-badge font-bold transition-opacity duration-hover hover:opacity-85"
-                    style={{
-                      backgroundColor: getCategoryTheme(featured.category).tint,
-                      color: getCategoryTheme(featured.category).text,
-                    }}
-                  >
-                    精选 · {featured.category.name}
-                  </ReadingLink>
-                )}
-                <time
-                  dateTime={featured.published_at}
-                  className="text-meta text-[var(--text-muted)]"
-                >
-                  {formatDateShort(featured.published_at)}
-                </time>
-              </div>
-              <h1 className="mt-3 font-serif text-home-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-                <ReadingLink
-                  href={`/posts/${featured.slug}`}
-                  className="transition-colors duration-hover hover:text-[var(--brand)]"
-                >
-                  {featured.title}
-                </ReadingLink>
-              </h1>
-              {featured.summary && (
-                <p className="mt-3 text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere] md:text-[16px]">
-                  {featured.summary}
-                </p>
-              )}
-              <div className="mt-4 flex items-center gap-2.5 text-[13px] text-[var(--text)]">
-                <span
-                  aria-hidden="true"
-                  className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--brand)] font-serif text-[13px] font-bold text-white"
-                >
-                  墨
-                </span>
-                <span className="font-bold">{site.name}</span>
-              </div>
-            </article>
-
-            {/* 右侧栏：近期推荐 + 热门标签 */}
-            <aside className="min-w-0 space-y-10">
-              {recommended.length > 0 && (
-                <section aria-label="近期推荐">
-                  <div className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-                    近期推荐
-                  </div>
-                  <div>
-                    {recommended.map((item, idx) => {
-                      const theme = getCategoryTheme(item.category);
-                      return (
-                        <article
-                          key={item.slug}
-                          className="flex gap-3.5 border-b border-[var(--line)] py-4 last:border-b-0"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="font-serif text-[26px] font-bold leading-none text-[var(--index-blue)]"
-                          >
-                            0{idx + 1}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            {item.category && (
-                              <ReadingLink
-                                href={`/categories/${item.category.slug}`}
-                                className="inline-block rounded-pill px-2.5 py-[3px] text-[12px] font-bold leading-none"
-                                style={{
-                                  backgroundColor: theme.tint,
-                                  color: theme.text,
-                                }}
-                              >
-                                {item.category.name}
-                              </ReadingLink>
-                            )}
-                            <h2 className="mt-2 font-serif text-[16px] font-bold leading-[1.5] text-[var(--text)] [overflow-wrap:anywhere]">
-                              <ReadingLink
-                                href={`/posts/${item.slug}`}
-                                className="transition-colors duration-hover hover:text-[var(--brand)]"
-                              >
-                                {item.title}
-                              </ReadingLink>
-                            </h2>
-                            <time
-                              dateTime={item.published_at}
-                              className="mt-1 block text-[13px] text-[var(--text-muted)]"
-                            >
-                              {formatDateShort(item.published_at)}
-                            </time>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {navigation.tags.length > 0 && (
-                <section aria-label="热门标签">
-                  <div className="mb-3.5 flex items-center justify-between">
-                    <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-                      热门标签
-                    </span>
-                    <ReadingLink
-                      href="/tags"
-                      className="text-[13px] font-medium text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
-                    >
-                      全部标签
-                    </ReadingLink>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {navigation.tags.slice(0, 12).map((tagItem) => (
-                      <ReadingLink
-                        key={tagItem.slug}
-                        href={`/tags/${tagItem.slug}`}
-                        className="inline-block rounded-pill bg-[var(--brand-tint)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--brand-deep)] transition-opacity duration-hover hover:opacity-85"
-                      >
-                        # {tagItem.name}
-                      </ReadingLink>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </aside>
-          </section>
-
-          <div className="mt-14 md:mt-16">
-            <div className="mb-6 flex items-end justify-between">
-              <div>
-                <h2 className="font-serif text-section font-bold text-[var(--text)]">
-                  最新文章
-                </h2>
-                <div className="mt-1.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
-              </div>
-              <span className="text-[13px] text-[var(--text-muted)]">
-                共 {data.total} 篇
-              </span>
-            </div>
-            <ArticleList
-              data={{ ...data, items: latestItems }}
-              path="/"
-              layout="grid"
-            />
-          </div>
-        </>
-      ) : (
-        <>
-          <header className="mb-8">
-            <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
-              {isFirstPage ? site.title : "全部文章"}
-            </h1>
-            <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
-            {isFirstPage && site.description && (
-              <p className="mt-4 max-w-[720px] text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
-                {site.description}
-              </p>
-            )}
-          </header>
-          <ArticleList data={data} path="/" layout="grid" />
-        </>
-      )}
+      <HomeReadingContent
+        page={page}
+        site={site}
+        home={home}
+        tags={navigation.tags}
+      />
     </BlogShell>
   );
 }

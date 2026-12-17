@@ -3,10 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ArticleCard } from "./ArticleCard";
+import { ArticleListRow } from "./ArticleListRow";
 import { ArticlePagination } from "./ArticlePagination";
 import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
 import { Navigation } from "./Navigation";
+import { HomeReadingContent } from "./pages";
 import { ReadingLink } from "./ReadingLink";
 import { formatPublished, listUrl, pageNumber, serializeJsonLd } from "./urls";
 
@@ -41,6 +43,81 @@ describe("公开阅读组件", () => {
     expect(container.querySelector("a a, a button")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("2026年9月11日")).toBeVisible();
+  });
+
+  it("hides the publish date when showDate is false", () => {
+    const { container } = render(
+      <ArticleCard
+        showDate={false}
+        post={{
+          title: "首页最新文章",
+          slug: "latest-article",
+          summary: "摘要",
+          category: { name: "分类", slug: "category" },
+          tags: [],
+          cover_url: null,
+          cover_thumb_url: null,
+          published_at: "2026-09-10T18:00:00Z",
+          updated_at: "2026-09-10T18:00:00Z",
+        }}
+      />,
+    );
+    expect(container.querySelector("time")).toBeNull();
+    expect(screen.queryByText("2026年9月11日")).toBeNull();
+  });
+
+  it("reserves fixed heights for title and summary even when summary is empty", () => {
+    const { container } = render(
+      <ArticleCard
+        post={{
+          title: "短标题",
+          slug: "short-title",
+          summary: "",
+          category: null,
+          tags: [],
+          cover_url: null,
+          cover_thumb_url: null,
+          published_at: "2026-09-10T18:00:00Z",
+          updated_at: "2026-09-10T18:00:00Z",
+        }}
+      />,
+    );
+    const heading = screen.getByRole("heading", { level: 2 });
+    const titleLink = screen.getByRole("link", { name: "短标题" });
+    expect(heading).toHaveClass("min-h-[3em]");
+    expect(titleLink).toHaveClass("line-clamp-2");
+    expect(container.querySelector("p")).toBeNull();
+    expect(container.querySelector(".min-h-\\[5\\.1em\\]")).not.toBeNull();
+  });
+
+  it("applies the explicit category color_theme to both category and tag badges", () => {
+    render(
+      <ArticleCard
+        post={{
+          title: "配色测试文章",
+          slug: "theme-article",
+          summary: "摘要内容",
+          category: {
+            name: "AI 与技术",
+            slug: "ai-tech",
+            color_theme: "amber_ochre",
+          },
+          tags: [{ name: "配色", slug: "palette" }],
+          cover_url: null,
+          cover_thumb_url: null,
+          published_at: "2026-09-10T18:00:00Z",
+          updated_at: "2026-09-10T18:00:00Z",
+        }}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "AI 与技术" })).toHaveStyle({
+      backgroundColor: "#F9F0DD",
+      color: "#7A4A16",
+    });
+    expect(screen.getByRole("link", { name: "配色" })).toHaveStyle({
+      backgroundColor: "#F9F0DD",
+      color: "#7A4A16",
+    });
   });
 
   it("uses thumbnail on cards and responsive picture source on featured covers", () => {
@@ -87,6 +164,33 @@ describe("公开阅读组件", () => {
       "/static/uploads/article/20261215/cover.webp",
     );
     expect(featuredImage).toHaveAttribute("loading", "eager");
+  });
+
+  it("aligns category list rows at top with a 280px 2.35:1 cover and clamped text", () => {
+    const { container } = render(
+      <ArticleListRow
+        post={{
+          title: "分类列表文章标题",
+          slug: "category-row-article",
+          summary: "分类列表摘要内容",
+          category: { name: "AI 与技术", slug: "ai-tech" },
+          tags: [],
+          cover_url: "/static/uploads/article/20261215/cover.webp",
+          cover_thumb_url: "/static/uploads/article/20261215/cover_thumb.webp",
+          published_at: "2026-09-10T18:00:00Z",
+          updated_at: "2026-09-10T18:00:00Z",
+        }}
+      />,
+    );
+    const article = container.querySelector("article");
+    const coverBox = container.querySelector(".aspect-\\[2\\.35\\/1\\]");
+    const titleLink = screen.getByRole("link", { name: "分类列表文章标题" });
+    const summary = screen.getByText("分类列表摘要内容");
+
+    expect(article).toHaveClass("md:items-start");
+    expect(coverBox).toHaveClass("md:w-[280px]");
+    expect(titleLink).toHaveClass("line-clamp-2");
+    expect(summary).toHaveClass("line-clamp-2", "text-summary");
   });
 
   it("retains all tags and the submitted search term", () => {
@@ -164,5 +268,79 @@ describe("阅读地址与安全元信息", () => {
   });
   it("uses the Shanghai calendar date", () => {
     expect(formatPublished("2026-09-10T18:00:00Z")).toBe("2026年9月11日");
+  });
+});
+
+describe("首页按文章类型分栏展示", () => {
+  const sample = (
+    slug: string,
+    title: string,
+    post_type: "normal" | "pinned" | "recommended",
+  ) => ({
+    title,
+    slug,
+    summary: `${title}摘要`,
+    post_type,
+    category: { name: "AI 与技术", slug: "ai-tech" },
+    tags: [],
+    cover_url: null,
+    cover_thumb_url: null,
+    published_at: "2026-12-16T08:00:00Z",
+    updated_at: "2026-12-16T08:00:00Z",
+  });
+
+  it("renders pinned featured post, recommended list and normal latest without pagination on page 1", () => {
+    render(
+      <HomeReadingContent
+        page={1}
+        site={{ title: "近墨者", description: "个人博客" }}
+        tags={[{ name: "Next.js", slug: "nextjs", post_count: 2 }]}
+        home={{
+          pinned: sample("top-post", "置顶头条", "pinned"),
+          recommended: [
+            sample("rec-1", "推荐一", "recommended"),
+            sample("rec-2", "推荐二", "recommended"),
+          ],
+          latest: {
+            items: [sample("normal-1", "普通最新文章", "normal")],
+            page: 1,
+            page_size: 9,
+            total: 25,
+            total_pages: 3,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "置顶头条" })).toBeVisible();
+    expect(screen.getByText("置顶 · AI 与技术")).toBeVisible();
+    expect(screen.getByRole("link", { name: "推荐一" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "推荐二" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "普通最新文章" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "下一页" })).toBeNull();
+  });
+
+  it("strictly hides pinned hero and recommended list when absent without fallback", () => {
+    render(
+      <HomeReadingContent
+        page={1}
+        site={{ title: "近墨者", description: "个人博客" }}
+        tags={[]}
+        home={{
+          pinned: null,
+          recommended: [],
+          latest: {
+            items: [sample("normal-only", "仅普通文章", "normal")],
+            page: 1,
+            page_size: 9,
+            total: 1,
+            total_pages: 1,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "近墨者" })).toBeVisible();
+    expect(screen.queryByLabelText("置顶与推荐")).toBeNull();
+    expect(screen.queryByLabelText("近期推荐")).toBeNull();
+    expect(screen.getByRole("link", { name: "仅普通文章" })).toBeVisible();
   });
 });

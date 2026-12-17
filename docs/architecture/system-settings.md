@@ -2,10 +2,11 @@
 
 ## 1. 范围
 
-系统设置提供跨业务可复用的运行时配置。第一阶段包含：
+系统设置提供跨业务可复用的运行时配置。当前包含：
 
 - `site`：Web 站点名称、LOGO、标题、关键词和描述。
 - `registration`：保留通用注册配置，博客产品策略固定禁止公开注册。
+- `ai`：第三方 OpenAI 兼容生图接口地址、加密保存的 API Key、生图模型、默认尺寸与画质、自动居中裁切开关、正文截取字数上限、4 套内置视觉风格预设与可编辑主提示词模板（密钥存储与网络边界见 [ADR 0017](../adr/0017-第三方AI接口密钥密文存储与生图服务边界决策.md)）。
 
 Admin 的 `Pinjie Console` 名称、登录页与控制台 LOGO 不读取站点设置。
 
@@ -23,13 +24,15 @@ Admin 的 `Pinjie Console` 名称、登录页与控制台 LOGO 不读取站点�
 | `created_at` | 带时区 | 创建时间 |
 | `updated_at` | 带时区 | 最近更新时间 |
 
-迁移固定创建 `site` 和 `registration` 两行。注册初始值为关闭。缺行、JSON 类型错误或 Schema 校验失败统一视为服务不可用，不在运行时补行或猜测默认值。
+迁移固定创建 `site`、`registration`（`20260828_01`）与 `ai`（`20261216_01`）三行。注册与 AI 生图初始值均为关闭。缺行、JSON 类型错误或 Schema 校验失败统一视为服务不可用，不在运行时补行或猜测默认值。
 
 ## 3. 强类型值
 
 `site` 值固定包含 `name`、`logo`、`title`、`keywords`、`description`。关键词按 NFC 归一、去空、保持顺序去重，最多 20 项，每项最多 64 个字符。LOGO 元数据只保存相对路径、服务端确认 MIME、大小和 SHA-256。
 
 `registration` 值只包含严格布尔值 `enabled`。博客产品策略优先，公开能力与后台读取均报告有效状态 false，管理员请求启用返回 403 REGISTRATION_CLOSED；旧数据无需迁移。管理员仍可按 revision 保存关闭状态，保留事务和审计。策略与服务端入口详见 [认证边界](authentication-authorization.md)。
+
+`ai` 值包含 `enabled`、`base_url`、`api_key_ciphertext`、`api_key_hint`、`image_model`、`image_size`、`image_quality`、`crop_to_cover_ratio`、`content_max_chars`、`style_preset`、`custom_style_prompt` 与 `prompt_template`。API Key 通过后端独立环境变量 `SETTINGS_ENCRYPTION_KEY` 以 Fernet 对称加密后落库，读取接口只返回 `api_key_configured` 与脱敏尾号，永不回传明文；审计只记录密钥更新或清除状态，请求错误采集将 `/api/v1/admin/settings/ai` 前缀纳入敏感路由屏蔽。
 
 ## 4. 接口
 
@@ -48,9 +51,11 @@ Admin 接口：
 GET/PATCH /api/v1/admin/settings/site
 PUT/DELETE /api/v1/admin/settings/site/logo
 GET/PATCH /api/v1/admin/settings/registration
+GET/PATCH /api/v1/admin/settings/ai
+POST /api/v1/admin/settings/ai/models
 ```
 
-每个端点分别声明 `settings:site:*` 或 `settings:registration:*` 权限。写操作还要求 Admin Session、准确 Origin、CSRF 和审计。PATCH 为局部合并，未提交字段保持不变；请求必须携带读取时获得的 revision。
+每个端点分别声明 `settings:site:*`、`settings:registration:*` 或 `settings:ai:*` 权限。写操作与上游探测还要求 Admin Session、准确 Origin、CSRF 和审计（写操作）。PATCH 为局部合并，未提交字段保持不变；请求必须携带读取时获得的 revision。
 
 ## 5. 配置媒体
 
@@ -69,7 +74,7 @@ GET/PATCH /api/v1/admin/settings/registration
 
 ## 6. Admin 与 Web
 
-Admin `/settings` 固定显示“站点设置”和“注册设置”两个 Tab。至少拥有一项读取权限才显示菜单；Tab、只读状态和写按钮按精确权限控制。revision 冲突保留当前草稿，由管理员明确加载最新配置。
+Admin `/settings` 显示“站点设置”、“注册设置”和“AI 接口设置”三个 Tab。至少拥有一项读取权限才显示菜单；Tab、只读状态和写按钮按精确权限控制。revision 冲突保留当前草稿，由管理员明确加载最新配置。清除已保存的第三方 API Key 同样通过 `StandardConfirmModal` 二次确认，确认后同步停用 AI 封面生成。
 
 移除站点 LOGO 必须先显示统一标准警告弹窗，说明移除影响和重新上传的恢复方式，取消不请求接口。确认固定打开弹窗时的 revision，提交期间禁止重复确认及关闭，并阻止同组保存或上传。失败保留 LOGO、站点草稿和确认框并显示错误；发生 revision 冲突后必须取消、加载最新配置并重新确认，不自动用新 revision 重试删除。成功后才更新预览并关闭弹窗，完整交互约束见 [Admin 工程实施标准](admin-engineering-standard.md)。
 
@@ -80,4 +85,4 @@ Web 的 `features/blog/data.ts` 在同一次服务端渲染中去重读取站点
 - 本地文件驱动只支持单实例，或所有实例共享同一可靠文件系统并具备跨实例写入协调。
 - PostgreSQL 与完整 `/app/storage` 卷必须在同一备份窗口备份和恢复。
 - 数据库回滚不会删除配置媒体。回滚到旧应用版本时必须恢复该版本所需环境和契约，不能只降数据库。
-- 新配置域先定义分组 Schema、权限、专用接口和固定 UI。只有经过独立 ADR 才能引入密钥存储、支付凭据、远程对象存储或动态表单。
+- 新配置域先定义分组 Schema、权限、专用接口和固定 UI。引入密钥存储、支付凭据、远程对象存储或动态表单须先通过独立 ADR（第三方 AI API Key 密文存储已由 [ADR 0017](../adr/0017-第三方AI接口密钥密文存储与生图服务边界决策.md) 确立）。

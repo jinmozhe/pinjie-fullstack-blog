@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 
 from app.api.dependencies import (
     AdminSystemSettingsServiceDependency,
+    AIImageServiceDependency,
     PublicSystemSettingsServiceDependency,
     require_admin_csrf,
     require_permission,
@@ -14,8 +15,12 @@ from app.domains.admin.permissions import PermissionCode
 from app.domains.system.schemas import SystemCapabilitiesRead
 
 from .schemas import (
+    AdminAISettingRead,
     AdminRegistrationSettingRead,
     AdminSiteSettingRead,
+    AIModelsProbeIn,
+    AIModelsProbeResult,
+    AISettingPatchIn,
     RegistrationSettingPatchIn,
     SiteProfileRead,
     SiteSettingPatchIn,
@@ -145,6 +150,58 @@ async def update_registration_setting(
         data=await service.update_registration(payload),
         request_id=current_request_id(),
         message="注册设置已保存",
+    )
+
+
+@admin_router.get(
+    "/ai",
+    response_model=ResponseModel[AdminAISettingRead],
+    dependencies=[Depends(require_permission(PermissionCode.SETTINGS_AI_READ))],
+    summary="获取第三方 AI 接口与生图设置",
+)
+async def get_ai_setting(
+    service: AdminSystemSettingsServiceDependency,
+    response: Response,
+) -> ResponseModel[AdminAISettingRead]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(data=await service.ai_for_admin(), request_id=current_request_id())
+
+
+@admin_router.patch(
+    "/ai",
+    response_model=ResponseModel[AdminAISettingRead],
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.SETTINGS_AI_UPDATE))],
+    summary="更新第三方 AI 接口与生图设置",
+)
+async def update_ai_setting(
+    payload: AISettingPatchIn,
+    service: AdminSystemSettingsServiceDependency,
+    response: Response,
+) -> ResponseModel[AdminAISettingRead]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(
+        data=await service.update_ai(payload),
+        request_id=current_request_id(),
+        message="AI 接口设置已保存",
+    )
+
+
+@admin_router.post(
+    "/ai/models",
+    response_model=ResponseModel[AIModelsProbeResult],
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.SETTINGS_AI_UPDATE))],
+    summary="测试第三方 AI 接口连通性并拉取可用模型列表",
+)
+async def probe_ai_models(
+    payload: AIModelsProbeIn,
+    service: AIImageServiceDependency,
+    response: Response,
+) -> ResponseModel[AIModelsProbeResult]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(
+        data=await service.probe_models(payload),
+        request_id=current_request_id(),
+        message="已获取上游模型列表",
     )
 
 

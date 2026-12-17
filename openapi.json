@@ -4086,6 +4086,171 @@
         }
       }
     },
+    "/api/v1/admin/settings/ai": {
+      "get": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "获取第三方 AI 接口与生图设置",
+        "operationId": "get_ai_setting_api_v1_admin_settings_ai_get",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AdminAISettingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "更新第三方 AI 接口与生图设置",
+        "operationId": "update_ai_setting_api_v1_admin_settings_ai_patch",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AISettingPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AdminAISettingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings/ai/models": {
+      "post": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "测试第三方 AI 接口连通性并拉取可用模型列表",
+        "operationId": "probe_ai_models_api_v1_admin_settings_ai_models_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIModelsProbeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AIModelsProbeResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/posts": {
       "get": {
         "tags": [
@@ -4131,6 +4296,22 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "name": "post_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Post Type"
             }
           },
           {
@@ -4464,6 +4645,150 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseModel_SlugSuggestion_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/cover/ai-options": {
+      "get": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "获取文章编辑器所需的 AI 封面生成选项与风格预设",
+        "operationId": "get_cover_ai_options_api_v1_admin_blog_cover_ai_options_get",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogCoverAIOptionsRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/cover/generate": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "结合文章内容与提示词模板调用第三方 AI 生成封面图并入库资产",
+        "operationId": "generate_blog_cover_api_v1_admin_blog_cover_generate_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverGenerateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_CoverGenerateResult_"
                 }
               }
             }
@@ -4941,6 +5266,93 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PostStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/posts/{post_id}/type": {
+      "patch": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "切换文章展示类型（普通、置顶、推荐）",
+        "operationId": "update_post_type_api_v1_admin_blog_posts__post_id__type_patch",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostTypeUpdate"
               }
             }
           }
@@ -6040,6 +6452,62 @@
         }
       }
     },
+    "/api/v1/blog/home": {
+      "get": {
+        "tags": [
+          "公开博客"
+        ],
+        "summary": "读取首页置顶大图、推荐文章与普通最新文章",
+        "operationId": "public_home_api_v1_blog_home_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 9,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PublicHomePage_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "内容不存在或不可公开访问"
+          },
+          "422": {
+            "description": "查询参数无效"
+          },
+          "503": {
+            "description": "文章服务暂时不可用"
+          }
+        }
+      }
+    },
     "/api/v1/blog/posts": {
       "get": {
         "tags": [
@@ -6417,6 +6885,319 @@
   },
   "components": {
     "schemas": {
+      "AIModelItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "模型唯一标识"
+          },
+          "owned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owned By",
+            "description": "上游返回的模型归属方"
+          },
+          "is_image_candidate": {
+            "type": "boolean",
+            "title": "Is Image Candidate",
+            "description": "是否命中常见生图模型命名特征"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "is_image_candidate"
+        ],
+        "title": "AIModelItemRead"
+      },
+      "AIModelsProbeIn": {
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url",
+            "description": "可选临时测试地址，不传则使用已保存地址"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key",
+            "description": "可选临时测试密钥，不传则使用已保存密钥"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AIModelsProbeIn"
+      },
+      "AIModelsProbeResult": {
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "title": "Base Url",
+            "description": "本次实际探测的上游接口地址"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/AIModelItemRead"
+            },
+            "type": "array",
+            "title": "Models",
+            "description": "按生图候选优先排序的可用模型列表"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_url",
+          "models"
+        ],
+        "title": "AIModelsProbeResult"
+      },
+      "AISettingPatchIn": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "description": "读取设置时获得的修订号"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "是否启用 AI 文章封面生成"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url",
+            "description": "第三方 OpenAI 兼容接口基础地址"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key",
+            "description": "新的第三方 API Key，不传或为空时不修改"
+          },
+          "clear_api_key": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clear Api Key",
+            "description": "是否清除已保存的 API Key"
+          },
+          "image_model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Model",
+            "description": "默认使用的生图模型标识"
+          },
+          "image_size": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Size",
+            "description": "默认生图尺寸"
+          },
+          "image_quality": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Quality",
+            "description": "默认生图画质档位"
+          },
+          "crop_to_cover_ratio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop To Cover Ratio",
+            "description": "原图非 2.35:1 时是否自动居中裁切为标准封面比例"
+          },
+          "content_max_chars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6000.0,
+                "minimum": 200.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Max Chars",
+            "description": "正文截取字数上限"
+          },
+          "style_preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "minimal_geometric",
+                  "warm_hand_drawn",
+                  "clean_tech_3d",
+                  "modern_ink",
+                  "custom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style Preset",
+            "description": "默认封面视觉风格预设"
+          },
+          "custom_style_prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Style Prompt",
+            "description": "自定义风格描述"
+          },
+          "prompt_template": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Template",
+            "description": "封面生图主提示词模板"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "AISettingPatchIn"
+      },
+      "AIStylePresetRead": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "minimal_geometric",
+              "warm_hand_drawn",
+              "clean_tech_3d",
+              "modern_ink",
+              "custom"
+            ],
+            "title": "Key",
+            "description": "风格预设唯一标识"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "风格名称"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "风格适用说明"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "description": "内置风格描述文案"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "description",
+          "prompt"
+        ],
+        "title": "AIStylePresetRead"
+      },
       "AccountDeleteIn": {
         "properties": {
           "current_password": {
@@ -6446,6 +7227,156 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ActionResult"
+      },
+      "AdminAISettingRead": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "是否启用 AI 文章封面生成"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url",
+            "description": "第三方 OpenAI 兼容接口基础地址"
+          },
+          "api_key_configured": {
+            "type": "boolean",
+            "title": "Api Key Configured",
+            "description": "是否已配置 API Key"
+          },
+          "api_key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key Hint",
+            "description": "脱敏后的 API Key 尾号提示"
+          },
+          "encryption_ready": {
+            "type": "boolean",
+            "title": "Encryption Ready",
+            "description": "后端密钥加密配置 SETTINGS_ENCRYPTION_KEY 是否已就绪"
+          },
+          "image_model": {
+            "type": "string",
+            "title": "Image Model",
+            "description": "默认使用的生图模型标识"
+          },
+          "image_size": {
+            "type": "string",
+            "title": "Image Size",
+            "description": "默认生图尺寸"
+          },
+          "image_quality": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "title": "Image Quality",
+            "description": "默认生图画质档位"
+          },
+          "crop_to_cover_ratio": {
+            "type": "boolean",
+            "title": "Crop To Cover Ratio",
+            "description": "原图非 2.35:1 时是否自动居中裁切为标准封面比例"
+          },
+          "content_max_chars": {
+            "type": "integer",
+            "title": "Content Max Chars",
+            "description": "文章正文清洗后的截取字数上限"
+          },
+          "style_preset": {
+            "type": "string",
+            "enum": [
+              "minimal_geometric",
+              "warm_hand_drawn",
+              "clean_tech_3d",
+              "modern_ink",
+              "custom"
+            ],
+            "title": "Style Preset",
+            "description": "默认封面视觉风格预设"
+          },
+          "custom_style_prompt": {
+            "type": "string",
+            "title": "Custom Style Prompt",
+            "description": "自定义风格描述"
+          },
+          "prompt_template": {
+            "type": "string",
+            "title": "Prompt Template",
+            "description": "封面生图主提示词模板"
+          },
+          "default_prompt_template": {
+            "type": "string",
+            "title": "Default Prompt Template",
+            "description": "系统内置默认封面生图主提示词模板"
+          },
+          "style_presets": {
+            "items": {
+              "$ref": "#/components/schemas/AIStylePresetRead"
+            },
+            "type": "array",
+            "title": "Style Presets",
+            "description": "内置视觉风格预设清单"
+          },
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "description": "当前设置修订号"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "最后修改管理员摘要"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "base_url",
+          "api_key_configured",
+          "api_key_hint",
+          "encryption_ready",
+          "image_model",
+          "image_size",
+          "image_quality",
+          "crop_to_cover_ratio",
+          "content_max_chars",
+          "style_preset",
+          "custom_style_prompt",
+          "prompt_template",
+          "default_prompt_template",
+          "style_presets",
+          "revision",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "AdminAISettingRead"
       },
       "AdminAuthSessionOut": {
         "properties": {
@@ -7487,6 +8418,99 @@
         ],
         "title": "BlogBatchResult"
       },
+      "BlogCoverAIOptionsRead": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "后台是否已开启 AI 封面生成"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "后台 AI 接口地址、密钥、加密配置与生图模型是否均已就绪"
+          },
+          "image_model": {
+            "type": "string",
+            "title": "Image Model",
+            "description": "当前生效的生图模型标识"
+          },
+          "image_size": {
+            "type": "string",
+            "title": "Image Size",
+            "description": "当前默认生图尺寸"
+          },
+          "image_quality": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "title": "Image Quality",
+            "description": "当前默认生图画质档位"
+          },
+          "crop_to_cover_ratio": {
+            "type": "boolean",
+            "title": "Crop To Cover Ratio",
+            "description": "当前默认是否自动居中裁切为 2.35:1"
+          },
+          "content_max_chars": {
+            "type": "integer",
+            "title": "Content Max Chars",
+            "description": "正文清洗截取字数上限"
+          },
+          "style_preset": {
+            "type": "string",
+            "enum": [
+              "minimal_geometric",
+              "warm_hand_drawn",
+              "clean_tech_3d",
+              "modern_ink",
+              "custom"
+            ],
+            "title": "Style Preset",
+            "description": "当前默认视觉风格预设"
+          },
+          "custom_style_prompt": {
+            "type": "string",
+            "title": "Custom Style Prompt",
+            "description": "当前保存的自定义风格描述"
+          },
+          "prompt_template": {
+            "type": "string",
+            "title": "Prompt Template",
+            "description": "当前生效的封面生图主提示词模板"
+          },
+          "style_presets": {
+            "items": {
+              "$ref": "#/components/schemas/AIStylePresetRead"
+            },
+            "type": "array",
+            "title": "Style Presets",
+            "description": "内置视觉风格预设清单"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "configured",
+          "image_model",
+          "image_size",
+          "image_quality",
+          "crop_to_cover_ratio",
+          "content_max_chars",
+          "style_preset",
+          "custom_style_prompt",
+          "prompt_template",
+          "style_presets"
+        ],
+        "title": "BlogCoverAIOptionsRead"
+      },
       "Body_update_site_logo_api_v1_admin_settings_site_logo_put": {
         "properties": {
           "file": {
@@ -7529,6 +8553,19 @@
         ],
         "title": "Body_upload_asset_api_v1_assets_upload_post"
       },
+      "CategoryColorTheme": {
+        "type": "string",
+        "enum": [
+          "ink_blue",
+          "terracotta",
+          "jade_teal",
+          "amber_ochre",
+          "moss_olive",
+          "rose_clay"
+        ],
+        "title": "CategoryColorTheme",
+        "description": "近墨者 6 套预设分类配色主题标识。"
+      },
       "ConfirmationAction": {
         "type": "string",
         "enum": [
@@ -7546,6 +8583,184 @@
           "assets:delete"
         ],
         "title": "ConfirmationAction"
+      },
+      "CoverGenerateInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "description": "文章标题"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Summary",
+            "description": "文章摘要",
+            "default": ""
+          },
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000,
+            "title": "Markdown",
+            "description": "文章 Markdown 正文",
+            "default": ""
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "文章所选分类 ID"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name",
+            "description": "可选分类名称，未传分类 ID 时作为补充"
+          },
+          "style_preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "minimal_geometric",
+                  "warm_hand_drawn",
+                  "clean_tech_3d",
+                  "modern_ink",
+                  "custom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style Preset",
+            "description": "可选单篇覆盖视觉风格预设"
+          },
+          "custom_style_prompt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Style Prompt",
+            "description": "可选单篇覆盖自定义风格描述"
+          },
+          "extra_instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Instruction",
+            "description": "可选单次额外画面补充要求"
+          },
+          "prompt_override": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Override",
+            "description": "可选直接覆盖的完整提示词"
+          },
+          "image_size": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Size",
+            "description": "可选单次覆盖生图尺寸"
+          },
+          "crop_to_cover_ratio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop To Cover Ratio",
+            "description": "可选单次覆盖 2.35:1 居中裁切开关"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "CoverGenerateInput"
+      },
+      "CoverGenerateResult": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetRead",
+            "description": "生成并落盘后的本站 article 场景资产"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "本次实际调用的生图模型标识"
+          },
+          "size": {
+            "type": "string",
+            "title": "Size",
+            "description": "本次请求上游使用的尺寸参数"
+          },
+          "cropped": {
+            "type": "boolean",
+            "title": "Cropped",
+            "description": "本次是否在入库前执行了 2.35:1 居中裁切"
+          },
+          "prompt_used": {
+            "type": "string",
+            "title": "Prompt Used",
+            "description": "本次实际发送给生图模型的完整提示词"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asset",
+          "model",
+          "size",
+          "cropped",
+          "prompt_used"
+        ],
+        "title": "CoverGenerateResult"
       },
       "DatabaseHealthRead": {
         "properties": {
@@ -8498,6 +9713,10 @@
             ],
             "title": "Cover Asset Id"
           },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
           "slug": {
             "type": "string",
             "maxLength": 120,
@@ -8538,6 +9757,10 @@
           "status": {
             "$ref": "#/components/schemas/PostStatus",
             "description": "当前状态代码"
+          },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
           },
           "category": {
             "anyOf": [
@@ -8699,6 +9922,10 @@
             "$ref": "#/components/schemas/PostStatus",
             "description": "当前状态代码"
           },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
           "category": {
             "anyOf": [
               {
@@ -8808,6 +10035,35 @@
         ],
         "title": "PostTarget"
       },
+      "PostType": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "pinned",
+          "recommended"
+        ],
+        "title": "PostType",
+        "description": "文章展示类型：普通、置顶、推荐。"
+      },
+      "PostTypeUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision"
+          },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "post_type"
+        ],
+        "title": "PostTypeUpdate"
+      },
       "PostUpdate": {
         "properties": {
           "title": {
@@ -8861,6 +10117,10 @@
             ],
             "title": "Cover Asset Id"
           },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
           "revision": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -8876,6 +10136,37 @@
         ],
         "title": "PostUpdate"
       },
+      "PublicHomePage": {
+        "properties": {
+          "pinned": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicPostSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommended": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPostSummary"
+            },
+            "type": "array",
+            "title": "Recommended"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/PageResult_PublicPostSummary_"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "latest"
+        ],
+        "title": "PublicHomePage",
+        "description": "公开首页聚合响应：最新 1 篇置顶、最新至多 2 篇推荐与普通最新文章分页。"
+      },
       "PublicPostRead": {
         "properties": {
           "title": {
@@ -8889,6 +10180,10 @@
           "summary": {
             "type": "string",
             "title": "Summary"
+          },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
           },
           "category": {
             "anyOf": [
@@ -8975,6 +10270,10 @@
             "type": "string",
             "title": "Summary"
           },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
           "category": {
             "anyOf": [
               {
@@ -9050,6 +10349,17 @@
           "slug": {
             "type": "string",
             "title": "Slug"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识"
           }
         },
         "additionalProperties": false,
@@ -9070,6 +10380,17 @@
           "slug": {
             "type": "string",
             "title": "Slug"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识"
           },
           "post_count": {
             "type": "integer",
@@ -9307,6 +10628,38 @@
         ],
         "title": "RequestLogRead"
       },
+      "ResponseModel_AIModelsProbeResult_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AIModelsProbeResult",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[AIModelsProbeResult]"
+      },
       "ResponseModel_ActionResult_": {
         "properties": {
           "code": {
@@ -9338,6 +10691,38 @@
           "request_id"
         ],
         "title": "ResponseModel[ActionResult]"
+      },
+      "ResponseModel_AdminAISettingRead_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AdminAISettingRead",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[AdminAISettingRead]"
       },
       "ResponseModel_AdminAuthSessionOut_": {
         "properties": {
@@ -9658,6 +11043,70 @@
           "request_id"
         ],
         "title": "ResponseModel[BlogBatchResult]"
+      },
+      "ResponseModel_BlogCoverAIOptionsRead_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BlogCoverAIOptionsRead",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[BlogCoverAIOptionsRead]"
+      },
+      "ResponseModel_CoverGenerateResult_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CoverGenerateResult",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[CoverGenerateResult]"
       },
       "ResponseModel_MarkdownPreview_": {
         "properties": {
@@ -10106,6 +11555,38 @@
           "request_id"
         ],
         "title": "ResponseModel[PostRead]"
+      },
+      "ResponseModel_PublicHomePage_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicHomePage",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PublicHomePage]"
       },
       "ResponseModel_PublicPostRead_": {
         "properties": {
@@ -11475,6 +12956,17 @@
             "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Slug"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
           }
         },
         "additionalProperties": false,
@@ -11562,6 +13054,17 @@
             "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Slug"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
           },
           "revision": {
             "type": "integer",
@@ -11663,6 +13166,17 @@
             "minLength": 1,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Slug"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
           },
           "revision": {
             "type": "integer",

@@ -8,12 +8,16 @@ from app.core.identifiers import new_uuid7
 from app.core.payload_sanitizer import is_sensitive_route
 from app.domains.blog.rules import publication_range, render_markdown, require_revision
 from app.domains.blog.schemas import (
+    CategoryColorTheme,
     PostBatch,
     PostCreate,
     PostListQuery,
     PostSlugSuggestInput,
     PostTarget,
+    PostType,
+    PostTypeUpdate,
     PostUpdate,
+    TaxonomyCreate,
     TaxonomySlugSuggestInput,
 )
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
@@ -140,3 +144,32 @@ def test_taxonomy_slug_avoids_hyphen_unless_present_in_source() -> None:
         PostSlugSuggestInput(title="   ")
     with pytest.raises(ValidationError):
         TaxonomySlugSuggestInput(name="   ")
+
+
+def test_category_color_theme_only_accepts_six_registered_presets() -> None:
+    assert [item.value for item in CategoryColorTheme] == [
+        "ink_blue",
+        "terracotta",
+        "jade_teal",
+        "amber_ochre",
+        "moss_olive",
+        "rose_clay",
+    ]
+    created = TaxonomyCreate(name="读书笔记", slug="reading", color_theme=CategoryColorTheme.AMBER_OCHRE)
+    assert created.color_theme is CategoryColorTheme.AMBER_OCHRE
+    with pytest.raises(ValidationError):
+        TaxonomyCreate(name="读书笔记", slug="reading", color_theme="neon_purple")  # type: ignore[arg-type]
+
+
+def test_post_type_defaults_to_normal_and_rejects_unknown_values() -> None:
+    assert [item.value for item in PostType] == ["normal", "pinned", "recommended"]
+    default_post = PostCreate(title="默认文章", markdown="正文", slug="default-post")
+    assert default_post.post_type is PostType.NORMAL
+    pinned_post = PostCreate(title="置顶文章", markdown="正文", slug="pinned-post", post_type=PostType.PINNED)
+    assert pinned_post.post_type is PostType.PINNED
+    filtered = PostListQuery(post_type=PostType.RECOMMENDED)
+    assert filtered.post_type is PostType.RECOMMENDED
+    updated = PostTypeUpdate(revision=2, post_type=PostType.RECOMMENDED)
+    assert updated.post_type is PostType.RECOMMENDED
+    with pytest.raises(ValidationError):
+        PostTypeUpdate(revision=1, post_type="featured")  # type: ignore[arg-type]

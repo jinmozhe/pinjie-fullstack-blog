@@ -23,6 +23,7 @@ from app.domains.admin.permissions import PERMISSION_CODES, PermissionCode
 from app.domains.assets.schemas import UploaderType
 from app.services.accounts import AdminAccountService, UserAccountService
 from app.services.admin_management import AdminManagementService
+from app.services.ai_images import AIImageService
 from app.services.assets import AssetService, AssetUploader
 from app.services.authentication import AdminAuthService, WebAuthService
 from app.services.blog import BlogService
@@ -500,6 +501,26 @@ PublicSystemSettingsServiceDependency = Annotated[SystemSettingsService, Depends
 AdminSystemSettingsServiceDependency = Annotated[SystemSettingsService, Depends(get_admin_system_settings_service)]
 
 
+def get_ai_image_service(
+    request: Request,
+    session: DatabaseSession,
+    current: Annotated[CurrentAdmin, Depends(get_current_admin)],
+) -> AIImageService:
+    resources = get_resources(request)
+    return AIImageService(
+        session=session,
+        session_factory=resources.session_factory,
+        settings=get_request_settings(request),
+        storage=get_storage_provider(request),
+        http_client=resources.http_client,
+        metadata=request_metadata(request),
+        actor_id=current.admin.id,
+    )
+
+
+AIImageServiceDependency = Annotated[AIImageService, Depends(get_ai_image_service)]
+
+
 def require_web_csrf(
     request: Request,
     current: Annotated[CurrentUser, Depends(get_current_user)],
@@ -557,6 +578,7 @@ __all__ = [
     "CurrentAdmin",
     "CurrentUser",
     "AdminAccountServiceDependency",
+    "AIImageServiceDependency",
     "AssetServiceDependency",
     "AssetUploaderDependency",
     "AdminAuthServiceDependency",

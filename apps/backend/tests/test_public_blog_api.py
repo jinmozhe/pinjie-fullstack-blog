@@ -8,7 +8,14 @@ from app.api.dependencies import get_public_blog_service
 from app.core.config import Settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
-from app.domains.blog.public_schemas import PublicPostPage, PublicPostRead
+from app.domains.blog.public_schemas import (
+    PublicHomePage,
+    PublicPostPage,
+    PublicPostRead,
+    PublicPostSummary,
+    PublicTaxonomy,
+)
+from app.domains.blog.schemas import CategoryColorTheme, PostType
 from app.main import create_app
 from app.services.public_blog import PublicBlogService
 
@@ -28,7 +35,7 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
         title="公开文章",
         slug="public-post",
         summary="摘要",
-        category=None,
+        category=PublicTaxonomy(name="读书笔记", slug="reading", color_theme=CategoryColorTheme.AMBER_OCHRE),
         tags=[],
         cover_url="/static/uploads/article/20261215/cover.webp",
         cover_thumb_url="/static/uploads/article/20261215/cover_thumb.webp",
@@ -42,6 +49,7 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
     assert response.headers["cache-control"] == "no-store"
     data = response.json()["data"]
     assert data["html"] == "<p>安全正文</p>"
+    assert data["category"]["color_theme"] == "amber_ochre"
     assert data["cover_thumb_url"] == "/static/uploads/article/20261215/cover_thumb.webp"
     assert not {"markdown", "revision", "deleted_at", "status", "cover_asset_id", "id"} & data.keys()
 
@@ -69,3 +77,60 @@ async def test_search_passes_trimmed_query_and_validates_bounds(public_app):
             response = await client.get("/api/v1/blog/posts", params=params)
             assert response.status_code == 422
             assert response.headers["cache-control"] == "no-store"
+
+
+async def test_public_home_returns_pinned_recommended_and_normal_latest(public_app):
+    app, service = public_app
+    now = datetime.now(UTC)
+    pinned = PublicPostSummary(
+        title="置顶文章",
+        slug="pinned-post",
+        summary="置顶摘要",
+        post_type=PostType.PINNED,
+        category=None,
+        tags=[],
+        cover_url=None,
+        published_at=now,
+        updated_at=now,
+    )
+    recommended = PublicPostSummary(
+        title="推荐文章",
+        slug="recommended-post",
+        summary="推荐摘要",
+        post_type=PostType.RECOMMENDED,
+        category=None,
+        tags=[],
+        cover_url=None,
+        published_at=now,
+        updated_at=now,
+    )
+    latest = PublicPostSummary(
+        title="普通最新文章",
+        slug="normal-post",
+        summary="普通摘要",
+        post_type=PostType.NORMAL,
+        category=None,
+        tags=[],
+        cover_url=None,
+        published_at=now,
+        updated_at=now,
+    )
+    service.home.return_value = PublicHomePage(
+        pinned=pinned,
+        recommended=[recommended],
+        latest=PublicPostPage.create(items=[latest], page=1, page_size=9, total=1),
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        response = await client.get("/api/v1/blog/home")
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert service.home.call_args.args[0].page_size == 9
+        data = response.json()["data"]
+        assert data["pinned"]["slug"] == "pinned-post"
+        assert data["pinned"]["post_type"] == "pinned"
+        assert [item["slug"] for item in data["recommended"]] == ["recommended-post"]
+        assert [item["slug"] for item in data["latest"]["items"]] == ["normal-post"]
+        for params in ({"page": 0}, {"page_size": 101}, {"post_type": "pinned"}):
+            bad = await client.get("/api/v1/blog/home", params=params)
+            assert bad.status_code == 422
+            assert bad.headers["cache-control"] == "no-store"

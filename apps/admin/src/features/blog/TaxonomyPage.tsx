@@ -1,3 +1,4 @@
+import type { ProColumns } from "@ant-design/pro-components";
 import type { TaxonomyCreate, TaxonomyImpact, TaxonomyRead } from "@pinjie/api-client";
 import { DeleteOutlined, EditOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { ProTable } from "@ant-design/pro-components";
@@ -11,10 +12,12 @@ import { canAccess, useCurrentAdmin } from "@/features/auth";
 import { blogApi, type TaxonomyKind } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
+import { CategoryThemePicker, CategoryThemePill, DEFAULT_CATEGORY_COLOR_THEME } from "./categoryThemes";
 import "./blog.css";
 
 export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
-  const label = kind === "categories" ? "分类" : "标签";
+  const isCategory = kind === "categories";
+  const label = isCategory ? "分类" : "标签";
   const current = useCurrentAdmin();
   const canRead = canAccess(current, `${kind}:read`);
   const canCreate = canAccess(current, `${kind}:create`);
@@ -33,9 +36,12 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["blog"] });
   const save = useMutation({
     mutationFn: async (values: TaxonomyCreate) => {
-      if (editing === "new") return blogApi.createTaxonomy(kind, values);
+      const payload: TaxonomyCreate = isCategory
+        ? { name: values.name, slug: values.slug, color_theme: values.color_theme ?? null }
+        : { name: values.name, slug: values.slug };
+      if (editing === "new") return blogApi.createTaxonomy(kind, payload);
       if (!editing) throw new Error("编辑目标不存在");
-      return blogApi.updateTaxonomy(kind, editing.id, { ...values, revision: editing.revision });
+      return blogApi.updateTaxonomy(kind, editing.id, { ...payload, revision: editing.revision });
     },
     onSuccess: async () => { setEditing(null); message.success(`${label}已保存`); await invalidate(); },
   });
@@ -74,6 +80,35 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
       slugLock.current = false;
     }
   };
+  const columns: ProColumns<TaxonomyRead>[] = [
+    { title: "名称", dataIndex: "name", ellipsis: true, onCell: () => ({ style: { minWidth: 120, maxWidth: 0 } }) },
+    { title: "标识", dataIndex: "slug", ellipsis: true, width: hasRows ? 240 : undefined, onCell: () => ({ style: { minWidth: 120, maxWidth: 240 } }) },
+    ...(isCategory
+      ? [{
+        title: "配色主题",
+        dataIndex: "color_theme",
+        width: 140,
+        onHeaderCell: () => ({ style: { whiteSpace: "nowrap" as const } }),
+        onCell: () => ({ style: { whiteSpace: "nowrap" as const } }),
+        render: (_: unknown, row: TaxonomyRead) => <CategoryThemePill value={row.color_theme} />,
+      }]
+      : []),
+    {
+      title: "操作",
+      width: "1%",
+      render: (_, row) => <Space className="table-actions" wrap={false}>
+        {canUpdate && <Button type="link" icon={<EditOutlined />} disabled={busy} onClick={() => {
+          save.reset();
+          suggestSlug.reset();
+          setEditing(row);
+          form.setFieldsValue(isCategory
+            ? { name: row.name, slug: row.slug, color_theme: row.color_theme ?? undefined }
+            : { name: row.name, slug: row.slug });
+        }}>编辑</Button>}
+        {canDelete && <Button type="link" danger icon={<DeleteOutlined />} disabled={busy} onClick={() => preview.mutate([row.id])}>删除</Button>}
+      </Space>,
+    },
+  ];
   if (!canRead) return <PageFrame title={`${label}管理`} description="维护文章的分类与标签。"><Alert type="warning" title="没有查看权限" /></PageFrame>;
   return <PageFrame title={`${label}管理`} description={`删除${label}会解除全部关联，包含回收站文章；文章本身会保留。`}>
     <QueryState loading={query.isLoading} error={query.isError ? errorMessage(query.error) : undefined} onRetry={() => void query.refetch()} />
@@ -85,17 +120,16 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
       tableLayout="auto"
       rowSelection={canDelete ? { selectedRowKeys: selected, onChange: (keys) => setSelected(keys.map(String)), getCheckboxProps: () => ({ disabled: busy }) } : false}
       tableAlertOptionRender={() => <Button danger icon={<DeleteOutlined />} disabled={busy} onClick={() => preview.mutate([...selected])}>批量删除</Button>}
-      toolBarRender={() => [canCreate && <Button key="create" type="primary" icon={<PlusOutlined />} disabled={busy} onClick={() => { save.reset(); suggestSlug.reset(); form.resetFields(); setEditing("new"); }}>新建{label}</Button>]}
-      columns={[
-        { title: "名称", dataIndex: "name", ellipsis: true, onCell: () => ({ style: { minWidth: 120, maxWidth: 0 } }) },
-        { title: "标识", dataIndex: "slug", ellipsis: true, width: hasRows ? 240 : undefined, onCell: () => ({ style: { minWidth: 120, maxWidth: 240 } }) },
-        { title: "操作", width: "1%", render: (_, row) => <Space className="table-actions" wrap={false}>
-          {canUpdate && <Button type="link" icon={<EditOutlined />} disabled={busy} onClick={() => { save.reset(); suggestSlug.reset(); setEditing(row); form.setFieldsValue({ name: row.name, slug: row.slug }); }}>编辑</Button>}
-          {canDelete && <Button type="link" danger icon={<DeleteOutlined />} disabled={busy} onClick={() => preview.mutate([row.id])}>删除</Button>}
-        </Space> },
-      ]}
+      toolBarRender={() => [canCreate && <Button key="create" type="primary" icon={<PlusOutlined />} disabled={busy} onClick={() => {
+        save.reset();
+        suggestSlug.reset();
+        form.resetFields();
+        if (isCategory) form.setFieldValue("color_theme", DEFAULT_CATEGORY_COLOR_THEME);
+        setEditing("new");
+      }}>新建{label}</Button>]}
+      columns={columns}
     />}
-    <Modal open={Boolean(editing)} title={`${editing === "new" ? "新建" : "编辑"}${label}`} okText="保存" cancelText="取消" confirmLoading={save.isPending}
+    <Modal open={Boolean(editing)} width={isCategory ? 560 : 520} title={`${editing === "new" ? "新建" : "编辑"}${label}`} okText="保存" cancelText="取消" confirmLoading={save.isPending}
       okButtonProps={{ disabled: modalBusy }}
       closable={!modalBusy} maskClosable={!modalBusy} keyboard={!modalBusy} cancelButtonProps={{ disabled: modalBusy }}
       onCancel={() => { if (!submitting.current && !slugLock.current) setEditing(null); }} onOk={() => void submit()}>
@@ -109,6 +143,15 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
             addonAfter={<Button type="link" size="small" className="blog-slug-generate-btn" icon={<ThunderboltOutlined />} loading={suggestSlug.isPending} disabled={modalBusy} onClick={() => void generateSlug()}>自动生成</Button>}
           />
         </Form.Item>
+        {isCategory && (
+          <Form.Item
+            name="color_theme"
+            label="配色主题"
+            extra="固定提供 6 套遵循“近墨者”配色规范的主题色，同步用于公开站分类胶囊、文章卡片标签与无图封面；未指定时按默认规则回退。"
+          >
+            <CategoryThemePicker disabled={modalBusy} />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
     <StandardConfirmModal open={Boolean(impact)} title={`删除${label}`} loading={remove.isPending} onCancel={() => setImpact(null)}

@@ -53,6 +53,7 @@ class BlogRepository:
         page_size: int,
         deleted: bool,
         status: str | None,
+        post_type: str | None = None,
         category_id: uuid.UUID | None,
         tag_id: uuid.UUID | None,
         published_from: datetime | None,
@@ -61,6 +62,8 @@ class BlogRepository:
         filters: list[ColumnElement[bool]] = [Post.deleted_at.is_not(None) if deleted else Post.deleted_at.is_(None)]
         if status:
             filters.append(Post.status == status)
+        if post_type:
+            filters.append(Post.post_type == post_type)
         if category_id:
             filters.append(Post.category_id == category_id)
         if tag_id:

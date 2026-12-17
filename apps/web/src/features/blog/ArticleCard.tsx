@@ -5,7 +5,13 @@ import { ReadingLink } from "./ReadingLink";
 import { getCategoryTheme } from "./theme";
 import { formatPublished } from "./urls";
 
-export function ArticleCard({ post }: { post: PublicPostSummary }) {
+export function ArticleCard({
+  post,
+  showDate = true,
+}: {
+  post: PublicPostSummary;
+  showDate?: boolean;
+}) {
   const categoryTheme = getCategoryTheme(post.category);
 
   return (
@@ -36,45 +42,51 @@ export function ArticleCard({ post }: { post: PublicPostSummary }) {
             {post.category.name}
           </ReadingLink>
         )}
-        <h2 className="mt-2.5 font-serif text-card-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+        <h2 className="mt-2.5 min-h-[3em] w-full font-serif text-card-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
           <ReadingLink
             href={`/posts/${post.slug}`}
-            className="transition-colors duration-hover hover:text-[var(--brand)]"
+            className="line-clamp-2 transition-colors duration-hover hover:text-[var(--brand)]"
           >
             {post.title}
           </ReadingLink>
         </h2>
-        {post.summary && (
-          <p className="mt-2 line-clamp-3 text-summary text-[var(--text-sub)] [overflow-wrap:anywhere]">
-            {post.summary}
-          </p>
-        )}
-        <div className="mt-auto w-full space-y-3 pt-4">
-          {post.tags.length > 0 && (
-            <ul aria-label="文章标签" className="flex flex-wrap gap-1.5">
-              {post.tags.slice(0, 3).map((tag) => (
-                <li key={tag.slug} className="min-w-0 max-w-full">
-                  <ReadingLink
-                    href={`/tags/${tag.slug}`}
-                    className="inline-block rounded-pill px-2.5 py-1 text-badge font-medium transition-opacity duration-hover hover:opacity-85 [overflow-wrap:anywhere]"
-                    style={{
-                      backgroundColor: categoryTheme.tint,
-                      color: categoryTheme.text,
-                    }}
-                  >
-                    {tag.name}
-                  </ReadingLink>
-                </li>
-              ))}
-            </ul>
+        <div className="mt-2 min-h-[5.1em] w-full text-summary text-[var(--text-sub)]">
+          {post.summary?.trim() && (
+            <p className="line-clamp-3 [overflow-wrap:anywhere]">
+              {post.summary}
+            </p>
           )}
-          <time
-            dateTime={post.published_at}
-            className="block text-meta text-[var(--text-muted)]"
-          >
-            {formatPublished(post.published_at)}
-          </time>
         </div>
+        {(post.tags.length > 0 || showDate) && (
+          <div className="mt-auto w-full space-y-3 pt-4">
+            {post.tags.length > 0 && (
+              <ul aria-label="文章标签" className="flex flex-wrap gap-1.5">
+                {post.tags.slice(0, 3).map((tag) => (
+                  <li key={tag.slug} className="min-w-0 max-w-full">
+                    <ReadingLink
+                      href={`/tags/${tag.slug}`}
+                      className="inline-block rounded-pill px-2.5 py-1 text-badge font-medium transition-opacity duration-hover hover:opacity-85 [overflow-wrap:anywhere]"
+                      style={{
+                        backgroundColor: categoryTheme.tint,
+                        color: categoryTheme.text,
+                      }}
+                    >
+                      {tag.name}
+                    </ReadingLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showDate && (
+              <time
+                dateTime={post.published_at}
+                className="block text-meta text-[var(--text-muted)]"
+              >
+                {formatPublished(post.published_at)}
+              </time>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

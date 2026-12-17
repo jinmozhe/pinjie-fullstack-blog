@@ -1,5 +1,5 @@
 import type { AdminRead } from "@pinjie/api-client";
-import { LogoutOutlined, SettingOutlined } from "@ant-design/icons";
+import { GlobalOutlined, LogoutOutlined, SettingOutlined } from "@ant-design/icons";
 import { history, Link } from "@umijs/max";
 import {
   QueryClient,
@@ -86,6 +86,22 @@ export async function getInitialState(): Promise<AdminInitialState> {
     }
     return { settings, bootstrapError: errorMessage(error) };
   }
+}
+
+/** 解析管理端右上角“访问前台”的目标链接，优先使用显式环境变量配置。 */
+function resolveWebSiteUrl(): string {
+  const configured = (process.env.VITE_WEB_URL ?? "").trim();
+  if (/^https?:\/\//i.test(configured)) return configured;
+  if (typeof window !== "undefined") {
+    const { protocol, hostname } = window.location;
+    if (hostname === "127.0.0.1" || hostname === "localhost") {
+      return `${protocol}//${hostname}:3000/`;
+    }
+    if (hostname.startsWith("admin.")) {
+      return `${protocol}//${hostname.slice("admin.".length)}/`;
+    }
+  }
+  return "/";
 }
 
 function AccountMenu({ admin }: { admin: AdminRead }) {
@@ -186,7 +202,19 @@ export const layout = ({ initialState }: { initialState?: unknown }) => {
             ) : null,
         }
       : undefined,
-    actionsRender: () => [],
+    actionsRender: () => [
+      <a
+        key="visit-web"
+        className="header-site-link"
+        href={resolveWebSiteUrl()}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="在新标签页打开博客前台"
+      >
+        <GlobalOutlined />
+        <span>访问前台</span>
+      </a>,
+    ],
     footerRender: () => (
       <footer className="admin-footer">Pinjie Console · 品界网络科技</footer>
     ),

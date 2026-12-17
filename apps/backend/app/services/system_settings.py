@@ -16,12 +16,19 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.core.product import PUBLIC_REGISTRATION_ALLOWED
 from app.core.request_metadata import RequestMetadata
+from app.core.security import encrypt_secret, mask_api_key
 from app.db.models import SystemSetting
 from app.db.repositories import SystemSettingRepository
+from app.domains.settings.ai_defaults import AI_STYLE_PRESETS, DEFAULT_AI_COVER_PROMPT_TEMPLATE
 from app.domains.settings.schemas import (
+    AdminAISettingRead,
     AdminRegistrationSettingRead,
     AdminSiteSettingRead,
     AdminSummaryRead,
+    AISettingPatchIn,
+    AISettingValue,
+    AIStylePresetRead,
+    BlogCoverAIOptionsRead,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
     SiteLogoRead,
@@ -64,6 +71,28 @@ class SystemSettingsService:
     async def registration_for_admin(self) -> AdminRegistrationSettingRead:
         setting, value = await self._read("registration", RegistrationSettingValue)
         return await self._admin_registration(setting, value)
+
+    async def ai_for_admin(self) -> AdminAISettingRead:
+        setting, value = await self._read("ai", AISettingValue)
+        return await self._admin_ai(setting, value)
+
+    async def blog_cover_ai_options(self) -> BlogCoverAIOptionsRead:
+        _, value = await self._read("ai", AISettingValue)
+        encryption_ready = bool(self._settings.settings_encryption_key)
+        configured = bool(value.base_url and value.api_key_ciphertext and value.image_model and encryption_ready)
+        return BlogCoverAIOptionsRead(
+            enabled=value.enabled,
+            configured=configured,
+            image_model=value.image_model,
+            image_size=value.image_size,
+            image_quality=value.image_quality,
+            crop_to_cover_ratio=value.crop_to_cover_ratio,
+            content_max_chars=value.content_max_chars,
+            style_preset=value.style_preset,
+            custom_style_prompt=value.custom_style_prompt,
+            prompt_template=value.prompt_template,
+            style_presets=self._style_preset_reads(),
+        )
 
     async def site_profile(self) -> SiteProfileRead:
         setting, value = await self._read("site", SiteSettingValue)
@@ -114,6 +143,65 @@ class SystemSettingsService:
             return await self._admin_registration(setting, value)
 
         return await self._audit("settings.registration.update", "system_setting", changed_fields, operation)
+
+    async def update_ai(self, payload: AISettingPatchIn) -> AdminAISettingRead:
+        actor_id = self._require_actor()
+        changed_fields: dict[str, object] = {}
+
+        async def operation() -> AdminAISettingRead:
+            setting, current = await self._read("ai", AISettingValue, for_update=True)
+            self._check_revision(setting, payload.revision)
+            updates = payload.model_dump(exclude_unset=True, exclude={"revision", "api_key", "clear_api_key"})
+            merged_data = {**current.model_dump(mode="python"), **updates}
+
+            if payload.clear_api_key:
+                if current.api_key_ciphertext is not None or current.api_key_hint is not None:
+                    changed_fields["api_key"] = "cleared"
+                merged_data["api_key_ciphertext"] = None
+                merged_data["api_key_hint"] = None
+            elif payload.api_key is not None:
+                master_key = self._settings.settings_encryption_key
+                if not master_key:
+                    raise AppException(
+                        status_code=503,
+                        code=ErrorCode.CONFIGURATION_ERROR,
+                        message="后端尚未配置 SETTINGS_ENCRYPTION_KEY，无法加密保存 API Key",
+                    )
+                try:
+                    merged_data["api_key_ciphertext"] = encrypt_secret(payload.api_key, master_key)
+                except ValueError as exc:
+                    raise AppException(
+                        status_code=503,
+                        code=ErrorCode.CONFIGURATION_ERROR,
+                        message="后端 SETTINGS_ENCRYPTION_KEY 配置无效，无法加密保存 API Key",
+                    ) from exc
+                merged_data["api_key_hint"] = mask_api_key(payload.api_key)
+                changed_fields["api_key"] = "updated"
+
+            merged = AISettingValue.model_validate(merged_data)
+            if merged.enabled:
+                if not self._settings.settings_encryption_key:
+                    raise AppException(
+                        status_code=503,
+                        code=ErrorCode.CONFIGURATION_ERROR,
+                        message="后端尚未配置 SETTINGS_ENCRYPTION_KEY，无法启用 AI 生图功能",
+                    )
+                if not merged.base_url or not merged.api_key_ciphertext or not merged.image_model:
+                    raise AppException(
+                        status_code=422,
+                        code=ErrorCode.VALIDATION_ERROR,
+                        message="启用 AI 封面生成前，请先填写接口地址、API Key 和生图模型",
+                    )
+
+            for field, new_value in updates.items():
+                old_value = getattr(current, field)
+                if old_value != new_value:
+                    changed_fields[field] = {"old": old_value, "new": new_value}
+
+            self._apply(setting, merged, actor_id)
+            return await self._admin_ai(setting, merged)
+
+        return await self._audit("settings.ai.update", "system_setting", changed_fields, operation)
 
     async def upload_site_logo(self, source: BinaryIO, *, revision: int) -> AdminSiteSettingRead:
         actor_id = self._require_actor()
@@ -200,7 +288,10 @@ class SystemSettingsService:
             ) from exc
 
     def _apply(
-        self, setting: SystemSetting, value: SiteSettingValue | RegistrationSettingValue, actor_id: uuid.UUID
+        self,
+        setting: SystemSetting,
+        value: SiteSettingValue | RegistrationSettingValue | AISettingValue,
+        actor_id: uuid.UUID,
     ) -> None:
         setting.setting_value = value.model_dump(mode="json")
         setting.revision += 1
@@ -245,6 +336,40 @@ class SystemSettingsService:
     ) -> AdminRegistrationSettingRead:
         return AdminRegistrationSettingRead(
             enabled=PUBLIC_REGISTRATION_ALLOWED and value.enabled,
+            revision=setting.revision,
+            updated_at=setting.updated_at,
+            updated_by=await self._admin_summary(setting.updated_by_id),
+        )
+
+    @staticmethod
+    def _style_preset_reads() -> list[AIStylePresetRead]:
+        return [
+            AIStylePresetRead(
+                key=preset.key,
+                label=preset.label,
+                description=preset.description,
+                prompt=preset.prompt,
+            )
+            for preset in AI_STYLE_PRESETS
+        ]
+
+    async def _admin_ai(self, setting: SystemSetting, value: AISettingValue) -> AdminAISettingRead:
+        return AdminAISettingRead(
+            enabled=value.enabled,
+            base_url=value.base_url,
+            api_key_configured=bool(value.api_key_ciphertext),
+            api_key_hint=value.api_key_hint,
+            encryption_ready=bool(self._settings.settings_encryption_key),
+            image_model=value.image_model,
+            image_size=value.image_size,
+            image_quality=value.image_quality,
+            crop_to_cover_ratio=value.crop_to_cover_ratio,
+            content_max_chars=value.content_max_chars,
+            style_preset=value.style_preset,
+            custom_style_prompt=value.custom_style_prompt,
+            prompt_template=value.prompt_template,
+            default_prompt_template=DEFAULT_AI_COVER_PROMPT_TEMPLATE,
+            style_presets=self._style_preset_reads(),
             revision=setting.revision,
             updated_at=setting.updated_at,
             updated_by=await self._admin_summary(setting.updated_by_id),
