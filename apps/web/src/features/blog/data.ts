@@ -1,5 +1,6 @@
 import {
   getSiteProfileApiV1SystemSiteProfileGet,
+  publicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGet,
   publicHomeApiV1BlogHomeGet,
   publicPostsApiV1BlogPostsGet,
   publicPostApiV1BlogPostsSlugGet,
@@ -67,6 +68,27 @@ export function getPublicHome(query?: PublicHomeApiV1BlogHomeGetData["query"]) {
   return fetchHomePage(query?.page ?? 1, HOME_LATEST_PAGE_SIZE);
 }
 
+export const getCategoryCrossRecommendations = cache(
+  async (categorySlug: string, limit = 6) => {
+    if (
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categorySlug) ||
+      categorySlug.length > 120
+    ) {
+      notFound();
+    }
+    const result =
+      await publicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGet(
+        {
+          client: serverClient(),
+          path: { slug: categorySlug },
+          query: { limit },
+        },
+      );
+    if (!result.data) missingOrFailure(result.response?.status ?? 503);
+    return result.data.data;
+  },
+);
+
 const fetchPostPage = cache(
   async (
     page: number,
@@ -109,24 +131,34 @@ export const getPublicTaxonomy = cache(
   },
 );
 
-export async function getTaxonomyPage(kind: TaxonomyKind, page: number) {
+export async function getTaxonomyPage(
+  kind: TaxonomyKind,
+  page: number,
+  includeEmpty = false,
+) {
   const result = await publicTaxonomiesApiV1BlogTaxonomyKindGet({
     client: serverClient(),
     path: { kind },
-    query: { page, page_size: 100 },
+    query: {
+      page,
+      page_size: 100,
+      ...(includeEmpty ? { include_empty: true } : {}),
+    },
     throwOnError: true,
   });
   return result.data.data;
 }
 
-const getAllTaxonomy = cache(async (kind: TaxonomyKind) => {
-  const first = await getTaxonomyPage(kind, 1);
-  const items: PublicTaxonomyCount[] = [...first.items];
-  for (let page = 2; page <= first.total_pages; page += 1) {
-    items.push(...(await getTaxonomyPage(kind, page)).items);
-  }
-  return items;
-});
+const getAllTaxonomy = cache(
+  async (kind: TaxonomyKind, includeEmpty = false) => {
+    const first = await getTaxonomyPage(kind, 1, includeEmpty);
+    const items: PublicTaxonomyCount[] = [...first.items];
+    for (let page = 2; page <= first.total_pages; page += 1) {
+      items.push(...(await getTaxonomyPage(kind, page, includeEmpty)).items);
+    }
+    return items;
+  },
+);
 
 export const getCategoryRelatedTags = cache(async (categorySlug: string) => {
   if (
@@ -146,8 +178,8 @@ export const getCategoryRelatedTags = cache(async (categorySlug: string) => {
 
 export const getBlogNavigation = cache(async () => {
   const [categories, tags] = await Promise.all([
-    getAllTaxonomy("categories"),
-    getAllTaxonomy("tags"),
+    getAllTaxonomy("categories", true),
+    getAllTaxonomy("tags", false),
   ]);
   return { categories, tags };
 });

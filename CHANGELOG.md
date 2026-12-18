@@ -2,6 +2,8 @@
 
 ## 博客未发布
 
+- 调整公开站顶部导航、分类页右侧栏与文章详情页右侧“同类文章”全栈能力：Backend 公开接口 `GET /api/v1/blog/taxonomy/{kind}` 为 `kind=categories` 新增可选参数 `include_empty`（默认 `false`，`tags` 传 `true` 返回 422），放宽 `PublicTaxonomyCount.post_count >= 0` 并按 `sort_order ASC, name ASC, id ASC` 返回含 0 篇公开文章的后台分类；`GET /api/v1/blog/taxonomy/categories/{slug}` 对存在但暂无公开文章的分类返回 200 与 `post_count=0`（标签及站点地图维持仅包含有公开文章条目的语义）；新增 `GET /api/v1/blog/taxonomy/categories/{slug}/recommendations` 跨栏推荐只读接口（默认 6 篇，排除当前分类，优先普通长尾与共享标签跨分类文章，按分类 slug 与北京时间 ISO 周数做确定性按周轮换）；`GET /api/v1/blog/posts/{slug}` 新增轻量 `sidebar_posts`（至多 6 篇，严格排除当前文、上下篇与相关阅读，同分类优先且不区分置顶/推荐/普通，按当前文章 slug 固定哈希排序）；同步导出 `openapi.json` 并重新生成 `@pinjie/api-client`；Web 桌面端顶部导航移除 4 个分类截断并采用弹性防溢出换行，空分类页展示专用空态提示；分类页右侧栏升级为“文章分类”（过滤 0 篇并高亮当前项）、“相关标签”与“跨栏推荐”（6 篇每项左侧独立竖线 + 14px 柔和标题）；文章详情页右侧目录与“同类文章”（无分类回退“更多文章”）共用单层吸顶容器，长目录内部独立滚动。
+
 - 优化文章详情页相邻文章、相关阅读与右侧目录吸顶体验：Backend 公开文章详情接口 `GET /api/v1/blog/posts/{slug}` 新增 `prev_post`、`next_post`（同分类按发布时间紧邻上下篇，无分类文章回退全站）与 `related_posts`（全库按共同标签数优先、同分类补齐、全站最新兜底且优先排除相邻文章，不足 3 篇时再补回，至多 3 篇），并批量装配关联元数据；同步更新 `openapi.json` 与 `@pinjie/api-client`；Web 文章详情页移除多余的最新 20 篇拉取与前端计算逻辑，直接消费详情接口字段，同时修复右侧目录栏因 Grid `items-start` 导致的吸顶失效问题并优化长目录内部滚动与锚点跳转高亮对齐。
 
 - 优化分类页相关标签与全部标签页分页：Backend 公开接口 `GET /api/v1/blog/taxonomy/tags` 新增可选 `category` 查询参数，按指定分类聚合公开未删除文章关联的标签并按本分类文章数倒序、排序值升序、名称升序返回（分类列表传 `category` 返回 422）；同步更新 `openapi.json` 与 `@pinjie/api-client`；Web 分类页右侧改为展示当前分类相关标签（至多 12 个，无关联标签时隐藏）；Web `/tags` 路由接入 `searchParams`、动态 Metadata/canonical 与越界 404，分页路径改为 `/tags` 使翻页停留在 `/tags?page=N`。

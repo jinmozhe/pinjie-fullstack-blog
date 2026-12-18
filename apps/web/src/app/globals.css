@@ -138,6 +138,8 @@
   html {
     font-size: 100%;
     color-scheme: light;
+    /* 移动端顶部导航固定吸顶（64px），为键盘焦点与页内锚点预留顶部安全缓冲，避免内容被遮挡 */
+    scroll-padding-top: 5rem;
   }
 
   body {
@@ -182,6 +184,10 @@
       --text-section-title: 1.5rem;
       --text-prose-h2: 1.625rem;
       --text-prose-h3: 1.25rem;
+    }
+
+    html {
+      scroll-padding-top: 0;
     }
   }
 
@@ -233,7 +239,17 @@
     font-family: var(--font-serif);
     font-weight: 700;
     line-height: 1.4;
-    scroll-margin-top: 2rem;
+    scroll-margin-top: 5rem;
+  }
+
+  @media (min-width: 768px) {
+    .article-prose h2,
+    .article-prose h3,
+    .article-prose h4,
+    .article-prose h5,
+    .article-prose h6 {
+      scroll-margin-top: 2rem;
+    }
   }
 
   .article-prose h2 {

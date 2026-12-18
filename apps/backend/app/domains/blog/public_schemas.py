@@ -16,7 +16,7 @@ class PublicTaxonomy(BlogInput):
 
 
 class PublicTaxonomyCount(PublicTaxonomy):
-    post_count: int = Field(ge=1)
+    post_count: int = Field(ge=0)
 
 
 class PublicPostSummary(BlogInput):
@@ -50,6 +50,10 @@ class PublicPostRead(PublicPostSummary):
     related_posts: list[PublicPostSummary] = Field(
         default_factory=list,
         description="按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）",
+    )
+    sidebar_posts: list[PublicPostNeighbor] = Field(
+        default_factory=list,
+        description="文章详情页右侧目录下方展示的同类文章（至多 6 篇，严格排除当前文、上下篇与相关阅读，同分类优先且按当前文章固定哈希稳定排序）",
     )
 
 

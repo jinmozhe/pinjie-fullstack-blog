@@ -2,9 +2,12 @@
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import cast
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, literal, or_, select
+from sqlalchemy import String, and_, case, func, literal, or_, select
+from sqlalchemy import cast as sa_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 from sqlalchemy.sql.elements import ColumnElement
@@ -12,9 +15,18 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.db.models import Category, Post, PostTag, Tag
 from app.db.repositories.blog import TaxonomyModel, TaxonomyName
 
+SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
+
 
 def public_post_predicates() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     return Post.status == "public", Post.deleted_at.is_(None)
+
+
+def weekly_rotation_seed(category_slug: str, *, now: datetime | None = None) -> str:
+    """生成基于北京时间 ISO 周数的确定性轮换种子，确保同分类一周内稳定、跨周自动换新。"""
+    current = (now or datetime.now(SHANGHAI_TZ)).astimezone(SHANGHAI_TZ)
+    iso = current.isocalendar()
+    return f"{category_slug}:{iso.year}-W{iso.week:02d}:"
 
 
 class PublicBlogRepository:
@@ -166,6 +178,59 @@ class PublicBlogRepository:
         )
         return list(rows)
 
+    async def sidebar_posts(
+        self,
+        post: Post,
+        *,
+        limit: int = 6,
+        exclude_ids: Sequence[uuid.UUID] = (),
+    ) -> list[Post]:
+        """查询详情页右侧同类文章：严格排除当前文与本页已展示文章，同分类优先且不区分文章类型，按当前文章 slug 固定哈希排序。"""
+        if limit <= 0:
+            return []
+        excluded = tuple(dict.fromkeys((post.id, *exclude_ids)))
+        tag_ids = list(await self._session.scalars(select(PostTag.tag_id).where(PostTag.post_id == post.id)))
+        statement = (
+            select(Post).options(defer(Post.markdown)).where(*public_post_predicates(), Post.id.notin_(excluded))
+        )
+        if tag_ids:
+            tag_overlap = (
+                select(
+                    PostTag.post_id.label("post_id"),
+                    func.count(PostTag.tag_id).label("shared_tags"),
+                )
+                .where(PostTag.tag_id.in_(tag_ids))
+                .group_by(PostTag.post_id)
+                .subquery()
+            )
+            statement = statement.outerjoin(tag_overlap, tag_overlap.c.post_id == Post.id)
+            shared_tags_expr: ColumnElement[int] = func.coalesce(tag_overlap.c.shared_tags, 0)
+        else:
+            shared_tags_expr = literal(0)
+
+        if post.category_id is not None:
+            same_category_expr: ColumnElement[int] = case((Post.category_id == post.category_id, 1), else_=0)
+            fallback_shared_tags_expr: ColumnElement[int] = case(
+                (Post.category_id == post.category_id, 0),
+                else_=shared_tags_expr,
+            )
+        else:
+            same_category_expr = literal(0)
+            fallback_shared_tags_expr = shared_tags_expr
+
+        seed_prefix = f"{post.slug}:"
+        stable_hash_expr = func.md5(func.concat(literal(seed_prefix), sa_cast(Post.id, String)))
+
+        rows = await self._session.scalars(
+            statement.order_by(
+                same_category_expr.desc(),
+                fallback_shared_tags_expr.desc(),
+                stable_hash_expr.asc(),
+                Post.id.asc(),
+            ).limit(limit)
+        )
+        return list(rows)
+
     async def taxonomy(
         self,
         kind: TaxonomyName,
@@ -174,6 +239,7 @@ class PublicBlogRepository:
         page_size: int,
         slug: str | None = None,
         category_slug: str | None = None,
+        include_empty: bool = False,
     ) -> tuple[list[tuple[TaxonomyModel, int]], int]:
         model = Category if kind == "categories" else Tag
         if kind == "categories":
@@ -197,7 +263,12 @@ class PublicBlogRepository:
                 .where(*public_post_predicates())
                 .group_by(PostTag.tag_id)
             ).subquery()
-        statement = select(model, counts.c.post_count).join(counts, model.id == counts.c.taxonomy_id)
+        if kind == "categories" and include_empty:
+            statement = select(model, func.coalesce(counts.c.post_count, 0).label("post_count")).outerjoin(
+                counts, model.id == counts.c.taxonomy_id
+            )
+        else:
+            statement = select(model, counts.c.post_count).join(counts, model.id == counts.c.taxonomy_id)
         if slug is not None:
             statement = statement.where(model.slug == slug)
         total = int((await self._session.scalars(select(func.count()).select_from(statement.subquery()))).one())
@@ -208,3 +279,60 @@ class PublicBlogRepository:
         )
         rows = await self._session.execute(ordered.offset((page - 1) * page_size).limit(page_size))
         return [(cast(TaxonomyModel, row[0]), int(row[1])) for row in rows], total
+
+    async def get_category_by_slug(self, slug: str) -> Category | None:
+        return (await self._session.scalars(select(Category).where(Category.slug == slug))).one_or_none()
+
+    async def cross_category_recommendations(
+        self,
+        category: Category,
+        *,
+        limit: int = 6,
+        now: datetime | None = None,
+    ) -> list[Post]:
+        """按周确定性轮换查询跨栏推荐：排除当前分类，优先普通文章、共同标签跨分类文章与有分类归属文章。"""
+        if limit <= 0:
+            return []
+        category_tag_ids = list(
+            await self._session.scalars(
+                select(PostTag.tag_id)
+                .distinct()
+                .join(Post, Post.id == PostTag.post_id)
+                .where(*public_post_predicates(), Post.category_id == category.id)
+            )
+        )
+        statement = (
+            select(Post)
+            .options(defer(Post.markdown))
+            .where(*public_post_predicates(), Post.category_id.is_distinct_from(category.id))
+        )
+        if category_tag_ids:
+            tag_overlap = (
+                select(
+                    PostTag.post_id.label("post_id"),
+                    func.count(PostTag.tag_id).label("shared_tags"),
+                )
+                .where(PostTag.tag_id.in_(category_tag_ids))
+                .group_by(PostTag.post_id)
+                .subquery()
+            )
+            statement = statement.outerjoin(tag_overlap, tag_overlap.c.post_id == Post.id)
+            shared_tags_expr: ColumnElement[int] = func.coalesce(tag_overlap.c.shared_tags, 0)
+        else:
+            shared_tags_expr = literal(0)
+
+        is_home_highlighted_expr: ColumnElement[int] = case((Post.post_type == "normal", 0), else_=1)
+        has_other_category_expr: ColumnElement[int] = case((Post.category_id.is_not(None), 1), else_=0)
+        seed_prefix = weekly_rotation_seed(category.slug, now=now)
+        rotation_hash_expr = func.md5(func.concat(literal(seed_prefix), sa_cast(Post.id, String)))
+
+        rows = await self._session.scalars(
+            statement.order_by(
+                is_home_highlighted_expr.asc(),
+                shared_tags_expr.desc(),
+                has_other_category_expr.desc(),
+                rotation_hash_expr.asc(),
+                Post.id.asc(),
+            ).limit(limit)
+        )
+        return list(rows)

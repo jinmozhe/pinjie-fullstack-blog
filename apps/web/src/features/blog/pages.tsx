@@ -17,6 +17,7 @@ import { ArticleCover } from "./CoverImage";
 import {
   getBlogNavigation,
   getBlogSite,
+  getCategoryCrossRecommendations,
   getCategoryRelatedTags,
   getPublicHome,
   getPublicPost,
@@ -80,6 +81,59 @@ export function selectHomeTags(tags: PublicTaxonomyCount[]): {
     return { items: featured, isFeaturedMode: true };
   }
   return { items: tags.slice(0, 12), isFeaturedMode: false };
+}
+
+/** 分类页右侧文章分类区块：仅展示有公开文章的分类，保留当前分类高亮以维持稳定位置。 */
+export function CategorySidebarCategoriesSection({
+  categories,
+  currentSlug,
+}: {
+  categories: PublicTaxonomyCount[];
+  currentSlug: string;
+}) {
+  const visibleCategories = categories.filter((item) => item.post_count > 0);
+  if (visibleCategories.length === 0) return null;
+  return (
+    <section aria-label="文章分类">
+      <div className="mb-3 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+        文章分类
+      </div>
+      <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+        {visibleCategories.map((item) => {
+          const theme = getCategoryTheme(item);
+          const active = item.slug === currentSlug;
+          return (
+            <ReadingLink
+              key={item.slug}
+              href={`/categories/${item.slug}`}
+              aria-current={active ? "page" : undefined}
+              className={
+                active
+                  ? "flex min-h-11 items-center gap-2.5 py-3 text-[15px] font-bold text-[var(--brand)] transition-colors duration-hover"
+                  : "flex min-h-11 items-center gap-2.5 py-3 text-[15px] text-[var(--text)] transition-colors duration-hover hover:text-[var(--brand)]"
+              }
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: theme.graphic }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+              <span
+                className={
+                  active
+                    ? "text-[13px] font-medium text-[var(--brand)]"
+                    : "text-[13px] text-[var(--text-muted)]"
+                }
+              >
+                {item.post_count} 篇
+              </span>
+            </ReadingLink>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 /** 分类页右侧相关标签区块：仅展示当前分类下关联的标签，无关联标签时隐藏。 */
@@ -147,6 +201,69 @@ function HomeHotTagsSection({ tags }: { tags: PublicTaxonomyCount[] }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** 分类页右侧跨栏推荐：每条标题左侧独立竖线 + 14px 紧凑柔和标题（最多两行），悬停联动变主色。 */
+export function CategoryCrossRecommendationsSection({
+  items,
+}: {
+  items: PublicPostSummary[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="跨栏推荐">
+      <div className="mb-3 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+        跨栏推荐
+      </div>
+      <ul className="m-0 list-none space-y-2 p-0">
+        {items.map((item) => (
+          <li key={item.slug}>
+            <ReadingLink
+              href={`/posts/${item.slug}`}
+              title={item.title}
+              className="group block py-0.5"
+            >
+              <h2 className="min-w-0 border-l-2 border-[var(--index-blue)] pl-2.5 text-[14px] font-medium leading-[1.4] text-[var(--text-sub)] transition-colors duration-hover [overflow-wrap:anywhere] group-hover:border-[var(--brand)] group-hover:text-[var(--brand)] group-focus-visible:border-[var(--brand)] group-focus-visible:text-[var(--brand)]">
+                <span className="line-clamp-2">{item.title}</span>
+              </h2>
+            </ReadingLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 分类页右侧栏容器：移动端（< 768px）整体隐藏，平板及以上按既有布局展示。 */
+export function CategorySidebar({
+  categories,
+  currentSlug,
+  relatedTags,
+  crossRecommendations,
+}: {
+  categories: PublicTaxonomyCount[];
+  currentSlug: string;
+  relatedTags: PublicTaxonomyCount[];
+  crossRecommendations: PublicPostSummary[];
+}) {
+  const hasSidebar =
+    categories.some((item) => item.post_count > 0) ||
+    relatedTags.length > 0 ||
+    crossRecommendations.length > 0;
+  if (!hasSidebar) return null;
+  return (
+    <aside
+      aria-label="分类侧栏"
+      className="hidden min-w-0 space-y-10 md:block"
+    >
+      <CategorySidebarCategoriesSection
+        categories={categories}
+        currentSlug={currentSlug}
+      />
+      <CategoryRelatedTagsSection tags={relatedTags} />
+      <CategoryCrossRecommendationsSection items={crossRecommendations} />
+    </aside>
   );
 }
 
@@ -468,25 +585,36 @@ export async function TaxonomyReadingPage({
 }) {
   const page = requirePage(searchParams);
   const filters = kind === "categories" ? { category: slug } : { tag: slug };
-  const [taxonomy, data, navigation, relatedTags] = await Promise.all([
-    getPublicTaxonomy(kind, slug),
-    getPublicPosts({ page, ...filters }),
-    getBlogNavigation(),
-    kind === "categories"
-      ? getCategoryRelatedTags(slug)
-      : Promise.resolve<PublicTaxonomyCount[]>([]),
-  ]);
+  const [taxonomy, data, navigation, relatedTags, crossRecommendations] =
+    await Promise.all([
+      getPublicTaxonomy(kind, slug),
+      getPublicPosts({ page, ...filters }),
+      getBlogNavigation(),
+      kind === "categories"
+        ? getCategoryRelatedTags(slug)
+        : Promise.resolve<PublicTaxonomyCount[]>([]),
+      kind === "categories"
+        ? getCategoryCrossRecommendations(slug, 6)
+        : Promise.resolve<PublicPostSummary[]>([]),
+    ]);
   if (page > 1 && page > data.total_pages) notFound();
 
   if (kind === "categories") {
     const categoryTheme = getCategoryTheme(taxonomy);
-    const otherCategories = navigation.categories.filter(
-      (item) => item.slug !== slug,
-    );
+    const hasSidebar =
+      navigation.categories.some((item) => item.post_count > 0) ||
+      relatedTags.length > 0 ||
+      crossRecommendations.length > 0;
 
     return (
       <BlogShell category={slug}>
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16">
+        <div
+          className={
+            hasSidebar
+              ? "grid grid-cols-1 items-start md:gap-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
+              : "grid grid-cols-1 items-start"
+          }
+        >
           <div className="min-w-0">
             <header className="mb-8">
               <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
@@ -497,7 +625,9 @@ export async function TaxonomyReadingPage({
                 style={{ backgroundColor: categoryTheme.graphic }}
               />
               <p className="mt-4 text-[15px] text-[var(--text-sub)]">
-                共 {taxonomy.post_count} 篇公开文章，按首次发布时间倒序排列。
+                {taxonomy.post_count > 0
+                  ? `共 ${taxonomy.post_count} 篇公开文章，按首次发布时间倒序排列。`
+                  : "共 0 篇公开文章，暂未发布内容。"}
               </p>
             </header>
             <ArticleList
@@ -505,44 +635,18 @@ export async function TaxonomyReadingPage({
               path={`/categories/${slug}`}
               filtered
               layout="rows"
+              emptyTitle="该分类下暂无公开文章"
+              emptyDescription="新的内容发布后会展示在这里，可以先浏览全部文章。"
+              emptyActionLabel="浏览全部文章"
             />
           </div>
 
-          <aside className="min-w-0 space-y-10">
-            {otherCategories.length > 0 && (
-              <section aria-label="其他分类">
-                <div className="mb-3 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-                  其他分类
-                </div>
-                <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-                  {otherCategories.map((item) => {
-                    const theme = getCategoryTheme(item);
-                    return (
-                      <ReadingLink
-                        key={item.slug}
-                        href={`/categories/${item.slug}`}
-                        className="flex min-h-11 items-center gap-2.5 py-3 text-[15px] text-[var(--text)] transition-colors duration-hover hover:text-[var(--brand)]"
-                      >
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: theme.graphic }}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {item.name}
-                        </span>
-                        <span className="text-[13px] text-[var(--text-muted)]">
-                          {item.post_count} 篇
-                        </span>
-                      </ReadingLink>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            <CategoryRelatedTagsSection tags={relatedTags} />
-          </aside>
+          <CategorySidebar
+            categories={navigation.categories}
+            currentSlug={slug}
+            relatedTags={relatedTags}
+            crossRecommendations={crossRecommendations}
+          />
         </div>
       </BlogShell>
     );
@@ -851,6 +955,40 @@ export function ArticleAdjacentNav({
   );
 }
 
+/** 文章详情页右侧目录下方同类文章：每项左侧独立竖线 + 14px 紧凑柔和标题（最多两行），无分类回退“更多文章”。 */
+export function ArticleSidebarPostsSection({
+  posts,
+  hasCategory,
+}: {
+  posts: PublicPostNeighbor[];
+  hasCategory: boolean;
+}) {
+  if (posts.length === 0) return null;
+  const heading = hasCategory ? "同类文章" : "更多文章";
+  return (
+    <section aria-label={heading} className="px-1">
+      <div className="mb-3 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+        {heading}
+      </div>
+      <ul className="m-0 list-none space-y-2 p-0">
+        {posts.map((item) => (
+          <li key={item.slug}>
+            <ReadingLink
+              href={`/posts/${item.slug}`}
+              title={item.title}
+              className="group block py-0.5"
+            >
+              <h2 className="min-w-0 border-l-2 border-[var(--index-blue)] pl-2.5 text-[14px] font-medium leading-[1.4] text-[var(--text-sub)] transition-colors duration-hover [overflow-wrap:anywhere] group-hover:border-[var(--brand)] group-hover:text-[var(--brand)] group-focus-visible:border-[var(--brand)] group-focus-visible:text-[var(--brand)]">
+                <span className="line-clamp-2">{item.title}</span>
+              </h2>
+            </ReadingLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** 文章详情页底部相关阅读区块，直接消费后端按标签、分类、全站兜底且优先去重计算的结果。 */
 export function ArticleRelatedPostsSection({
   posts,
@@ -914,6 +1052,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
   const prevPost = post.prev_post ?? null;
   const nextPost = post.next_post ?? null;
   const relatedPosts = post.related_posts ?? [];
+  const sidebarPosts = post.sidebar_posts ?? [];
 
   const url = new URL(`/posts/${post.slug}`, publicOrigin()).href;
   const structuredData = {
@@ -1019,9 +1158,21 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
           <ArticleAdjacentNav prevPost={prevPost} nextPost={nextPost} />
         </article>
 
-        {/* 右侧目录栏需随正文列拉伸高度，内部 sticky 导航才能在整篇文章阅读区间内持续吸顶 */}
+        {/* 右侧栏随正文列拉伸高度，目录与同类文章共用外层 sticky 容器持续吸顶；目录较长时内部独立滚动 */}
         <aside className="hidden xl:block xl:self-stretch">
-          <TableOfContents headings={headings} />
+          {(headings.length > 0 || sidebarPosts.length > 0) && (
+            <div className="sticky top-8 space-y-8">
+              <TableOfContents
+                headings={headings}
+                hasSiblings={sidebarPosts.length > 0}
+                sticky={false}
+              />
+              <ArticleSidebarPostsSection
+                posts={sidebarPosts}
+                hasCategory={Boolean(post.category)}
+              />
+            </div>
+          )}
         </aside>
       </div>
 

@@ -288,7 +288,127 @@ async def test_public_reading_search_taxonomy_and_lifecycle_visibility(blog_data
             with pytest.raises(AppException) as error:
                 await reader.get_post(slug)
             assert error.value.status_code == 404
-        for kind, slug in (("categories", category.slug), ("tags", tag.slug)):
-            with pytest.raises(AppException) as error:
-                await reader.get_taxonomy(kind, slug)
-            assert error.value.status_code == 404
+        empty_category = await reader.get_taxonomy("categories", category.slug)
+        assert empty_category.slug == category.slug and empty_category.post_count == 0
+        all_categories = await reader.list_taxonomy("categories", page=1, page_size=100, include_empty=True)
+        assert any(item.slug == category.slug and item.post_count == 0 for item in all_categories.items)
+        non_empty_categories = await reader.list_taxonomy("categories", page=1, page_size=100, include_empty=False)
+        assert all(item.slug != category.slug for item in non_empty_categories.items)
+        with pytest.raises(AppException) as missing_category:
+            await reader.get_taxonomy("categories", f"missing-{db.suffix}")
+        assert missing_category.value.status_code == 404
+        with pytest.raises(AppException) as missing_reco:
+            await reader.list_category_recommendations(f"missing-{db.suffix}", limit=6)
+        assert missing_reco.value.status_code == 404
+        with pytest.raises(AppException) as empty_tag:
+            await reader.get_taxonomy("tags", tag.slug)
+        assert empty_tag.value.status_code == 404
+
+
+@pytest.mark.integration
+async def test_cross_category_recommendations_prioritize_shared_tags_and_exclude_current(blog_database):
+    db = blog_database
+    async with db.service() as service:
+        cat_a = await service.create_taxonomy(
+            "categories", TaxonomyCreate(name=f"分类A{db.suffix}", slug=f"test-{db.suffix}-cat-a")
+        )
+        cat_b = await service.create_taxonomy(
+            "categories", TaxonomyCreate(name=f"分类B{db.suffix}", slug=f"test-{db.suffix}-cat-b")
+        )
+        shared_tag = await service.create_taxonomy(
+            "tags", TaxonomyCreate(name=f"共用标签{db.suffix}", slug=f"test-{db.suffix}-shared")
+        )
+        await service.create_post(
+            PostCreate(
+                title="本分类文章",
+                slug=f"test-{db.suffix}-self-post",
+                markdown="正文",
+                category_id=cat_a.id,
+                tag_ids=[shared_tag.id],
+            )
+        )
+        matched_other = await service.create_post(
+            PostCreate(
+                title="跨栏同标签普通文章",
+                slug=f"test-{db.suffix}-cross-matched",
+                markdown="正文",
+                category_id=cat_b.id,
+                tag_ids=[shared_tag.id],
+            )
+        )
+        unmatched_other = await service.create_post(
+            PostCreate(
+                title="跨栏无同标签普通文章",
+                slug=f"test-{db.suffix}-cross-plain",
+                markdown="正文",
+                category_id=cat_b.id,
+            )
+        )
+        highlighted_other = await service.create_post(
+            PostCreate(
+                title="跨栏首页推荐文章",
+                slug=f"test-{db.suffix}-cross-rec",
+                markdown="正文",
+                post_type="recommended",
+                category_id=cat_b.id,
+                tag_ids=[shared_tag.id],
+            )
+        )
+    async with db.factory() as session:
+        reader = PublicBlogService(session=session, settings=db.settings)
+        items = await reader.list_category_recommendations(cat_a.slug, limit=6)
+        slugs = [item.slug for item in items]
+        assert f"test-{db.suffix}-self-post" not in slugs
+        assert slugs.index(matched_other.slug) < slugs.index(unmatched_other.slug)
+        assert slugs.index(unmatched_other.slug) < slugs.index(highlighted_other.slug)
+
+
+@pytest.mark.integration
+async def test_article_detail_sidebar_posts_exclude_page_items_and_prioritize_same_category(blog_database):
+    db = blog_database
+    async with db.service() as service:
+        cat_a = await service.create_taxonomy(
+            "categories", TaxonomyCreate(name=f"同类A{db.suffix}", slug=f"test-{db.suffix}-same-a")
+        )
+        cat_b = await service.create_taxonomy(
+            "categories", TaxonomyCreate(name=f"异类B{db.suffix}", slug=f"test-{db.suffix}-other-b")
+        )
+        created_same = []
+        for idx in range(8):
+            created_same.append(
+                await service.create_post(
+                    PostCreate(
+                        title=f"同类文章{idx}",
+                        slug=f"test-{db.suffix}-same-{idx}",
+                        markdown="正文",
+                        post_type="recommended" if idx == 0 else "normal",
+                        category_id=cat_a.id,
+                    )
+                )
+            )
+        other_post = await service.create_post(
+            PostCreate(
+                title="其他分类补位文章",
+                slug=f"test-{db.suffix}-other-post",
+                markdown="正文",
+                category_id=cat_b.id,
+            )
+        )
+    target = created_same[4]
+    async with db.factory() as session:
+        reader = PublicBlogService(session=session, settings=db.settings)
+        detail = await reader.get_post(target.slug)
+        occupied = {target.slug}
+        if detail.prev_post:
+            occupied.add(detail.prev_post.slug)
+        if detail.next_post:
+            occupied.add(detail.next_post.slug)
+        occupied.update(item.slug for item in detail.related_posts)
+        sidebar_slugs = [item.slug for item in detail.sidebar_posts]
+        assert len(sidebar_slugs) <= 6
+        assert occupied.isdisjoint(sidebar_slugs)
+        same_slugs = {item.slug for item in created_same}
+        remaining_same = same_slugs - occupied
+        assert remaining_same.issubset(sidebar_slugs)
+        if len(remaining_same) < 6:
+            assert other_post.slug in sidebar_slugs

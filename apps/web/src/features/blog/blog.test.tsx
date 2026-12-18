@@ -3,15 +3,25 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ArticleCard } from "./ArticleCard";
+import { ArticleList } from "./ArticleList";
 import { ArticleListRow } from "./ArticleListRow";
 import { ArticlePagination } from "./ArticlePagination";
+import {
+  DesktopPrimaryNavigation,
+  MobileDrawerContent,
+  MobileTopHeader,
+} from "./BlogShell";
 import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
 import { Navigation } from "./Navigation";
 import {
   ArticleAdjacentNav,
   ArticleRelatedPostsSection,
+  ArticleSidebarPostsSection,
+  CategoryCrossRecommendationsSection,
   CategoryRelatedTagsSection,
+  CategorySidebar,
+  CategorySidebarCategoriesSection,
   HomeReadingContent,
   selectHomeTags,
 } from "./pages";
@@ -172,7 +182,7 @@ describe("公开阅读组件", () => {
     expect(featuredImage).toHaveAttribute("loading", "eager");
   });
 
-  it("aligns category list rows at top with a 280px 2.35:1 cover and clamped text", () => {
+  it("omits category badge on category list rows and aligns bottom date with read-more link", () => {
     const { container } = render(
       <ArticleListRow
         post={{
@@ -189,14 +199,31 @@ describe("公开阅读组件", () => {
       />,
     );
     const article = container.querySelector("article");
+    const coverLink = screen.getByRole("link", { name: "阅读：分类列表文章标题" });
     const coverBox = container.querySelector(".aspect-\\[2\\.35\\/1\\]");
     const titleLink = screen.getByRole("link", { name: "分类列表文章标题" });
     const summary = screen.getByText("分类列表摘要内容");
+    const readMoreLink = screen.getByRole("link", {
+      name: "阅读全文：分类列表文章标题",
+    });
 
-    expect(article).toHaveClass("md:items-start");
+    expect(article).toHaveClass("py-6", "md:items-stretch");
+    expect(article).not.toHaveClass("first:pt-2");
+    expect(coverLink).toHaveClass("md:self-start");
     expect(coverBox).toHaveClass("md:w-[280px]");
+    expect(screen.queryByRole("link", { name: "AI 与技术" })).toBeNull();
     expect(titleLink).toHaveClass("line-clamp-2");
     expect(summary).toHaveClass("line-clamp-2", "text-summary");
+    expect(screen.getByText("2026-09-11")).toBeVisible();
+    expect(readMoreLink).toHaveAttribute("href", "/posts/category-row-article");
+    expect(readMoreLink).toHaveTextContent("阅读全文→");
+    expect(readMoreLink).toHaveClass(
+      "min-h-11",
+      "text-meta",
+      "font-medium",
+      "text-[var(--brand)]",
+    );
+    expect(container.querySelector("a a, a button")).toBeNull();
   });
 
   it("retains all tags and the submitted search term", () => {
@@ -232,6 +259,83 @@ describe("公开阅读组件", () => {
     );
     expect(url.searchParams.get("q")).toBe("中文 & 空格");
     expect(url.searchParams.get("page")).toBe("2");
+  });
+
+  it("fixes the mobile top header to viewport top with home logo link and drawer trigger", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    try {
+      const user = userEvent.setup();
+      const { container } = render(
+        <MobileTopHeader brandName="近墨者" siteName="近墨者">
+          <MobileDrawerContent
+            categories={[
+              { name: "AI 与技术", slug: "ai-tech", sort_order: 1, post_count: 3 },
+            ]}
+            tags={[{ name: "FastAPI", slug: "fastapi", sort_order: 0, post_count: 2 }]}
+            isHomeActive
+            isAboutActive={false}
+            brandName="近墨者"
+            brandDomain="jinmozhe.com"
+          />
+        </MobileTopHeader>,
+      );
+      const header = container.querySelector("header");
+      expect(header).toHaveClass(
+        "fixed",
+        "inset-x-0",
+        "top-0",
+        "z-[var(--z-navigation)]",
+        "border-b",
+        "border-[var(--line)]",
+        "bg-[var(--surface)]",
+        "transform-gpu",
+        "md:hidden",
+      );
+      expect(header?.className).not.toContain("backdrop-blur");
+      const spacer = header?.nextElementSibling;
+      expect(spacer).toHaveAttribute("aria-hidden", "true");
+      expect(spacer).toHaveClass("h-16", "md:hidden");
+      const homeLink = screen.getByRole("link", { name: "近墨者首页" });
+      expect(homeLink).toHaveAttribute("href", "/");
+      expect(homeLink).toHaveClass("min-h-11");
+
+      await user.click(screen.getByRole("button", { name: "打开导航" }));
+      expect(screen.getByRole("dialog", { name: "近墨者" })).toBeVisible();
+      expect(screen.getByRole("link", { name: "AI 与技术" })).toHaveAttribute(
+        "href",
+        "/categories/ai-tech",
+      );
+      const allTagsLink = screen.getByRole("link", { name: "全部标签" });
+      expect(allTagsLink).toHaveAttribute("href", "/tags");
+      expect(allTagsLink).toHaveClass("min-h-11");
+      expect(screen.getByRole("link", { name: "# FastAPI" })).toHaveAttribute(
+        "href",
+        "/tags/fastapi",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the all tags entry in the mobile drawer even when tags are empty", () => {
+    render(
+      <MobileDrawerContent
+        categories={[]}
+        tags={[]}
+        isHomeActive={false}
+        isAboutActive={false}
+        brandName="近墨者"
+        brandDomain="jinmozhe.com"
+      />,
+    );
+    expect(screen.getByRole("link", { name: "全部标签" })).toHaveAttribute(
+      "href",
+      "/tags",
+    );
   });
 
   it("names the mobile dialog, closes on Escape and restores focus", async () => {
@@ -477,5 +581,192 @@ describe("首页按文章类型分栏展示", () => {
       "href",
       "/posts/rel-3",
     );
+  });
+
+  it("renders all ordered backend categories including empty ones between fixed home and about links", () => {
+    const categories = [
+      { name: "AI 与技术", slug: "ai-tech", sort_order: 1, post_count: 3 },
+      { name: "副业笔记", slug: "side-project", sort_order: 2, post_count: 1 },
+      { name: "生活记录", slug: "life", sort_order: 3, post_count: 0 },
+      { name: "读书笔记", slug: "reading", sort_order: 4, post_count: 2 },
+      { name: "效率工具", slug: "tools", sort_order: 5, post_count: 0 },
+    ];
+    render(
+      <DesktopPrimaryNavigation
+        categories={categories}
+        category="tools"
+        isHomeActive={false}
+        isAboutActive={false}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "主导航" });
+    const links = Array.from(nav.querySelectorAll("a"));
+    expect(links.map((el) => el.textContent)).toEqual([
+      "首页",
+      "AI 与技术",
+      "副业笔记",
+      "生活记录",
+      "读书笔记",
+      "效率工具",
+      "关于",
+    ]);
+    expect(links[0]).toHaveAttribute("href", "/");
+    expect(links[links.length - 1]).toHaveAttribute("href", "/about");
+    expect(screen.getByRole("link", { name: "效率工具" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("renders custom empty state messaging for an empty category without search copy", () => {
+    render(
+      <ArticleList
+        data={{ items: [], page: 1, page_size: 12, total: 0, total_pages: 0 }}
+        path="/categories/upcoming"
+        filtered
+        layout="rows"
+        emptyTitle="该分类下暂无公开文章"
+        emptyDescription="新的内容发布后会展示在这里，可以先浏览全部文章。"
+        emptyActionLabel="浏览全部文章"
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "该分类下暂无公开文章" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "浏览全部文章" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.queryByText(/换个关键词/)).toBeNull();
+  });
+
+  it("hides the entire category sidebar on mobile viewports while preserving desktop sections", () => {
+    const { container: emptyContainer } = render(
+      <CategorySidebar
+        categories={[{ name: "空分类", slug: "empty", sort_order: 1, post_count: 0 }]}
+        currentSlug="empty"
+        relatedTags={[]}
+        crossRecommendations={[]}
+      />,
+    );
+    expect(emptyContainer).toBeEmptyDOMElement();
+
+    const { container } = render(
+      <CategorySidebar
+        categories={[
+          { name: "AI 与技术", slug: "ai-tech", sort_order: 1, post_count: 5 },
+        ]}
+        currentSlug="ai-tech"
+        relatedTags={[{ name: "FastAPI", slug: "fastapi", sort_order: 0, post_count: 3 }]}
+        crossRecommendations={[sample("cross-1", "跨栏推荐文章1", "normal")]}
+      />,
+    );
+    const aside = container.querySelector("aside");
+    expect(aside).toHaveAttribute("aria-label", "分类侧栏");
+    expect(aside).toHaveClass("hidden", "md:block");
+    expect(screen.getByLabelText("文章分类")).toBeInTheDocument();
+    expect(screen.getByLabelText("相关标签")).toBeInTheDocument();
+    expect(screen.getByLabelText("跨栏推荐")).toBeInTheDocument();
+  });
+
+  it("renders sidebar categories with non-empty filter, stable order and active highlight", () => {
+    const { container: emptyContainer } = render(
+      <CategorySidebarCategoriesSection
+        categories={[{ name: "空分类", slug: "empty", sort_order: 1, post_count: 0 }]}
+        currentSlug="empty"
+      />,
+    );
+    expect(emptyContainer).toBeEmptyDOMElement();
+
+    render(
+      <CategorySidebarCategoriesSection
+        categories={[
+          { name: "AI 与技术", slug: "ai-tech", sort_order: 1, post_count: 5 },
+          { name: "待开坑", slug: "empty", sort_order: 2, post_count: 0 },
+          { name: "副业笔记", slug: "side-project", sort_order: 3, post_count: 2 },
+        ]}
+        currentSlug="ai-tech"
+      />,
+    );
+    const section = screen.getByLabelText("文章分类");
+    const links = Array.from(section.querySelectorAll("a"));
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/categories/ai-tech");
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(links[1]).toHaveAttribute("href", "/categories/side-project");
+    expect(links[1]).not.toHaveAttribute("aria-current");
+    expect(screen.queryByText("待开坑")).toBeNull();
+  });
+
+  it("renders sidebar cross-category recommendations with per-item left bar and muted 14px titles", () => {
+    const { container: emptyContainer } = render(
+      <CategoryCrossRecommendationsSection items={[]} />,
+    );
+    expect(emptyContainer).toBeEmptyDOMElement();
+
+    const items = Array.from({ length: 6 }, (_, idx) =>
+      sample(`cross-${idx + 1}`, `跨栏推荐文章${idx + 1}`, "normal"),
+    );
+    const { container } = render(
+      <CategoryCrossRecommendationsSection items={items} />,
+    );
+    expect(screen.getByLabelText("跨栏推荐")).toBeVisible();
+    expect(screen.getByText("跨栏推荐")).toBeVisible();
+    expect(container.querySelectorAll("li")).toHaveLength(6);
+    const firstHeading = screen.getByRole("heading", {
+      level: 2,
+      name: "跨栏推荐文章1",
+    });
+    expect(firstHeading).toHaveClass(
+      "border-l-2",
+      "border-[var(--index-blue)]",
+      "text-[14px]",
+      "font-medium",
+      "text-[var(--text-sub)]",
+      "group-hover:border-[var(--brand)]",
+      "group-hover:text-[var(--brand)]",
+    );
+    expect(firstHeading.querySelector("span")).toHaveClass("line-clamp-2");
+    expect(
+      screen.getByRole("link", { name: "跨栏推荐文章1" }),
+    ).toHaveAttribute("href", "/posts/cross-1");
+    expect(
+      screen.getByRole("link", { name: "跨栏推荐文章6" }),
+    ).toHaveAttribute("href", "/posts/cross-6");
+  });
+
+  it("renders article sidebar same-category posts and falls back heading when uncategorized", () => {
+    const { container: emptyContainer } = render(
+      <ArticleSidebarPostsSection posts={[]} hasCategory />,
+    );
+    expect(emptyContainer).toBeEmptyDOMElement();
+
+    const items = Array.from({ length: 6 }, (_, idx) => ({
+      title: `同类推荐文章${idx + 1}`,
+      slug: `same-post-${idx + 1}`,
+    }));
+    const { rerender } = render(
+      <ArticleSidebarPostsSection posts={items} hasCategory />,
+    );
+    expect(screen.getByLabelText("同类文章")).toBeVisible();
+    expect(screen.getByText("同类文章")).toBeVisible();
+    const firstHeading = screen.getByRole("heading", {
+      level: 2,
+      name: "同类推荐文章1",
+    });
+    expect(firstHeading).toHaveClass(
+      "border-l-2",
+      "border-[var(--index-blue)]",
+      "text-[14px]",
+      "font-medium",
+      "text-[var(--text-sub)]",
+    );
+    expect(
+      screen.getByRole("link", { name: "同类推荐文章6" }),
+    ).toHaveAttribute("href", "/posts/same-post-6");
+
+    rerender(<ArticleSidebarPostsSection posts={items.slice(0, 2)} hasCategory={false} />);
+    expect(screen.getByLabelText("更多文章")).toBeVisible();
+    expect(screen.getByText("更多文章")).toBeVisible();
   });
 });

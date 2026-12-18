@@ -5,7 +5,15 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { TocHeading } from "./theme";
 
-export function TableOfContents({ headings }: { headings: TocHeading[] }) {
+export function TableOfContents({
+  headings,
+  hasSiblings = false,
+  sticky = true,
+}: {
+  headings: TocHeading[];
+  hasSiblings?: boolean;
+  sticky?: boolean;
+}) {
   const [activeId, setActiveId] = useState<string>(headings[0]?.id ?? "");
 
   useEffect(() => {
@@ -59,7 +67,11 @@ export function TableOfContents({ headings }: { headings: TocHeading[] }) {
   return (
     <nav
       aria-label="文章目录"
-      className="sticky top-8 max-h-[calc(100dvh-4rem)] overflow-y-auto px-1 py-2"
+      className={cn(
+        "overflow-y-auto px-1",
+        sticky && "sticky top-8",
+        hasSiblings ? "max-h-[42dvh] py-1" : "max-h-[calc(100dvh-4rem)] py-2",
+      )}
     >
       <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
         目录

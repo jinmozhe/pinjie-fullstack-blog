@@ -153,6 +153,8 @@ class PublicBlogService:
             prev_post, next_post = await self._repository.adjacent_posts(post)
             exclude_ids = [item.id for item in (prev_post, next_post) if item is not None]
             related_rows = await self._repository.related_posts(post, limit=3, prefer_exclude_ids=exclude_ids)
+            sidebar_exclude_ids = [*exclude_ids, *(item.id for item in related_rows)]
+            sidebar_rows = await self._repository.sidebar_posts(post, limit=6, exclude_ids=sidebar_exclude_ids)
             presented = await self._present([post, *related_rows])
             summary = presented[0]
             related_summaries = presented[1:]
@@ -165,6 +167,7 @@ class PublicBlogService:
                 prev_post=PublicPostNeighbor(title=prev_post.title, slug=prev_post.slug) if prev_post else None,
                 next_post=PublicPostNeighbor(title=next_post.title, slug=next_post.slug) if next_post else None,
                 related_posts=related_summaries,
+                sidebar_posts=[PublicPostNeighbor(title=item.title, slug=item.slug) for item in sidebar_rows],
             )
 
         return await self._database(operation)
@@ -176,6 +179,7 @@ class PublicBlogService:
         page: int,
         page_size: int,
         category: str | None = None,
+        include_empty: bool = False,
     ) -> PublicTaxonomyPage:
         if kind != "tags" and category is not None:
             raise AppException(
@@ -183,9 +187,21 @@ class PublicBlogService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="分类列表不支持按分类筛选",
             )
+        if kind != "categories" and include_empty:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="标签列表不支持返回空标签",
+            )
 
         async def operation() -> PublicTaxonomyPage:
-            rows, total = await self._repository.taxonomy(kind, page=page, page_size=page_size, category_slug=category)
+            rows, total = await self._repository.taxonomy(
+                kind,
+                page=page,
+                page_size=page_size,
+                category_slug=category,
+                include_empty=include_empty,
+            )
             return PublicTaxonomyPage.create(
                 items=[
                     PublicTaxonomyCount(
@@ -207,7 +223,13 @@ class PublicBlogService:
 
     async def get_taxonomy(self, kind: TaxonomyName, slug: str) -> PublicTaxonomyCount:
         async def operation() -> PublicTaxonomyCount:
-            rows, _ = await self._repository.taxonomy(kind, page=1, page_size=1, slug=slug)
+            rows, _ = await self._repository.taxonomy(
+                kind,
+                page=1,
+                page_size=1,
+                slug=slug,
+                include_empty=(kind == "categories"),
+            )
             if not rows:
                 raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="分类或标签不存在")
             row, count = rows[0]
@@ -219,5 +241,17 @@ class PublicBlogService:
                 is_featured=_taxonomy_is_featured(row),
                 post_count=count,
             )
+
+        return await self._database(operation)
+
+    async def list_category_recommendations(self, slug: str, *, limit: int = 6) -> list[PublicPostSummary]:
+        """读取指定分类页的跨栏推荐文章（排除本分类，优先同标签跨分类与普通长尾文章，按周稳定轮换）。"""
+
+        async def operation() -> list[PublicPostSummary]:
+            category = await self._repository.get_category_by_slug(slug)
+            if category is None:
+                raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="分类不存在")
+            posts = await self._repository.cross_category_recommendations(category, limit=limit)
+            return await self._present(posts)
 
         return await self._database(operation)
