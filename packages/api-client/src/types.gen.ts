@@ -2273,6 +2273,12 @@ export type PublicPostRead = {
      * 按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）
      */
     related_posts?: Array<PublicPostSummary>;
+    /**
+     * Sidebar Posts
+     *
+     * 文章详情页右侧目录下方展示的同类文章（至多 6 篇，严格排除当前文、上下篇与相关阅读，同分类优先且按当前文章固定哈希稳定排序）
+     */
+    sidebar_posts?: Array<PublicPostNeighbor>;
 };
 
 /**
@@ -3835,6 +3841,36 @@ export type ResponseModelListPermissionRead = {
      * 响应业务数据
      */
     data: Array<PermissionRead>;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[list[PublicPostSummary]]
+ */
+export type ResponseModelListPublicPostSummary = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * Data
+     *
+     * 响应业务数据
+     */
+    data: Array<PublicPostSummary>;
     /**
      * Request Id
      *
@@ -8546,6 +8582,12 @@ export type PublicTaxonomiesApiV1BlogTaxonomyKindGetData = {
          * 仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回
          */
         category?: string | null;
+        /**
+         * Include Empty
+         *
+         * 仅 kind=categories 时生效：是否包含尚无公开文章的后台分类，默认仅返回有公开文章的分类
+         */
+        include_empty?: boolean;
     };
     url: '/api/v1/blog/taxonomy/{kind}';
 };
@@ -8610,6 +8652,49 @@ export type PublicTaxonomyApiV1BlogTaxonomyKindSlugGetResponses = {
 };
 
 export type PublicTaxonomyApiV1BlogTaxonomyKindSlugGetResponse = PublicTaxonomyApiV1BlogTaxonomyKindSlugGetResponses[keyof PublicTaxonomyApiV1BlogTaxonomyKindSlugGetResponses];
+
+export type PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+    };
+    query?: {
+        /**
+         * Limit
+         *
+         * 跨栏推荐返回篇数，默认 6 篇
+         */
+        limit?: number;
+    };
+    url: '/api/v1/blog/taxonomy/categories/{slug}/recommendations';
+};
+
+export type PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetErrors = {
+    /**
+     * 内容不存在或不可公开访问
+     */
+    404: unknown;
+    /**
+     * 查询参数无效
+     */
+    422: unknown;
+    /**
+     * 文章服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelListPublicPostSummary;
+};
+
+export type PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetResponse = PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetResponses[keyof PublicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGetResponses];
 
 export type GetSiteProfileApiV1SystemSiteProfileGetData = {
     body?: never;

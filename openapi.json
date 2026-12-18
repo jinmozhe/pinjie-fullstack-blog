@@ -6943,7 +6943,7 @@
         "tags": [
           "公开博客"
         ],
-        "summary": "分页读取有公开文章的分类或标签",
+        "summary": "分页读取公开分类或标签",
         "operationId": "public_taxonomies_api_v1_blog_taxonomy__kind__get",
         "parameters": [
           {
@@ -6998,6 +6998,18 @@
               "title": "Category"
             },
             "description": "仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"
+          },
+          {
+            "name": "include_empty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "仅 kind=categories 时生效：是否包含尚无公开文章的后台分类，默认仅返回有公开文章的分类",
+              "default": false,
+              "title": "Include Empty"
+            },
+            "description": "仅 kind=categories 时生效：是否包含尚无公开文章的后台分类，默认仅返回有公开文章的分类"
           }
         ],
         "responses": {
@@ -7059,6 +7071,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseModel_PublicTaxonomyCount_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "内容不存在或不可公开访问"
+          },
+          "422": {
+            "description": "查询参数无效"
+          },
+          "503": {
+            "description": "文章服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/blog/taxonomy/categories/{slug}/recommendations": {
+      "get": {
+        "tags": [
+          "公开博客"
+        ],
+        "summary": "按分类读取按周轮换的跨栏推荐公开文章",
+        "operationId": "public_category_recommendations_api_v1_blog_taxonomy_categories__slug__recommendations_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "description": "跨栏推荐返回篇数，默认 6 篇",
+              "default": 6,
+              "title": "Limit"
+            },
+            "description": "跨栏推荐返回篇数，默认 6 篇"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_list_PublicPostSummary__"
                 }
               }
             }
@@ -10588,6 +10658,14 @@
             "type": "array",
             "title": "Related Posts",
             "description": "按共同标签优先、同分类补齐、全站最新兜底且优先排除相邻文章计算的相关阅读列表（至多 3 篇）"
+          },
+          "sidebar_posts": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPostNeighbor"
+            },
+            "type": "array",
+            "title": "Sidebar Posts",
+            "description": "文章详情页右侧目录下方展示的同类文章（至多 6 篇，严格排除当前文、上下篇与相关阅读，同分类优先且按当前文章固定哈希稳定排序）"
           }
         },
         "additionalProperties": false,
@@ -10779,7 +10857,7 @@
           },
           "post_count": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 0.0,
             "title": "Post Count"
           }
         },
@@ -12493,6 +12571,42 @@
           "request_id"
         ],
         "title": "ResponseModel[list[PermissionRead]]"
+      },
+      "ResponseModel_list_PublicPostSummary__": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPostSummary"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[list[PublicPostSummary]]"
       },
       "RevisionInput": {
         "properties": {

@@ -59,6 +59,7 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
         prev_post=PublicPostNeighbor(title="较新相邻文章", slug="newer-post"),
         next_post=PublicPostNeighbor(title="较早相邻文章", slug="older-post"),
         related_posts=[related],
+        sidebar_posts=[PublicPostNeighbor(title="同类长尾文章", slug="same-category-post")],
     )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         response = await client.get("/api/v1/blog/posts/public-post")
@@ -71,6 +72,7 @@ async def test_public_post_is_anonymous_and_excludes_management_fields(public_ap
     assert data["prev_post"] == {"title": "较新相邻文章", "slug": "newer-post"}
     assert data["next_post"] == {"title": "较早相邻文章", "slug": "older-post"}
     assert [item["slug"] for item in data["related_posts"]] == ["related-post"]
+    assert data["sidebar_posts"] == [{"title": "同类长尾文章", "slug": "same-category-post"}]
     assert not {"markdown", "revision", "deleted_at", "status", "cover_asset_id", "id"} & data.keys()
 
 
@@ -189,7 +191,81 @@ async def test_public_taxonomy_passes_category_filter_and_validates_slug(public_
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
         response = await client.get("/api/v1/blog/taxonomy/tags", params={"category": "ai-tech", "page_size": 12})
         assert response.status_code == 200
-        assert service.list_taxonomy.call_args.kwargs == {"page": 1, "page_size": 12, "category": "ai-tech"}
+        assert service.list_taxonomy.call_args.kwargs == {
+            "page": 1,
+            "page_size": 12,
+            "category": "ai-tech",
+            "include_empty": False,
+        }
         bad = await client.get("/api/v1/blog/taxonomy/tags", params={"category": "Bad_Slug"})
         assert bad.status_code == 422
         assert bad.headers["cache-control"] == "no-store"
+
+
+async def test_public_categories_supports_include_empty_and_zero_post_count(public_app):
+    app, service = public_app
+    service.list_taxonomy.return_value = PublicTaxonomyPage.create(
+        items=[
+            PublicTaxonomyCount(name="技术随笔", slug="tech", sort_order=1, is_featured=None, post_count=2),
+            PublicTaxonomyCount(name="待开坑栏目", slug="upcoming", sort_order=2, is_featured=None, post_count=0),
+        ],
+        page=1,
+        page_size=100,
+        total=2,
+    )
+    service.get_taxonomy.return_value = PublicTaxonomyCount(
+        name="待开坑栏目", slug="upcoming", sort_order=2, is_featured=None, post_count=0
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        list_resp = await client.get("/api/v1/blog/taxonomy/categories", params={"include_empty": "true"})
+        assert list_resp.status_code == 200
+        assert service.list_taxonomy.call_args.kwargs == {
+            "page": 1,
+            "page_size": 100,
+            "category": None,
+            "include_empty": True,
+        }
+        items = list_resp.json()["data"]["items"]
+        assert [(item["slug"], item["post_count"]) for item in items] == [("tech", 2), ("upcoming", 0)]
+
+        detail_resp = await client.get("/api/v1/blog/taxonomy/categories/upcoming")
+        assert detail_resp.status_code == 200
+        assert detail_resp.json()["data"]["post_count"] == 0
+
+
+async def test_public_category_recommendations_validates_limit_and_returns_summaries(public_app):
+    app, service = public_app
+    now = datetime.now(UTC)
+    service.list_category_recommendations.return_value = [
+        PublicPostSummary(
+            title="跨栏推荐文章",
+            slug="cross-post-1",
+            summary="来自其他分类的相关文章",
+            post_type=PostType.NORMAL,
+            category=PublicTaxonomy(name="副业笔记", slug="side-project", color_theme=CategoryColorTheme.TERRACOTTA),
+            tags=[PublicTaxonomy(name="AI", slug="ai")],
+            cover_url=None,
+            cover_thumb_url=None,
+            published_at=now,
+            updated_at=now,
+        )
+    ]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        response = await client.get("/api/v1/blog/taxonomy/categories/ai-tech/recommendations")
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert service.list_category_recommendations.call_args.args == ("ai-tech",)
+        assert service.list_category_recommendations.call_args.kwargs == {"limit": 6}
+        assert [item["slug"] for item in response.json()["data"]] == ["cross-post-1"]
+
+        custom = await client.get(
+            "/api/v1/blog/taxonomy/categories/ai-tech/recommendations",
+            params={"limit": 4},
+        )
+        assert custom.status_code == 200
+        assert service.list_category_recommendations.call_args.kwargs == {"limit": 4}
+
+        for params in ({"limit": 0}, {"limit": 13}):
+            bad = await client.get("/api/v1/blog/taxonomy/categories/ai-tech/recommendations", params=params)
+            assert bad.status_code == 422
+            assert bad.headers["cache-control"] == "no-store"

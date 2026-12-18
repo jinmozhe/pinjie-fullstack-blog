@@ -12,6 +12,7 @@ from .public_schemas import (
     PublicPostPage,
     PublicPostQuery,
     PublicPostRead,
+    PublicPostSummary,
     PublicTaxonomyCount,
     PublicTaxonomyPage,
 )
@@ -55,7 +56,9 @@ async def public_post(slug: PublicSlug, service: PublicBlogServiceDependency) ->
 
 
 @router.get(
-    "/taxonomy/{kind}", response_model=ResponseModel[PublicTaxonomyPage], summary="分页读取有公开文章的分类或标签"
+    "/taxonomy/{kind}",
+    response_model=ResponseModel[PublicTaxonomyPage],
+    summary="分页读取公开分类或标签",
 )
 async def public_taxonomies(
     kind: TaxonomyKind,
@@ -66,9 +69,19 @@ async def public_taxonomies(
         Slug | None,
         Query(description="仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"),
     ] = None,
+    include_empty: Annotated[
+        bool,
+        Query(description="仅 kind=categories 时生效：是否包含尚无公开文章的后台分类，默认仅返回有公开文章的分类"),
+    ] = False,
 ) -> ResponseModel[PublicTaxonomyPage]:
     return success_response(
-        data=await service.list_taxonomy(kind.value, page=page, page_size=page_size, category=category),
+        data=await service.list_taxonomy(
+            kind.value,
+            page=page,
+            page_size=page_size,
+            category=category,
+            include_empty=include_empty,
+        ),
         request_id=current_request_id(),
     )
 
@@ -82,3 +95,19 @@ async def public_taxonomy(
     kind: TaxonomyKind, slug: PublicSlug, service: PublicBlogServiceDependency
 ) -> ResponseModel[PublicTaxonomyCount]:
     return success_response(data=await service.get_taxonomy(kind.value, slug), request_id=current_request_id())
+
+
+@router.get(
+    "/taxonomy/categories/{slug}/recommendations",
+    response_model=ResponseModel[list[PublicPostSummary]],
+    summary="按分类读取按周轮换的跨栏推荐公开文章",
+)
+async def public_category_recommendations(
+    slug: PublicSlug,
+    service: PublicBlogServiceDependency,
+    limit: Annotated[int, Query(ge=1, le=12, description="跨栏推荐返回篇数，默认 6 篇")] = 6,
+) -> ResponseModel[list[PublicPostSummary]]:
+    return success_response(
+        data=await service.list_category_recommendations(slug, limit=limit),
+        request_id=current_request_id(),
+    )
