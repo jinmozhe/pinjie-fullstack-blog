@@ -1,5 +1,5 @@
 import type {
-  BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult,
+  BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult, CoverGenerationStatus,
   ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
   PageResultPostSummary, PageResultTaxonomyRead, PostBatch, PostCreate, PostRead,
   PostSlugSuggestInput, PostStatusUpdate, PostTypeUpdate, PostUpdate, SlugSuggestion, TagFeaturedUpdate,
@@ -45,4 +45,6 @@ export const blogApi = {
   deleteTaxonomy: (kind: TaxonomyKind, input: TaxonomyDelete) => apiRequest<BlogBatchResult>(`${root}/${kind}/delete-batch`, { method: "POST", body: jsonBody(input) }),
   coverAiOptions: () => apiRequest<BlogCoverAiOptionsRead>(`${root}/cover/ai-options`),
   generateCover: (input: CoverGenerateInput) => apiRequest<CoverGenerateResult>(`${root}/cover/generate`, { method: "POST", body: jsonBody(input) }),
+  coverGeneration: (operationId: string) =>
+    apiRequest<CoverGenerationStatus>(`${root}/cover/generations/${encodeURIComponent(operationId)}`),
 };

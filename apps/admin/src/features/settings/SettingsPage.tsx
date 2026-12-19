@@ -43,7 +43,6 @@ import { adminApi } from "@/lib/api/admin";
 import { ApiError, errorMessage } from "@/lib/api/http";
 
 type SiteFormValues = Pick<SiteSettingPatchIn, "name" | "title" | "keywords" | "description">;
-type RegistrationFormValues = { enabled: boolean };
 type AIFormValues = {
   enabled: boolean;
   base_url: string;
@@ -168,8 +167,8 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
 
   const save = useMutation({
     mutationFn: (values: SiteFormValues) => {
-      if (!query.data) throw new Error("站点设置尚未加载");
-      return adminApi.updateSiteSetting({ ...values, revision: query.data.revision });
+      if (hydratedRevision === undefined) throw new Error("站点设置尚未加载");
+      return adminApi.updateSiteSetting({ ...values, revision: hydratedRevision });
     },
     onSuccess: (data) => {
       acceptSavedForm(data);
@@ -183,11 +182,12 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
 
   const uploadLogo = useMutation({
     mutationFn: (file: globalThis.File) => {
-      if (!query.data) throw new Error("站点设置尚未加载");
-      return adminApi.uploadSiteLogo(file, query.data.revision);
+      if (hydratedRevision === undefined) throw new Error("站点设置尚未加载");
+      return adminApi.uploadSiteLogo(file, hydratedRevision);
     },
     onSuccess: (data) => {
       queryClient.setQueryData(SITE_QUERY_KEY, data);
+      setHydratedRevision(data.revision);
       setConflict(false);
       message.success("站点 LOGO 已更新");
     },
@@ -201,6 +201,7 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
     mutationFn: (revision: number) => adminApi.deleteSiteLogo(revision),
     onSuccess: (data) => {
       queryClient.setQueryData(SITE_QUERY_KEY, data);
+      setHydratedRevision(data.revision);
       setConflict(false);
       message.success("站点 LOGO 已移除");
     },
@@ -211,7 +212,7 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
 
   const loadLatest = async () => {
     const result = await query.refetch();
-    if (result.data) hydrate(result.data);
+    if (result.isSuccess) hydrate(result.data);
   };
 
   const beforeUpload = (file: globalThis.File) => {
@@ -270,7 +271,7 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
                     icon={<DeleteOutlined />}
                     loading={deleteLogo.isPending}
                     disabled={!canUpdate || pending || conflict}
-                    onClick={() => setRemoveLogoRevision(query.data.revision)}
+                    onClick={() => setRemoveLogoRevision(hydratedRevision ?? null)}
                   >
                     移除
                   </Button>
@@ -360,43 +361,8 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
   );
 }
 
-function RegistrationSettingsTab({ canUpdate }: { canUpdate: boolean }) {
-  const [form] = Form.useForm<RegistrationFormValues>();
-  const queryClient = useQueryClient();
-  const [dirty, setDirty] = useState(false);
-  const [conflict, setConflict] = useState(false);
+function RegistrationSettingsTab() {
   const query = useQuery({ queryKey: REGISTRATION_QUERY_KEY, queryFn: adminApi.registrationSetting });
-
-  useEffect(() => {
-    if (query.data && !dirty) form.setFieldsValue({ enabled: query.data.enabled });
-  }, [query.data, dirty, form]);
-
-  const save = useMutation({
-    mutationFn: (values: RegistrationFormValues) => {
-      if (!query.data) throw new Error("注册设置尚未加载");
-      return adminApi.updateRegistrationSetting({ revision: query.data.revision, enabled: values.enabled });
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(REGISTRATION_QUERY_KEY, data);
-      form.setFieldsValue({ enabled: data.enabled });
-      setDirty(false);
-      setConflict(false);
-      message.success("注册设置已保存");
-    },
-    onError: (error) => {
-      if (isRevisionConflict(error)) setConflict(true);
-      else message.error(errorMessage(error));
-    },
-  });
-
-  const loadLatest = async () => {
-    const result = await query.refetch();
-    if (result.data) {
-      form.setFieldsValue({ enabled: result.data.enabled });
-      setDirty(false);
-      setConflict(false);
-    }
-  };
 
   return (
     <>
@@ -407,37 +373,13 @@ function RegistrationSettingsTab({ canUpdate }: { canUpdate: boolean }) {
       />
       {!query.isLoading && !query.error && query.data ? (
         <div className="settings-form-shell">
-          {!canUpdate && <Alert showIcon type="info" title="当前账号只有查看权限，注册开关不可修改。" />}
-          {conflict && <RevisionConflict onReload={() => void loadLatest()} />}
-          <Form
-            form={form}
-            layout="vertical"
-            className="settings-form"
-            disabled={!canUpdate || save.isPending}
-            onFieldsChange={() => setDirty(true)}
-            onFinish={(values) => save.mutate(values)}
-          >
-            <Form.Item label="开放用户注册" name="enabled" valuePropName="checked">
-              <Switch checkedChildren="已开放" unCheckedChildren="已关闭" />
-            </Form.Item>
-            <Alert
-              showIcon
-              type="warning"
-              title="关闭后，Web 将隐藏注册入口并拒绝新的公开注册请求。Admin 创建用户不受影响。"
-            />
-            <Flex align="center" justify="space-between" gap={16} wrap="wrap">
-              <SettingMeta data={query.data} />
-              <Button
-                type="primary"
-                htmlType="submit"
-                icon={<SaveOutlined />}
-                loading={save.isPending}
-                disabled={!canUpdate || !dirty || conflict}
-              >
-                保存设置
-              </Button>
-            </Flex>
-          </Form>
+          <Alert
+            showIcon
+            type={query.data.enabled ? "error" : "info"}
+            title={query.data.enabled ? "注册状态与博客策略冲突，请检查服务端配置" : "读者注册已关闭"}
+            description="本博客仅提供匿名阅读，后台不提供公开注册开关。"
+          />
+          <SettingMeta data={query.data} />
         </div>
       ) : null}
     </>
@@ -486,10 +428,10 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
 
   const save = useMutation({
     mutationFn: (values: AIFormValues) => {
-      if (!query.data) throw new Error("AI 接口设置尚未加载");
+      if (hydratedRevision === undefined) throw new Error("AI 接口设置尚未加载");
       const trimmedKey = (values.api_key ?? "").trim();
       const payload: AiSettingPatchIn = {
-        revision: query.data.revision,
+        revision: hydratedRevision,
         enabled: values.enabled,
         base_url: (values.base_url ?? "").trim(),
         image_model: (values.image_model ?? "").trim(),
@@ -553,7 +495,7 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
 
   const loadLatest = async () => {
     const result = await query.refetch();
-    if (result.data) hydrate(result.data);
+    if (result.isSuccess) hydrate(result.data);
   };
 
   const activePreset = useMemo(
@@ -643,7 +585,7 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
                       danger
                       icon={<DeleteOutlined />}
                       disabled={pending || conflict}
-                      onClick={() => setClearKeyRevision(query.data.revision)}
+                      onClick={() => setClearKeyRevision(hydratedRevision ?? null)}
                     >
                       清除已保存密钥
                     </Button>
@@ -847,7 +789,7 @@ export function SettingsPage() {
         ? [{ key: "site", label: "站点设置", children: <SiteSettingsTab canUpdate={canAccess(admin, "settings:site:update")} /> }]
         : []),
       ...(canReadRegistration
-        ? [{ key: "registration", label: "注册设置", children: <RegistrationSettingsTab canUpdate={canAccess(admin, "settings:registration:update")} /> }]
+        ? [{ key: "registration", label: "注册设置", children: <RegistrationSettingsTab /> }]
         : []),
       ...(canReadAi
         ? [{ key: "ai", label: "AI 接口设置", children: <AISettingsTab canUpdate={canAccess(admin, "settings:ai:update")} /> }]

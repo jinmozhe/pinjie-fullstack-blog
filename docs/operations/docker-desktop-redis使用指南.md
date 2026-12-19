@@ -1,7 +1,7 @@
 # Docker Desktop Redis 使用指南
 
 > 文档归属：`docs/operations/docker-desktop-redis使用指南.md`
-> 适用仓库：`pinjie-fullstack-blog` 及其派生项目
+> 适用仓库：`pinjie-fullstack-blog`
 > 架构决策：[ADR 0003：本地开发环境架构决策](../adr/0003-本地开发环境架构决策.md)；[ADR 0010：浏览器认证会话RBAC与审计决策](../adr/0010-浏览器认证会话RBAC与审计决策.md)
 > 延伸阅读：[Windows 本地开发环境手册](local-dev-environment.md)；[环境变量分层与 Backend 本地运行手册](environment-variables-and-backend-local-run.md)
 
@@ -13,12 +13,12 @@
 
 ```text
 Windows 本机开发拓扑
-├── Backend：uv + CPython 3.14 + FastAPI（端口 8100）
-├── Admin：pnpm + Umi Max + React 19 + Ant Design 6（端口 3101）
-├── Web：pnpm + Next.js 15（端口 3100）
+├── Backend：uv + CPython 3.14 + FastAPI（端口 18169）
+├── Admin：pnpm + Umi Max + React 19 + Ant Design 6（端口 3002）
+├── Web：pnpm + Next.js 16（端口 3000）
 ├── PostgreSQL：Windows 本机服务（端口 5432）
 └── Docker Desktop
-    └── Redis 8.10.0-alpine：单容器 + 命名数据卷持久化（端口 6379）
+    └── Redis 8.10.0-alpine：单容器 + 命名数据卷持久化（127.0.0.1:6382 映射到容器 6379）
 ```
 
 ### 1. 为什么本地 Redis 选择 Docker 容器化
@@ -94,7 +94,7 @@ docker compose down -v
 
 除命令行外，也可以在 Docker Desktop 图形界面中完成全生命周期管理：
 
-- **查看容器**：在左侧 **Containers** 菜单中，可直接查看名为 `pinjie-fullstack-blog-redis-1` 的容器状态、端口映射（`0.0.0.0:6379->6379/tcp`）、实时 CPU/内存占用。
+- **查看容器**。默认容器名为 `pinjie-fullstack-blog-local-redis-1`，端口映射为 `127.0.0.1:6382->6379/tcp`。以 `docker compose ps redis` 的实际结果为准。
 - **一键启停**：点击容器列表右侧的 **Start / Stop / Restart** 按钮。
 - **查看日志与终端**：点击容器名称进入详情页，切换 **Logs** 查看 Redis 实时日志，切换 **Exec** 可直接在网页端输入 `redis-cli` 交互执行命令。
 - **管理数据卷**：在左侧 **Volumes** 菜单中，可查看 `redis_data` 卷的大小与挂载状态。
@@ -151,29 +151,11 @@ REDIS_URL=redis://127.0.0.1:6382/0
 {项目}:{环境}:{领域}:{用途}:v{版本}:{标识}
 ```
 
-- 会话状态 Key：`pinjie:auth:session:<session_id>`
-- 用户凭据版本 Key：`pinjie:auth:user_cred:<user_id>`
-- 管理员登录限流 Key：`pinjie:ratelimit:admin_login:<client_ip>`
-- 请求元数据 Stream Key：`pinjie:stream:request_logs`
+具体键名以当前后端配置和对应服务为准。会话与凭据版本的权威数据保存在 PostgreSQL。
 
 ### 3. 数据生命周期与清空操作规范
 
-本地开发时，请根据需求区分不同的清空方式：
-
-- **只清空当前项目的数据库（安全）**：
-  进入当前项目对应的数据库编号后执行：
-
-  ```powershell
-  # 仅清空当前连接的 DB 0，不影响 DB 1、DB 2 等其他项目
-  docker compose exec redis redis-cli -n 0 FLUSHDB
-  ```
-
-- **清空整台 Redis 实例的所有数据（影响全部项目）**：
-
-  ```powershell
-  # 清空 0~15 所有数据库，所有项目的本地登录态均会失效
-  docker compose exec redis redis-cli FLUSHALL
-  ```
+日常排障先用 `docker compose exec redis redis-cli INFO keyspace` 查看各逻辑库统计。`FLUSHDB` 删除当前逻辑库的全部数据，`FLUSHALL` 影响整个实例。任何清空操作均须先核对实例、逻辑库、影响范围与恢复条件，并单独取得授权。
 
 ---
 
@@ -184,14 +166,11 @@ REDIS_URL=redis://127.0.0.1:6382/0
 - **现象**：执行 `docker compose up -d redis` 时报错：`error during connect: ... open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.`
 - **解决**：打开 Windows 开始菜单，启动 **Docker Desktop** 软件，等待左下角引擎状态变为绿色的 `Engine running` 后再运行命令。
 
-### 2. 本地 6379 端口冲突
+### 2. 本地 6382 端口冲突
 
-- **现象**：启动 Redis 容器时报错：`Bind for 0.0.0.0:6379 failed: port is already allocated.`
-- **原因**：本地 Windows 之前安装过 Windows 版 Redis 原生服务，或有其他容器正在占用 6379 端口。
-- **排查与解决**：
-  1. 在 PowerShell 中查找占用者：`Get-NetTCPConnection -LocalPort 6379 -ErrorAction SilentlyContinue`
-  2. 若存在本地已注册的 Windows Redis 服务，在 Windows 服务管理器中将其停止并设置为“手动”；
-  3. 释放 6379 端口后重新执行 `docker compose up -d redis`。
+1. 容器无法绑定 `127.0.0.1:6382` 时，在 PowerShell 执行 `Get-NetTCPConnection -LocalPort 6382 -ErrorAction SilentlyContinue`。
+2. 核对 PID、命令行及 `docker compose ps redis`，避免误停其他服务。
+3. 解决宿主端口冲突后重新执行 `docker compose up -d redis`。容器内端口仍为 `6379`。
 
 ### 3. 后端启动报 Redis 连接超时或连接失败
 
@@ -223,36 +202,16 @@ docker system df
 
 | 关注维度 | 本地开发（Docker Desktop） | 生产部署（1Panel / OpenResty / Docker Compose） |
 | --- | --- | --- |
-| **网络隔离** | 映射到宿主机 `localhost:6379` | 容器专有内部网络，**严禁向公网开放 6379 端口** |
-| **Backend 连接地址** | `redis://127.0.0.1:6382/0` | `redis://:生产强密码@redis:6379/0`（使用容器服务名 `redis`） |
-| **访问凭据** | 免密访问（快速开发） | 强制配置 `requirepass` 强密码认证 |
-| **持久化机制** | RDB 快照 | RDB 快照 + AOF（`appendonly yes`）持久化双保险 |
-| **高危命令禁用** | 开放所有命令 | 生产通过 `rename-command` 禁用 `FLUSHALL`、`FLUSHDB`、`KEYS`、`CONFIG` |
-| **内存淘汰策略** | 默认 `noeviction` | 设置 `maxmemory` 上限与 `volatile-lru` / `allkeys-lru` 策略 |
+| **网络隔离** | 映射到宿主机 `127.0.0.1:6382` | 容器专有内部网络，**严禁向公网开放 6379 端口** |
+| **Backend 连接地址** | `redis://127.0.0.1:6382/0` | 按部署环境分配独立凭据和逻辑库，容器服务地址为 `redis:6379` |
+| **访问凭据** | 仅限本机开发 | 受控凭据，按实际权限边界分配 ACL |
+| **持久化机制** | 命名卷 `redis_data` | 按恢复目标配置持久化、备份与演练 |
+| **高危命令** | 清空数据需单独授权 | 应用身份禁止实例管理与清库操作 |
+| **内存策略** | 本地 Compose 无显式覆盖 | 按容量规划，避免任意淘汰限流与锁数据 |
 
-### 2. 生产环境 Redis 配置参考模板
+### 2. 生产环境 Redis 边界
 
-在生产 `compose.prod.yml` 或 1Panel 容器编排中，推荐采用以下标准启动参数：
-
-```yaml
-services:
-  redis:
-    image: redis:8.10.0-alpine
-    restart: unless-stopped
-    command: >
-      redis-server
-      --requirepass "${REDIS_PASSWORD}"
-      --appendonly yes
-      --maxmemory 512mb
-      --maxmemory-policy volatile-lru
-    volumes:
-      - redis_prod_data:/data
-    networks:
-      - internal_network
-
-volumes:
-  redis_prod_data:
-```
+本博客尚未部署。生产模板使用 1Panel 管理的外部 Redis，项目 `compose.prod.yml` 不新增 Redis 服务或数据卷。部署前核对外部网络、凭据、逻辑库与恢复范围，见[容器构建与运行手册](container-build-and-run.md)。
 
 ### 3. 监控与告警指标建议
 

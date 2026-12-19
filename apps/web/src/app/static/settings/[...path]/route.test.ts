@@ -32,6 +32,16 @@ describe("settings media proxy", () => {
     expect(String(target)).toBe("http://backend.test/static/settings/site/logo.png?v=3");
   });
 
+  it.each([404, 503])("does not cache an upstream %i for a valid revision", async (status) => {
+    fetchMock.mockResolvedValue(new Response(null, { status, headers: { "cache-control": "public" } }));
+    const response = await GET(
+      new Request("http://127.0.0.1:3100/static/settings/site/logo.webp?v=5"),
+      context(["site", "logo.webp"]),
+    );
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("rejects unknown paths and missing revisions", async () => {
     const unknown = await GET(
       new Request("http://127.0.0.1:3100/static/settings/site/banner.png?v=1"),

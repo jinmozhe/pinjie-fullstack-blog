@@ -55,7 +55,7 @@ GET/PATCH /api/v1/admin/settings/ai
 POST /api/v1/admin/settings/ai/models
 ```
 
-每个端点分别声明 `settings:site:*`、`settings:registration:*` 或 `settings:ai:*` 权限。写操作与上游探测还要求 Admin Session、准确 Origin、CSRF 和审计（写操作）。PATCH 为局部合并，未提交字段保持不变；请求必须携带读取时获得的 revision。
+每个端点分别声明 `settings:site:*`、`settings:registration:*` 或 `settings:ai:*` 权限。写操作与上游探测还要求 Admin Session、准确 Origin 和 CSRF，写操作记录审计。站点与 AI 的 PATCH 忽略未提交和 `null` 字段，没有有效更新时返回 422。布尔值 `false`、允许清空的文本与空关键词列表仍可保存，清除密钥使用 `clear_api_key=true`。请求必须携带草稿初始化时的 revision。
 
 ## 5. 配置媒体
 
@@ -74,11 +74,13 @@ POST /api/v1/admin/settings/ai/models
 
 ## 6. Admin 与 Web
 
+注册策略始终只读，历史开关无法启用读者注册。后台刷新查询不会改变站点或 AI 草稿的版本。上传、移除 LOGO 或清除密钥成功后才推进草稿版本并保留其他字段。加载最新配置失败时不得用缓存覆盖草稿。
+
 Admin `/settings` 显示“站点设置”、“注册设置”和“AI 接口设置”三个 Tab。至少拥有一项读取权限才显示菜单；Tab、只读状态和写按钮按精确权限控制。revision 冲突保留当前草稿，由管理员明确加载最新配置。清除已保存的第三方 API Key 同样通过 `StandardConfirmModal` 二次确认，确认后同步停用 AI 封面生成。
 
 移除站点 LOGO 必须先显示统一标准警告弹窗，说明移除影响和重新上传的恢复方式，取消不请求接口。确认固定打开弹窗时的 revision，提交期间禁止重复确认及关闭，并阻止同组保存或上传。失败保留 LOGO、站点草稿和确认框并显示错误；发生 revision 冲突后必须取消、加载最新配置并重新确认，不自动用新 revision 重试删除。成功后才更新预览并关闭弹窗，完整交互约束见 [Admin 工程实施标准](admin-engineering-standard.md)。
 
-Web 的 `features/blog/data.ts` 在同一次服务端渲染中去重读取站点设置；公开首页与阅读导航使用站点名称与 LOGO，Metadata 使用标题和描述。旧通用模块的 fetchSiteProfile 不再是公开阅读入口。`/static/settings` 同源代理只允许固定 LOGO 路径和正整数 revision，并返回长期 immutable 缓存。
+Web 的 `features/blog/data.ts` 在同一次服务端渲染中去重读取站点设置。公开导航使用站点名称与 LOGO，Metadata 使用标题和描述。`/static/settings` 同源代理只允许固定 LOGO 路径和正整数 revision，仅 200 响应启用长期 immutable 缓存，其他响应使用 `no-store`。
 
 ## 7. 部署、备份与扩展
 

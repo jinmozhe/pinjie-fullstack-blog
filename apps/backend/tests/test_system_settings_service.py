@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
@@ -15,6 +16,7 @@ from app.core.exceptions import AppException
 from app.core.request_metadata import RequestMetadata
 from app.db.models import SystemSetting
 from app.domains.settings.schemas import (
+    AISettingPatchIn,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
     SiteLogoValue,
@@ -27,6 +29,15 @@ from app.services.system_settings import SystemSettingsService, recover_settings
 from tests.conftest import TEST_SECRETS
 
 _DATABASE_URL = "postgresql+asyncpg://u:p@localhost:5432/app"
+
+
+def test_null_only_updates_are_rejected_without_discarding_false_or_empty_values() -> None:
+    with pytest.raises(ValidationError):
+        SiteSettingPatchIn(revision=1, name=None)
+    with pytest.raises(ValidationError):
+        AISettingPatchIn(revision=1, image_model=None, api_key="  ")
+    assert AISettingPatchIn(revision=1, enabled=False, image_model=None).enabled is False
+    assert SiteSettingPatchIn(revision=1, name=None, description="").description == ""
 
 
 def _settings(tmp_path: Path) -> Settings:

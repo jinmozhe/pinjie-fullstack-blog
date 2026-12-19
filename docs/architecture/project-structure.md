@@ -2,13 +2,13 @@
 
 > 文档归属：`docs/architecture/project-structure.md`
 > 适用仓库：`pinjie-fullstack-blog`
-> 最后更新：2026-09-11
+> 最后更新：2026-12-19
 
 ---
 
 ## 一、当前文件结构概览
 
-以下清单用于说明主要目录和稳定入口。`plans/` 下的实施计划不在此逐项复制，完整登记以 `plans/INDEX.md` 为准。`.git`、`.venv`、`node_modules`、缓存、构建产物、真实 `.env`、日志、上传和运行数据不属于项目结构清单。Admin 当前结构为 Umi Max 工程，入口是 `src/app.tsx`，配置位于 `config/`，启动包装器位于 `scripts/run-umi.mjs`。
+以下清单覆盖 Git 跟踪和未忽略的项目文件。`plans/` 下的实施计划以 `plans/INDEX.md` 为准，不在此重复登记。真实 `.env`、日志、缓存、构建产物和运行数据不得进入清单。文件增删后运行 `node scripts/ci/check-blog-documents.mjs --print-inventory`，核对输出后更新下方代码块，通过 `pnpm check:documents` 检查。
 
 ```text
 . :: .cnb.yml, .dockerignore, .editorconfig, .env.example, .gitattributes, .gitignore, .markdownlint.json, .pnpmfile.cjs, AGENTS.md, CHANGELOG.md, PROJECT_INDEX.md, README.md, SECURITY.md, compose.prod.yml, compose.yml, openapi.json, package.json, playwright.config.ts, pnpm-lock.yaml, pnpm-workspace.yaml, turbo.json
@@ -30,6 +30,7 @@ apps/admin/src/features/account :: AccountSettingsPage.test.tsx, AccountSettings
 apps/admin/src/features/admins :: AdminsPage.tsx
 apps/admin/src/features/assets :: AssetsPage.tsx
 apps/admin/src/features/auth :: LoginPage.tsx, auth-context.ts, index.ts
+apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PostEditorPage.tsx, PostsPage.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, postTypes.ts, time.ts, useUnsavedChanges.ts
 apps/admin/src/features/roles :: RolesPage.tsx
 apps/admin/src/features/security :: SecurityPage.tsx
 apps/admin/src/features/settings :: SettingsPage.test.tsx, SettingsPage.tsx
@@ -37,59 +38,65 @@ apps/admin/src/features/system :: SystemStatusPage.test.tsx, SystemStatusPage.ts
 apps/admin/src/features/users :: UsersPage.tsx
 apps/admin/src/features/welcome :: WelcomePage.test.tsx, WelcomePage.tsx
 apps/admin/src/lib :: navigation.ts
-apps/admin/src/lib/api :: admin.test.ts, admin.ts, http.test.ts, http.ts
+apps/admin/src/lib/api :: admin.test.ts, admin.ts, blog.ts, http.test.ts, http.ts
 apps/admin/src/test :: matchers.d.ts, server.ts, setup.ts
 apps/backend :: .env.example, .importlinter, .python-version, AGENTS.md, Dockerfile, README.md, alembic.ini, pyproject.toml, uv.lock
 apps/backend/alembic :: env.py, script.py.mako
-apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, README.md
+apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, README.md
 apps/backend/app :: __init__.py, api_router.py, main.py
 apps/backend/app/api :: __init__.py, dependencies.py
 apps/backend/app/core :: __init__.py, cache_keys.py, client_identity.py, config.py, context.py, cookies.py, csrf.py, error_codes.py, exceptions.py, health.py, identifiers.py, logging.py, middleware.py, openapi.py, pagination.py, password_policy.py, payload_sanitizer.py, privacy.py, product.py, rate_limit.py, redis.py, request_metadata.py, resources.py, response.py, security.py
 apps/backend/app/db :: __init__.py, session.py, transaction.py
-apps/backend/app/db/models :: __init__.py, asset.py, base.py, identity.py, system_setting.py
-apps/backend/app/db/repositories :: __init__.py, asset.py, identity.py, public_blog.py, system_setting.py
-apps/backend/app/domains :: __init__.py, blog/
+apps/backend/app/db/models :: __init__.py, asset.py, base.py, blog.py, identity.py, system_setting.py
+apps/backend/app/db/repositories :: __init__.py, asset.py, blog.py, identity.py, public_blog.py, system_setting.py
+apps/backend/app/domains :: __init__.py
 apps/backend/app/domains/admin :: __init__.py, auth_router.py, management_router.py, permissions.py, presenters.py, schemas.py
 apps/backend/app/domains/assets :: __init__.py, router.py, schemas.py
 apps/backend/app/domains/auth :: __init__.py, router.py, schemas.py
-apps/backend/app/domains/settings :: __init__.py, router.py, schemas.py
+apps/backend/app/domains/blog :: __init__.py, public_router.py, public_schemas.py, router.py, rules.py, schemas.py, slug.py
+apps/backend/app/domains/settings :: __init__.py, ai_defaults.py, router.py, schemas.py
 apps/backend/app/domains/system :: __init__.py, router.py, schemas.py
 apps/backend/app/domains/users :: __init__.py, router.py, schemas.py
-apps/backend/app/services :: __init__.py, accounts.py, admin_management.py, assets.py, authentication.py, public_blog.py, security_events.py, settings_media.py, system_settings.py
-apps/backend/app/services/storage :: __init__.py, base.py, local.py
+apps/backend/app/services :: __init__.py, accounts.py, admin_management.py, ai_images.py, assets.py, authentication.py, blog.py, public_blog.py, security_events.py, settings_media.py, system_settings.py
+apps/backend/app/services/storage :: __init__.py, base.py, images.py, local.py
 apps/backend/scripts :: __init__.py, _database_target.py, backfill_session_device_names.py, cleanup_security_logs.py, consume_request_logs.py, create_initial_admin.py, export_openapi.py, set_test_registration.py, sync_permissions.py, verify_local_database_recovery.py
-apps/backend/tests :: __init__.py, conftest.py, test_admin_user_creation.py, test_admin_write_consistency.py, test_api.py, test_assets.py, test_authentication_service.py, test_client_identity.py, test_config.py, test_core_coverage.py, test_database_recovery_script.py, test_identifiers.py, test_openapi_export.py, test_openapi_localization.py, test_password_policy.py, test_payload_sanitizer.py, test_postgres_integration.py, test_stage_b_coverage.py, test_stage_c_auth_api.py, test_stage_c_cookies.py, test_stage_c_integrations.py, test_stage_c_request_metadata.py, test_stage_c_security.py, test_system_overview.py, test_system_settings.py, test_system_settings_service.py, test_transaction.py, test_user_avatar.py
+apps/backend/tests :: __init__.py, conftest.py, test_admin_user_creation.py, test_admin_write_consistency.py, test_api.py, test_assets.py, test_authentication_service.py, test_blog_api.py, test_blog_integration.py, test_blog_rules.py, test_client_identity.py, test_config.py, test_core_coverage.py, test_database_recovery_script.py, test_identifiers.py, test_image_processing.py, test_openapi_export.py, test_openapi_localization.py, test_password_policy.py, test_payload_sanitizer.py, test_postgres_integration.py, test_public_blog_api.py, test_stage_b_coverage.py, test_stage_c_auth_api.py, test_stage_c_cookies.py, test_stage_c_integrations.py, test_stage_c_request_metadata.py, test_stage_c_security.py, test_system_overview.py, test_system_settings.py, test_system_settings_service.py, test_transaction.py, test_user_avatar.py
 apps/web :: .env.example, AGENTS.md, Dockerfile, README.md, components.json, eslint.config.mjs, next.config.ts, package.json, postcss.config.mjs, tailwind.config.ts, tsconfig.json, vitest.config.ts
+apps/web/public/images :: brand-logo.png
 apps/web/scripts :: prepare-standalone.mjs
-apps/web/src/app :: error.tsx, global-error.tsx, globals.css, layout.tsx, loading.tsx, not-found.tsx, page.tsx, providers.tsx, robots.ts
+apps/web/src/app :: error.tsx, global-error.tsx, globals.css, icon.png, layout.tsx, loading.tsx, not-found.tsx, page.tsx, providers.tsx, robots.ts
+apps/web/src/app/about :: page.tsx
 apps/web/src/app/account :: page.tsx
 apps/web/src/app/api/v1/[...path] :: route.test.ts, route.ts
 apps/web/src/app/api/v1/system/status :: route.ts
-apps/web/src/app/login :: page.tsx
-apps/web/src/app/register :: page.tsx
 apps/web/src/app/categories/[slug] :: page.tsx
+apps/web/src/app/login :: page.tsx
 apps/web/src/app/posts/[slug] :: page.tsx
+apps/web/src/app/register :: page.tsx
+apps/web/src/app/rss.xml :: route.test.ts, route.ts
 apps/web/src/app/search :: page.tsx
 apps/web/src/app/sitemap.xml :: route.ts
 apps/web/src/app/sitemaps/[kind]/[page] :: route.ts
-apps/web/src/app/tags/[slug] :: page.tsx
 apps/web/src/app/static/settings/[...path] :: route.test.ts, route.ts
 apps/web/src/app/static/uploads/[...path] :: route.test.ts, route.ts
-apps/web/src/components/uploader :: ImageUploader.test.tsx, ImageUploader.tsx, index.ts
+apps/web/src/app/tags :: page.tsx
+apps/web/src/app/tags/[slug] :: page.tsx
 apps/web/src/components/ui :: LICENSE.txt, button.tsx, input.tsx, pagination.tsx, sheet.tsx, skeleton.tsx
-apps/web/src/features :: StageC.test.tsx, blog/
+apps/web/src/components/uploader :: ImageUploader.test.tsx, ImageUploader.tsx, index.ts
+apps/web/src/features :: StageC.test.tsx
 apps/web/src/features/account :: AccountCenter.tsx, AccountSessionRecovery.tsx
 apps/web/src/features/auth :: AuthForm.tsx, api.ts, index.ts
+apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, SearchDialog.tsx, SearchForm.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.ts, theme.ts, urls.ts
 apps/web/src/features/site :: SiteBrand.tsx, index.ts, profile.ts
 apps/web/src/features/system :: SystemStatusCard.test.tsx, SystemStatusCard.tsx
 apps/web/src/lib :: public-origin.ts, utils.ts
 apps/web/src/lib/api :: assets.ts, client.ts, http.test.ts, http.ts, server.test.ts, server.ts
 apps/web/src/test :: server.ts, setup.ts
 docs :: PROJECT_REQUIREMENTS.md, README.md
-docs/adr :: 0001-全栈Monorepo架构决策.md, 0002-Codex与Antigravity指令兼容决策.md, 0003-本地开发环境架构决策.md, 0004-全项目索引与计划生命周期决策.md, 0005-GitHub Wiki停用与文档单一来源决策.md, 0006-模块化单体与领域依赖边界决策.md, 0007-受控迁移兼容策略决策.md, 0008-不可变发布与生产追溯决策.md, 0009-Python运行时基线决策.md, 0010-浏览器认证会话RBAC与审计决策.md, 0011-Admin采用AntDesignProV6与UmiMax决策.md, 0012-统一文件资产采用可补偿本地存储决策.md, 0013-全局系统设置与配置媒体决策.md, 0014-共享PostgreSQL与Redis生产基础设施决策.md, 0015-派生项目计划基线重建决策.md, 0016-博客独立工程与维护边界决策.md
+docs/adr :: 0001-全栈Monorepo架构决策.md, 0002-Codex与Antigravity指令兼容决策.md, 0003-本地开发环境架构决策.md, 0004-全项目索引与计划生命周期决策.md, 0005-GitHub Wiki停用与文档单一来源决策.md, 0006-模块化单体与领域依赖边界决策.md, 0007-受控迁移兼容策略决策.md, 0008-不可变发布与生产追溯决策.md, 0009-Python运行时基线决策.md, 0010-浏览器认证会话RBAC与审计决策.md, 0011-Admin采用AntDesignProV6与UmiMax决策.md, 0012-统一文件资产采用可补偿本地存储决策.md, 0013-全局系统设置与配置媒体决策.md, 0014-共享PostgreSQL与Redis生产基础设施决策.md, 0015-派生项目计划基线重建决策.md, 0016-博客独立工程与维护边界决策.md, 0017-第三方AI接口密钥密文存储与生图服务边界决策.md
 docs/architecture :: admin-engineering-standard.md, authentication-authorization.md, backend-engineering-standard.md, blog-content.md, error-model.md, file-asset-storage.md, module-boundaries.md, observability-reliability.md, project-structure.md, system-settings.md, testing-strategy.md, web-design-standard.md, 全栈Monorepo架构规划原始方案.md
 docs/blueprints/commerce :: README.md
-docs/operations :: 1panel-production-runbook.md, admin-local-development-and-validation-troubleshooting.md, ai-assisted-development-workflow.md, candidate-image-validation.md, codex-windows-config-acl-governance.md, container-build-and-run.md, database-backup-restore.md, docker-desktop-redis使用指南.md, environment-variables-and-backend-local-run.md, github-actions-workflows.md, github-cnb-tcr-1panel-release-runbook.md, incident-response.md, local-dev-environment.md, pnpm使用指南.md, release-and-rollback.md, tencent-tcr-personal-cam-accounts.md, uv使用指南.md
+docs/operations :: 1panel-production-runbook.md, admin-local-development-and-validation-troubleshooting.md, ai-assisted-development-workflow.md, blog-writing.md, candidate-image-validation.md, codex-windows-config-acl-governance.md, container-build-and-run.md, database-backup-restore.md, docker-desktop-redis使用指南.md, environment-variables-and-backend-local-run.md, github-actions-workflows.md, github-cnb-tcr-1panel-release-runbook.md, incident-response.md, local-dev-environment.md, pnpm使用指南.md, release-and-rollback.md, tencent-tcr-personal-cam-accounts.md, uv使用指南.md
 e2e :: blog-reading.spec.ts, helpers.ts, stage-c.spec.ts, system-status.spec.ts
 packages/api-client :: package.json
 packages/api-client/src :: client.gen.ts, index.ts, sdk.gen.ts, types.gen.ts
@@ -98,8 +105,9 @@ packages/api-client/src/core :: auth.gen.ts, bodySerializer.gen.ts, params.gen.t
 packages/eslint-config :: index.js, package.json
 packages/typescript-config :: base.json, nextjs.json, package.json, vite.json
 patches :: @umijs__bundler-webpack@4.7.5.patch, @umijs__preset-umi@4.7.5.patch
-plans :: 2026-09-09_博客首版全栈实施计划.md, INDEX.md, README.md
-scripts/ci :: check-cnb-release-evidence.mjs, check-document-governance.ps1, check-full-validation-evidence.ps1, check-module-boundaries.ps1, check-production-compose.ps1, check-text-files.ps1, check-typescript-boundaries.mjs, check-umi-vite-security.mjs, check-workspace-state.ps1, cnb-check-scan-evidence.mjs, cnb-publish-images.sh, cnb-scan-images.sh, create-cnb-release-evidence.mjs, run-timed.mjs, test-cnb-change-routing.mjs, test-cnb-handoff-validation-mode.mjs, test-cnb-publish-images.mjs, test-cnb-release-evidence.mjs, test-cnb-scan-images.mjs, test-document-governance-guard.ps1, test-full-validation-evidence.ps1, test-governance-guards.ps1, test-production-compose-guard.ps1, test-release-pipeline.mjs, test-typescript-boundary-guard.mjs
+plans :: INDEX.md, README.md
+scripts :: start-local.mjs, start-local.ps1
+scripts/ci :: check-blog-documents.mjs, check-cnb-release-evidence.mjs, check-document-governance.ps1, check-full-validation-evidence.ps1, check-module-boundaries.ps1, check-production-compose.ps1, check-text-files.ps1, check-typescript-boundaries.mjs, check-umi-vite-security.mjs, check-workspace-state.ps1, cnb-check-scan-evidence.mjs, cnb-publish-images.sh, cnb-scan-images.sh, create-cnb-release-evidence.mjs, run-timed.mjs, test-cnb-change-routing.mjs, test-cnb-handoff-validation-mode.mjs, test-cnb-publish-images.mjs, test-cnb-release-evidence.mjs, test-cnb-scan-images.mjs, test-document-governance-guard.ps1, test-full-validation-evidence.ps1, test-governance-guards.ps1, test-production-compose-guard.ps1, test-release-pipeline.mjs, test-typescript-boundary-guard.mjs
 scripts/ci/fixtures :: candidate-processes.mjs
 scripts/e2e :: admin-preview.mjs, run-e2e.mjs, summary-reporter.mjs
 scripts/operations :: test-postgres-backup-restore.ps1
@@ -153,7 +161,7 @@ scripts/release :: candidate-images.mjs, composition.mjs, github-evidence.mjs, r
 
 `plans/` 属于整个全栈 Monorepo，计划以完整业务能力或工程目标为单位。涉及 Backend、Admin、Web、API Client 或 Database 的同一能力在同一份计划中描述完整链路、实施顺序、契约同步和联合验证。
 
-计划文件直接放在 `plans/` 下，不创建 `active/`、`archive/` 或按应用拆分的子目录。稳定路径能够保证长期引用有效。母版和完成初始化后的派生项目永久保留本仓库计划及其在 `plans/INDEX.md` 中的登记，AI 不得删除、移动、重命名、替换或自动归档。独立派生仓库的一次性人工初始化例外见 ADR 0015。
+计划文件直接放在 `plans/` 下，不创建 `active/`、`archive/` 或按应用拆分的子目录。博客永久保留现存计划及其在 `plans/INDEX.md` 中的登记，AI 不得删除、移动、重命名、替换或自动归档。独立维护边界见 [ADR 0016](../adr/0016-博客独立工程与维护边界决策.md)。
 
 ### 为什么 `.env.example` 分四层
 
@@ -238,13 +246,13 @@ Next.js 有三种输出模式：
 
 ### 当前实现与后续扩展边界
 
-| 应用范围 | 当前保留能力 | 博客后续阶段 |
+| 应用范围 | 基础能力 | 已实现的博客源码 |
 | --- | --- | --- |
-| `apps/backend/app/domains/` | `system`、`auth`、`users`、`admin`、`assets`、`settings`，提供认证、账户、RBAC、上传、设置和审计 | 内容领域、文章与分类标签、资产引用保护 |
-| `apps/web/src/features/` | 通用身份、账户、站点和系统展示 | 公开文章列表、详情、分类标签筛选和 SEO |
-| `apps/admin/src/features/` | 管理身份、账户、权限、资产、站点设置、系统和安全日志 | 写作编辑器、文章列表与回收站、分类标签管理 |
+| `apps/backend/app/domains/` | `system`、`auth`、`users`、`admin`、`assets`、`settings` | `blog` 领域提供文章与分类标签、资产引用保护、搜索、公开读取和 AI 封面生成 |
+| `apps/web/src/features/` | 站点设置、导航与阅读组件 | 公开文章列表、详情、分类标签筛选、搜索、关于页、RSS 和 SEO |
+| `apps/admin/src/features/` | 管理身份、账户、权限、资产、站点设置、系统和安全日志 | 写作编辑器、文章列表与回收站、分类标签管理、AI 接口与封面 |
 
-当前代码保留上述通用能力；博客业务尚未实现。后续范围以博客产品需求和首版全栈计划为准，不引入电商、多租户或第三方登录等无关能力。
+源码状态与迁移、验收、发布状态分别核对。后续范围以博客产品需求和首版全栈计划为准，读者注册固定关闭。
 
 ### 前端共享边界
 
@@ -270,8 +278,8 @@ Next.js 有三种输出模式：
 | 类型 | 规范 | 示例 |
 | --- | --- | --- |
 | ADR 文档 | 四位数字前缀 + 连字符 | `0001-全栈Monorepo架构决策.md` |
-| 实施计划 | 日期前缀 + 全栈目标名 | `2026-08-12_CMS内容发布链路计划.md` |
-| 架构文档 | 连字符命名 | `authentication-protocol.md` |
+| 实施计划 | 日期前缀 + 全栈目标名 | `2026-09-09_博客首版全栈实施计划.md` |
+| 架构文档 | 连字符命名 | `authentication-authorization.md` |
 | 运维手册 | 中文主题名或连字符英文名 + 功能描述 | `uv使用指南.md`、`1panel-production-runbook.md` |
 | 蓝图文档 | 蓝图目录下 README.md 为入口 | `blueprints/commerce/README.md` |
 
@@ -284,7 +292,7 @@ Next.js 有三种输出模式：
 | 目录 | 当前内容 | 扩展条件 |
 | --- | --- | --- |
 | `docs/` | 产品需求基线和完整文档索引 | 产品文档达到至少三份且职责独立时再评估 `docs/product/` |
-| `docs/adr/` | `0001` 至 `0015` 架构决策记录 | 出现新的重大且长期技术取舍时新增 ADR |
+| `docs/adr/` | 继承决策及博客独立维护与 AI 生图决策，完整登记见[文档索引](../README.md) | 出现新的重大且长期技术取舍时新增 ADR |
 | `docs/architecture/` | 项目结构、Backend/Admin 工程标准、模块边界、错误、认证授权、测试、可靠性和原始规划 | 当前系统机制变化时就地更新对应文档 |
 | `docs/blueprints/commerce/` | Commerce 派生蓝图入口 | 真实派生需求确认后增加领域模型和业务流程设计 |
 | `docs/operations/` | AI 协作、本地环境、依赖、容器、发布回滚、备份恢复和事故响应手册 | 出现可执行的新运维流程时就地增加或更新手册 |

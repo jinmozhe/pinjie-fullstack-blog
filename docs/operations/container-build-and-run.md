@@ -127,11 +127,13 @@ SETTINGS_MEDIA_BASE_URL=/static/settings
 
 当前人工生产部署使用 CNB 发布清单中的 TCR 完整 digest。GitHub `Deploy Production` 工作流仍校验并部署 GHCR，必须保持 `PRODUCTION_DEPLOYMENT_ENABLED=false`；将该工作流改造为 TCR 端到端自动部署需要独立计划和授权。
 
-PostgreSQL 与 Redis 由 1Panel 作为服务器级共享服务管理，不属于项目 Compose。Backend 和请求日志消费者同时加入项目默认网络与外部 `1panel-network`，通过 `postgresql:5432` 和 `redis:6379` 连接；Web 与 Admin 只在项目默认网络，不能直接访问数据服务。每个项目必须使用独立 PostgreSQL 数据库与角色。当前生产 Redis 使用 `default` 用户和已分配的独立逻辑库 `/1`；该编号只隔离正常业务 Key，不构成权限边界。更高隔离要求使用独立 ACL 用户或独立 Redis 实例。
+部署模板按 1Panel 共享 PostgreSQL 与 Redis 设计，数据服务不属于生产 Compose。Backend 和请求日志消费者加入项目默认网络与外部 `1panel-network`，通过 `postgresql:5432` 和 `redis:6379` 连接。Web 与 Admin 只在项目默认网络。博客需要独立 PostgreSQL 数据库与角色。示例中的 Redis `/1` 不代表已分配的逻辑库，逻辑库编号只隔离正常业务 Key，权限隔离需独立 ACL 用户或独立实例。
 
 Backend 的 `backend_uploads` 命名卷挂载到 `/app/storage`，Compose 固定 `UPLOAD_LOCAL_ROOT=/app/storage/uploads` 与 `SETTINGS_MEDIA_ROOT=/app/storage/settings-media`。镜像内的 UID `10001` 必须能写入该卷；统一资产与配置媒体使用独立目录和私有补偿区，静态路由只暴露各自公开根。生产备份必须同时覆盖 PostgreSQL 和完整 `backend_uploads` 卷，并记录同一备份窗口。
 
-系统设置迁移会以关闭状态创建公开注册配置。部署完成后由具备权限的管理员在 `/settings` 明确开启；生产环境不通过环境变量自动继承旧状态。配置媒体本地驱动只适用于单实例，或所有 Backend 实例共享同一可靠文件系统并具备写入协调的部署。
+读者注册始终关闭，`/settings` 仅展示策略。配置媒体本地驱动只适用于单实例，或所有 Backend 实例共享同一可靠文件系统并具备写入协调的部署。
+
+启用 AI 封面前完成[写作手册](blog-writing.md#可选的-ai-封面)中的迁移、授权与密钥配置。Admin 内置 Nginx 对 `POST /api/v1/admin/blog/cover/generate` 单独使用 120 秒读取超时，关闭上游切换重试。外层代理须覆盖该预算且禁止重放写请求。默认上游生图与下载合计 90 秒，余下时间用于本地处理。调整后端预算时同步检查所有代理，部署前按实际耗时验收。
 
 ## 6. 迁移、权限与初始管理员
 

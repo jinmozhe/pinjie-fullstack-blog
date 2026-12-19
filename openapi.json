@@ -4747,6 +4747,83 @@
         }
       }
     },
+    "/api/v1/admin/blog/cover/generations/{operation_id}": {
+      "get": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "核对当前管理员的一次封面生成结果，不会发出生图请求",
+        "operationId": "get_cover_generation_api_v1_admin_blog_cover_generations__operation_id__get",
+        "parameters": [
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Operation Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_CoverGenerationStatus_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/cover/generate": {
       "post": {
         "tags": [
@@ -4810,6 +4887,12 @@
           },
           "503": {
             "description": "内容服务暂时不可用"
+          },
+          "502": {
+            "description": "上游调用异常，请核对操作结果"
+          },
+          "504": {
+            "description": "上游超时，结果未知"
           },
           "422": {
             "description": "请求参数校验失败",
@@ -7000,6 +7083,18 @@
             "description": "仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"
           },
           {
+            "name": "featured_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "仅标签列表可用，仅返回有公开文章的首页推荐标签",
+              "default": false,
+              "title": "Featured Only"
+            },
+            "description": "仅标签列表可用，仅返回有公开文章的首页推荐标签"
+          },
+          {
             "name": "include_empty",
             "in": "query",
             "required": false,
@@ -8956,6 +9051,12 @@
       },
       "CoverGenerateInput": {
         "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id",
+            "description": "每次生成前分配，重复提交同一编号不会再生图"
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -9096,6 +9197,11 @@
       },
       "CoverGenerateResult": {
         "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
           "asset": {
             "$ref": "#/components/schemas/AssetRead",
             "description": "生成并落盘后的本站 article 场景资产"
@@ -9124,6 +9230,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "operation_id",
           "asset",
           "model",
           "size",
@@ -9131,6 +9238,65 @@
           "prompt_used"
         ],
         "title": "CoverGenerateResult"
+      },
+      "CoverGenerationStatus": {
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "unknown",
+              "succeeded",
+              "removed"
+            ],
+            "title": "State"
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "size": {
+            "type": "string",
+            "title": "Size"
+          },
+          "cropped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cropped"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation_id",
+          "state",
+          "asset",
+          "model",
+          "size",
+          "cropped"
+        ],
+        "title": "CoverGenerationStatus"
       },
       "DatabaseHealthRead": {
         "properties": {
@@ -11570,6 +11736,38 @@
           "request_id"
         ],
         "title": "ResponseModel[CoverGenerateResult]"
+      },
+      "ResponseModel_CoverGenerationStatus_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CoverGenerationStatus",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[CoverGenerationStatus]"
       },
       "ResponseModel_MarkdownPreview_": {
         "properties": {

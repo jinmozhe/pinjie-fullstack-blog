@@ -75,26 +75,12 @@ flowchart TD
 
 ### 3.1 远端仓库治理基线
 
-截至 2026-08-24，GitHub 远端按单维护者基线配置：
+2026-12-19 已回读 `jinmozhe/pinjie-fullstack-blog` 的下列设置。后续以远端实时状态为准。
 
-- Dependabot vulnerability alerts、Secret Scanning、Push Protection 和 Private
-  Vulnerability Reporting 已启用；Dependabot security updates 按人工依赖 PR 决策保持关闭。
-- 2026-08-22 的 Medium/Low 治理已通过锁文件修复 `@babel/core`、`@babel/runtime`、
-  `esbuild` 和 `send` 四条告警，推送后由 Dependabot 重扫自动关闭。React Router 告警
-  `#4`、`#7` 与 `elliptic` 告警 `#5` 因当前没有受 Umi 支持的安全升级路径，已使用
-  `tolerable_risk` 记录依赖链、不可达性证据、负责人和 2026-09-21 复核日期；这三条属于
-  限时风险接受，不属于漏洞修复。完成时 GitHub Dependabot 为 0 Open、7 Closed。
-- Actions 只允许 GitHub-owned Actions、仓库所有者 `jinmozhe` 下的 Actions，以及仓库现有
-  工作流使用的 11 条明确第三方匹配规则；`sha_pinning_required=true`，所有 Action 必须固定
-  完整 Commit SHA。
-- active Ruleset `Protect main`（ID `21152538`）作用于默认分支，禁止删除和非快进更新，
-  要求 Pull Request、会话解决和 13 个自动状态检查。
-- Ruleset 审批数为 0，不要求第二维护者批准，但不保留个人、管理员或日常维护 bypass。
-  `current_user_can_bypass=never`，维护者只能在必需检查满足后自行合并 Pull Request。
-  紧急恢复如需临时调整 Ruleset，必须单独授权、保留审计记录并在恢复后立即撤销。
-- 仓库启用 Auto-merge、rebase merge 和合并后自动删除功能分支。Auto-merge 只在 Ruleset 和必需检查满足后执行，不改变保护规则。
-- `production` Environment（ID `20337656537`）只允许受保护分支，必要 Reviewer 为
-  `jinmozhe`，`prevent_self_review=false`，当前 Secrets 和 Variables 均为 0。
+- Wiki 关闭。Security 工作流已启用，具体提交需分别核对运行记录，停用期间的历史提交不会因配置恢复而获得通过证据。
+- `Protect main`（ID `29976649`）作用于 `refs/heads/main`，禁止删除和非快进更新。合并前要求 Pull Request、解决评审会话、分支跟上最新 main 及 13 项来自 GitHub Actions 的检查。审批数为 0，无绕过者。紧急调整必须单独授权并保留审计记录。
+- 仓库允许 Auto-merge 和 rebase merge，启用合并后自动删除分支。每个 PR 仍需按授权选择合并方式与是否启用自动合并。
+- 依赖告警、私密报告、Secret Scanning、Push Protection、Actions 准入及生产环境审批需单独核对。其他仓库的告警处置、规则编号和生产环境配置不适用于本博客。
 
 单维护者基线没有独立审批职责分离，但 Pull Request 和自动检查仍是默认分支的强制门禁。
 普通提交、分支推送和合并按用户文字分别授权。用户显式执行 `$git-sync` 时，一次授权覆盖当前仓库全部本地可交付内容及必要的分支整合、提交、推送、PR、rebase 自动合并、分支清理和本地 `main` 同步，具体恢复与中止规则见开发流程第 18.1 节；镜像发布和生产部署继续分别取得明确授权，并保留不可变发布和审计记录。
@@ -106,8 +92,7 @@ flowchart TD
 
 JavaScript Action 的执行版本由该 Action 固定提交中的 `action.yml` 或 `action.yaml` 的
 `runs.using` 声明。仓库不能在调用方工作流中省略或改写这个值；只删除版本注释也不会改变
-实际运行时。截至 2026-08-22，七个工作流直接引用的 JavaScript Action 均已升级到原生
-`node24` 的正式版本并固定完整 Commit SHA，其余直接 Action 为 Composite 或 Docker Action。
+实际运行时。直接引用的 JavaScript Action 要求使用原生 `node24` 并固定完整 Commit SHA，更新时逐项检查其声明。
 仓库不设置 `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION`，也不依赖 GitHub Runner 将旧
 `node20` Action 兼容覆盖到 Node.js 24。
 
@@ -158,6 +143,7 @@ Governance 检查仓库结构、文本质量和架构边界，防止代码本身
 | Test governance guards | 用正反例验证治理脚本本身 | 门禁未拒绝反例、清理或退出码错误 |
 | Install pnpm and Node.js | 安装固定 pnpm 11.17.0 和 Node.js 24 | 下载失败、缓存或运行环境异常 |
 | Install locked dependencies | 按锁文件安装依赖 | 锁文件漂移、供应链策略拒绝依赖 |
+| Verify blog documentation and registration policy | 核对项目结构清单、本地文档链接、ADR 表格和测试注册策略 | 清单遗漏、链接失效或验证配置主动开启读者注册 |
 | Lint Markdown | 运行全仓库 Markdown 格式检查 | 标题、列表、表格或链接格式违规 |
 
 ### 5.3 结果含义

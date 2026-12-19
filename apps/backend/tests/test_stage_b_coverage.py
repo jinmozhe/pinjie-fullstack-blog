@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.identifiers import new_uuid7
-from app.db.models import Admin, Permission, SystemSetting
+from app.db.models import Admin, Permission, User
 from app.db.transaction import transaction_scope
 from app.domains.admin.permissions import CATALOG_VERSION, PERMISSION_CATALOG
 from app.main import create_app
@@ -48,13 +48,6 @@ async def coverage_app() -> AsyncIterator[FastAPI]:
         resources = test_app.state.resources
         assert resources.redis is not None
         await resources.redis.flushdb()
-        async with resources.session_factory() as session, transaction_scope(session):
-            registration = await session.scalar(
-                select(SystemSetting).where(SystemSetting.setting_group == "registration").with_for_update()
-            )
-            assert registration is not None
-            registration.setting_value = {"enabled": True}
-            registration.revision += 1
         yield test_app
         await resources.redis.flushdb()
 
@@ -74,6 +67,13 @@ def _csrf_headers(client: AsyncClient, *, admin: bool = False) -> dict[str, str]
         "Origin": ADMIN_ORIGIN if admin else WEB_ORIGIN,
         "X-CSRF-Token": token,
     }
+
+
+async def _seed_user(test_app: FastAPI, username: str, email: str | None = None) -> None:
+    resources = test_app.state.resources
+    password_hash = await resources.password_manager.hash(WEB_PASSWORD)
+    async with resources.session_factory() as session, transaction_scope(session):
+        session.add(User(id=new_uuid7(), username=username, email=email, password_hash=password_hash))
 
 
 async def _seed_superuser(test_app: FastAPI, username: str) -> uuid.UUID:
@@ -126,7 +126,17 @@ async def test_user_browser_api_complete_account_lifecycle(coverage_app: FastAPI
             headers={"Origin": WEB_ORIGIN},
             json={"username": username, "password": WEB_PASSWORD, "display_name": " Coverage User ", "email": email},
         )
-        assert response.status_code == 201, response.text
+        assert response.status_code == 403
+        assert response.json()["code"] == "REGISTRATION_CLOSED"
+        assert not response.headers.get_list("set-cookie")
+        await _seed_user(coverage_app, username, email)
+        await _seed_user(coverage_app, other_username, other_email)
+        response = await client.post(
+            "/api/v1/auth/login",
+            headers={"Origin": WEB_ORIGIN},
+            json={"username": username, "password": WEB_PASSWORD},
+        )
+        assert response.status_code == 200, response.text
         user_id = response.json()["data"]["principal"]["id"]
         first_session_id = response.json()["data"]["session_id"]
 
@@ -135,7 +145,8 @@ async def test_user_browser_api_complete_account_lifecycle(coverage_app: FastAPI
             headers={"Origin": WEB_ORIGIN},
             json={"username": username, "password": WEB_PASSWORD},
         )
-        assert duplicate.status_code == 409
+        assert duplicate.status_code == 403
+        assert duplicate.json()["code"] == "REGISTRATION_CLOSED"
 
         unknown_login = await second_client.post(
             "/api/v1/auth/login",
@@ -175,12 +186,6 @@ async def test_user_browser_api_complete_account_lifecycle(coverage_app: FastAPI
         assert updated.json()["data"]["display_name"] == "Updated User"
         assert updated.json()["data"]["email"] == email
 
-        registered_other = await second_client.post(
-            "/api/v1/auth/register",
-            headers={"Origin": WEB_ORIGIN},
-            json={"username": other_username, "password": WEB_PASSWORD, "email": other_email},
-        )
-        assert registered_other.status_code == 201
         conflict = await client.patch(
             "/api/v1/users/me",
             headers=_csrf_headers(client),
@@ -259,14 +264,15 @@ async def test_admin_browser_api_complete_management_lifecycle(coverage_app: Fas
         _client(coverage_app) as target_client,
         _client(coverage_app) as managed_client,
     ):
-        registered = await managed_client.post(
-            "/api/v1/auth/register",
+        await _seed_user(coverage_app, managed_username)
+        managed_login = await managed_client.post(
+            "/api/v1/auth/login",
             headers={"Origin": WEB_ORIGIN},
-            json={"username": managed_username, "password": WEB_PASSWORD, "display_name": "Managed User"},
+            json={"username": managed_username, "password": WEB_PASSWORD},
         )
-        assert registered.status_code == 201
-        managed_user_id = registered.json()["data"]["principal"]["id"]
-        managed_session_id = registered.json()["data"]["session_id"]
+        assert managed_login.status_code == 200
+        managed_user_id = managed_login.json()["data"]["principal"]["id"]
+        managed_session_id = managed_login.json()["data"]["session_id"]
 
         missing_admin = await admin_client.get("/api/v1/admin/auth/me")
         assert missing_admin.status_code == 401

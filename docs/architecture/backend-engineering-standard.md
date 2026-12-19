@@ -34,13 +34,13 @@
 - PostgreSQL、SQLAlchemy 2 async、asyncpg 和 Alembic。
 - Redis、Loguru 和 uv；认证使用 PyJWT，密码哈希使用 pwdlib 的 Argon2id 实现。
 - UUID v7 已确认由应用层统一生成；Python 3.14 使用标准库 `uuid.uuid7()`，阶段 B 不引入 `uuid-utils` 或其他 UUID v7 第三方运行依赖。
-- Ruff、Mypy、pytest、pytest-asyncio 和 httpx 当前作为开发依赖。
+- Ruff、Mypy、pytest 和 pytest-asyncio 属于开发依赖。`httpx` 属于运行依赖。
 
 依赖管理要求：
 
 1. 直接依赖写入 `apps/backend/pyproject.toml`，精确解析结果写入 `apps/backend/uv.lock`。
 2. 使用 `uv add <package>` 或 `uv add --dev <package>`，禁止手工制造与锁文件不一致的安装状态。
-3. 生产代码导入的包必须是运行依赖。当前 `httpx` 只在开发依赖中，未来生产外部 HTTP 能力必须先通过计划将其加入运行依赖：执行 `uv add httpx`（不带 `--dev`）使其出现在 `[project].dependencies`，重新生成 `uv.lock`，并同步更新 Backend Dockerfile 的依赖安装层和相关测试。派生项目仅在真实生产外部调用成立后再做此升级，母版阶段 `httpx` 保留开发依赖以支持 pytest `httpx.AsyncClient` 测试入口。
+3. 生产代码导入的包必须声明在 `[project].dependencies` 并由 `uv.lock` 锁定。模型探测、生图和图片下载复用应用生命周期管理的 `httpx.AsyncClient`。
 4. import-linter 已纳入 Backend 开发依赖和门禁。引入 Psycopg 3 或其他尚未声明的工具时必须经过计划、锁定依赖并补充相应验证。
 5. 外部参考项目只作为设计证据，禁止绝对路径导入、符号链接、Git 子模块或运行时读取参考项目文件。
 
@@ -58,7 +58,7 @@
 
 环境变量分层和 1Panel 注入方式以[环境变量分层与 Backend 本地运行手册](../operations/environment-variables-and-backend-local-run.md)为准：
 
-- 根 `.env` 只选择三个容器的不可变镜像引用。
+- 根 `.env` 负责三端不可变镜像引用和 `WEB_PUBLIC_ORIGIN`。此文件仅用于部署配置。
 - `apps/backend/.env` 只保存 Backend 运行配置和秘密。
 - 根 `.env` 中的值不会自动进入 Backend 容器。
 - `.env.example` 只保存公开模板值，真实 `.env` 禁止入库、记录到日志或复制到文档。
@@ -266,7 +266,7 @@ Service、Domain 和 Repository 禁止依赖 FastAPI `Request`、`Response`、`D
 1. 审计日志与运行日志分离，记录操作者、动作、目标、结果、时间、关联 ID 和运行版本，不记录秘密和完整敏感载荷。
 2. 高权限、批量、导出、删除、凭据、安全配置和其他高风险写操作必须先建立审计意图。无法建立审计意图时拒绝操作。
 3. 外部副作用已发生但审计完成状态更新失败时，保留待核查意图并触发告警，禁止伪装为完整成功或盲目重做副作用。
-4. 审计保留、访问控制、查询和删除规则由派生项目依据合规与业务风险确认。
+4. 博客维护者依据合规与业务风险确认审计保留、访问控制、查询和删除规则。
 
 ## 14. 生命周期、健康检查与可靠性
 
@@ -280,7 +280,7 @@ Service、Domain 和 Repository 禁止依赖 FastAPI `Request`、`Response`、`D
 6. 探针响应禁止泄露 DSN、SQL、凭据、内部路径、堆栈和第三方响应。
 7. 优雅停机先停止接收新流量，再在有界时间内完成或取消进行中的工作，最后关闭客户端和连接池。超时后的未完成副作用必须具有恢复状态。
 8. 数据库池、HTTP 池、Redis、线程池、后台任务、队列和批处理都必须设置硬上限；无界并发、无界队列和无限重试禁止进入生产。
-9. 当前 1Panel 单机部署只能称为单机可恢复模式，多实例高可用必须由派生项目另行设计并验证数据层、流量、任务和故障转移。
+9. 1Panel 单机部署方案只能称为单机可恢复模式。博客尚未部署，多实例高可用需另行设计并验证数据层、流量、任务和故障转移。
 
 ## 15. 测试落地与隔离
 

@@ -1151,6 +1151,12 @@ export type ConfirmationAction = 'users:disable' | 'users:credentials:reset' | '
  */
 export type CoverGenerateInput = {
     /**
+     * Operation Id
+     *
+     * 每次生成前分配，重复提交同一编号不会再生图
+     */
+    operation_id?: string;
+    /**
      * Title
      *
      * 文章标题
@@ -1223,6 +1229,10 @@ export type CoverGenerateInput = {
  */
 export type CoverGenerateResult = {
     /**
+     * Operation Id
+     */
+    operation_id: string;
+    /**
      * 生成并落盘后的本站 article 场景资产
      */
     asset: AssetRead;
@@ -1250,6 +1260,33 @@ export type CoverGenerateResult = {
      * 本次实际发送给生图模型的完整提示词
      */
     prompt_used: string;
+};
+
+/**
+ * CoverGenerationStatus
+ */
+export type CoverGenerationStatus = {
+    /**
+     * Operation Id
+     */
+    operation_id: string;
+    /**
+     * State
+     */
+    state: 'pending' | 'unknown' | 'succeeded' | 'removed';
+    asset: AssetRead | null;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Size
+     */
+    size: string;
+    /**
+     * Cropped
+     */
+    cropped: boolean | null;
 };
 
 /**
@@ -2967,6 +3004,34 @@ export type ResponseModelCoverGenerateResult = {
      * 响应业务数据
      */
     data: CoverGenerateResult;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[CoverGenerationStatus]
+ */
+export type ResponseModelCoverGenerationStatus = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: CoverGenerationStatus;
     /**
      * Request Id
      *
@@ -7172,6 +7237,60 @@ export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses = {
 
 export type GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponse = GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses[keyof GetCoverAiOptionsApiV1AdminBlogCoverAiOptionsGetResponses];
 
+export type GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Operation Id
+         */
+        operation_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/cover/generations/{operation_id}';
+};
+
+export type GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetError = GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetErrors[keyof GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetErrors];
+
+export type GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelCoverGenerationStatus;
+};
+
+export type GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetResponse = GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetResponses[keyof GetCoverGenerationApiV1AdminBlogCoverGenerationsOperationIdGetResponses];
+
 export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostData = {
     body: CoverGenerateInput;
     path?: never;
@@ -7205,9 +7324,17 @@ export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors = {
      */
     422: HttpValidationError;
     /**
+     * 上游调用异常，请核对操作结果
+     */
+    502: unknown;
+    /**
      * 内容服务暂时不可用
      */
     503: unknown;
+    /**
+     * 上游超时，结果未知
+     */
+    504: unknown;
 };
 
 export type GenerateBlogCoverApiV1AdminBlogCoverGeneratePostError = GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors[keyof GenerateBlogCoverApiV1AdminBlogCoverGeneratePostErrors];
@@ -8582,6 +8709,12 @@ export type PublicTaxonomiesApiV1BlogTaxonomyKindGetData = {
          * 仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回
          */
         category?: string | null;
+        /**
+         * Featured Only
+         *
+         * 仅标签列表可用，仅返回有公开文章的首页推荐标签
+         */
+        featured_only?: boolean;
         /**
          * Include Empty
          *

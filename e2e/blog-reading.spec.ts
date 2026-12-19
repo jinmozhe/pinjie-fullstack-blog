@@ -45,7 +45,7 @@ test("public article, taxonomy, search and metadata disappear after hiding", asy
         title: suffix,
         slug: suffix,
         summary: "公开阅读摘要",
-        markdown: "## 阅读正文\n\n仅正文关键词，不能用于标题摘要搜索。",
+        markdown: "# 阅读正文\n\n仅正文关键词，不能用于标题摘要搜索。",
         category_id: category.id,
         tag_ids: [tag.id],
       },
@@ -56,6 +56,9 @@ test("public article, taxonomy, search and metadata disappear after hiding", asy
   try {
     const response = await page.goto(`/posts/${suffix}`);
     expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 2, name: "阅读正文" })).toBeVisible();
+    await expect(page.locator('link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute("href", /\/rss\.xml$/);
     await expect(
       page.getByRole("heading", { name: suffix, exact: true }),
     ).toBeVisible();
@@ -71,18 +74,22 @@ test("public article, taxonomy, search and metadata disappear after hiding", asy
     for (const kind of ["categories", "tags"]) {
       await page.goto(`/${kind}/${suffix}`);
       await expect(
-        page.getByRole("heading", { name: suffix, exact: true, level: 1 }),
+        page.getByRole("heading", {
+          name: kind === "tags" ? `# ${suffix}` : suffix,
+          exact: true,
+          level: kind === "tags" ? 2 : 1,
+        }),
       ).toBeVisible();
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         "href",
         new RegExp(`/${kind}/${suffix}$`),
       );
       await expect(
-        page.locator(`main a[href="/posts/${suffix}"]`),
+        page.locator(`main a[href="/posts/${suffix}"]`).filter({ hasText: suffix }).first(),
       ).toBeVisible();
     }
     await page.goto(`/search?q=${suffix}`);
-    await expect(page.locator(`main a[href="/posts/${suffix}"]`)).toBeVisible();
+    await expect(page.locator(`main a[href="/posts/${suffix}"]`).filter({ hasText: suffix }).first()).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
       "content",
       /noindex/,
@@ -93,11 +100,12 @@ test("public article, taxonomy, search and metadata disappear after hiding", asy
     );
     expect(hide.ok()).toBe(true);
     post = (await hide.json()).data;
-    for (const path of [
-      `/posts/${suffix}`,
-      `/categories/${suffix}`,
-      `/tags/${suffix}`,
-    ]) {
+    const emptyCategory = await page.goto(`/categories/${suffix}`);
+    expect(emptyCategory?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "该分类下暂无公开文章" })).toBeVisible();
+    await expect(page.locator(`main a[href="/posts/${suffix}"]`)).toHaveCount(0);
+    await expect(page.locator('meta[name="description"]')).not.toHaveAttribute("content", "公开阅读摘要");
+    for (const path of [`/posts/${suffix}`, `/tags/${suffix}`]) {
       const hidden = await page.goto(path);
       expect(hidden?.status()).toBe(404);
       await expect(

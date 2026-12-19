@@ -26,14 +26,14 @@ export function ArticlePagination({
           {page > 1 ? (
             <ReadingLink
               href={listUrl(path, page - 1, query)}
-              className="inline-flex h-8 items-center px-2 text-[13px] font-medium text-[var(--text-sub)] transition-colors duration-hover hover:text-[var(--brand)]"
+              className="inline-flex h-11 items-center px-2 text-[13px] font-medium text-[var(--text-sub)] transition-colors duration-hover hover:text-[var(--brand)]"
             >
               上一页
             </ReadingLink>
           ) : (
             <span
               aria-disabled="true"
-              className="inline-flex h-8 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
+              className="inline-flex h-11 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
             >
               上一页
             </span>
@@ -56,7 +56,7 @@ export function ArticlePagination({
               href={listUrl(path, number, query)}
               aria-label={`第 ${number} 页`}
               aria-current={number === page ? "page" : undefined}
-              className="group inline-flex h-8 min-w-8 items-center justify-center rounded-full"
+              className="group inline-flex h-11 min-w-11 items-center justify-center rounded-full"
             >
               <span
                 className={cn(
@@ -75,14 +75,14 @@ export function ArticlePagination({
           {page < totalPages ? (
             <ReadingLink
               href={listUrl(path, page + 1, query)}
-              className="inline-flex h-8 items-center px-2 text-[13px] font-bold text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
+              className="inline-flex h-11 items-center px-2 text-[13px] font-bold text-[var(--brand)] transition-colors duration-hover hover:text-[var(--brand-deep)]"
             >
               下一页
             </ReadingLink>
           ) : (
             <span
               aria-disabled="true"
-              className="inline-flex h-8 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
+              className="inline-flex h-11 items-center px-2 text-[13px] text-[var(--text-muted)] opacity-60"
             >
               下一页
             </span>

@@ -118,7 +118,7 @@ class SiteSettingPatchIn(BaseModel):
 
     @model_validator(mode="after")
     def require_update_field(self) -> SiteSettingPatchIn:
-        if not (self.model_fields_set - {"revision"}):
+        if not self.model_dump(exclude={"revision"}, exclude_none=True):
             raise ValueError("at least one setting field is required")
         return self
 
@@ -305,7 +305,7 @@ class AISettingPatchIn(BaseModel):
 
     @model_validator(mode="after")
     def validate_patch(self) -> AISettingPatchIn:
-        if not (self.model_fields_set - {"revision"}):
+        if not self.model_dump(exclude={"revision", "clear_api_key"}, exclude_none=True) and not self.clear_api_key:
             raise ValueError("at least one setting field is required")
         if self.clear_api_key and self.api_key is not None:
             raise ValueError("cannot set api_key and clear_api_key at the same time")

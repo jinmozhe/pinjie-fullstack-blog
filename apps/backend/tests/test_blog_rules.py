@@ -25,6 +25,13 @@ from app.domains.blog.schemas import (
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 
 
+def test_body_headings_preserve_one_page_title() -> None:
+    html = render_markdown("# 标题\n\n副标题\n===\n\n### 小节", upload_base_url="/static/uploads").html
+    assert "<h1" not in html
+    assert html.count("<h2>") == html.count("</h2>") == 2
+    assert "<h3>小节</h3>" in html
+
+
 def test_markdown_escapes_html_and_rejects_executable_links() -> None:
     rendered = render_markdown(
         "<script>alert(1)</script>\n\n[x](javascript:alert(1))\n\n[x](data:text/html,hello)",

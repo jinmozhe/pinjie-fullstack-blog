@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 import { getBlogSite } from "@/features/blog";
-import { publicOrigin } from "@/lib/public-origin";
+import { blogAlternates, publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: publicOrigin(),
     title: { default: site.title, template: `%s | ${site.name}` },
     description: site.description,
-    alternates: {
-      types: {
-        "application/rss+xml": "/rss.xml",
-      },
-    },
+    alternates: blogAlternates(),
     ...(site.logo_url ? { icons: { icon: site.logo_url } } : {}),
   };
 }

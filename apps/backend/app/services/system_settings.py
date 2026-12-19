@@ -116,7 +116,7 @@ class SystemSettingsService:
         async def operation() -> AdminSiteSettingRead:
             setting, current = await self._read("site", SiteSettingValue, for_update=True)
             self._check_revision(setting, payload.revision)
-            updates = payload.model_dump(exclude_unset=True, exclude={"revision"})
+            updates = payload.model_dump(exclude_unset=True, exclude_none=True, exclude={"revision"})
             merged = SiteSettingValue.model_validate({**current.model_dump(mode="python"), **updates})
             for field, new_value in updates.items():
                 old_value = getattr(current, field)
@@ -151,7 +151,9 @@ class SystemSettingsService:
         async def operation() -> AdminAISettingRead:
             setting, current = await self._read("ai", AISettingValue, for_update=True)
             self._check_revision(setting, payload.revision)
-            updates = payload.model_dump(exclude_unset=True, exclude={"revision", "api_key", "clear_api_key"})
+            updates = payload.model_dump(
+                exclude_unset=True, exclude_none=True, exclude={"revision", "api_key", "clear_api_key"}
+            )
             merged_data = {**current.model_dump(mode="python"), **updates}
 
             if payload.clear_api_key:

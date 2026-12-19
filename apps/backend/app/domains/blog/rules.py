@@ -44,6 +44,8 @@ def render_markdown(markdown: str, *, upload_base_url: str) -> RenderedMarkdown:
     while pending:
         token = pending.pop()
         pending.extend(token.children or [])
+        if token.type in {"heading_open", "heading_close"} and token.tag == "h1":
+            token.tag = "h2"
         if token.type == "image":
             source = str(token.attrGet("src") or "")
             parsed = urlsplit(source)

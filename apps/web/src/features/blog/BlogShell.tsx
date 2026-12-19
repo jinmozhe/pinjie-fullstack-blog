@@ -3,6 +3,7 @@ import { Rss } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
+import { publicOrigin } from "@/lib/public-origin";
 import { cn } from "@/lib/utils";
 import { getBlogNavigation, getBlogSite } from "./data";
 import { MobileNavigation } from "./MobileNavigation";
@@ -277,8 +278,8 @@ export async function BlogShell({
     getBlogSite(),
     getBlogNavigation(),
   ]);
-  const brandName = "近墨者";
-  const brandDomain = "jinmozhe.com";
+  const brandName = site.name;
+  const brandDomain = publicOrigin().host;
   const isHomeActive =
     activeRoute === "home" ||
     (!activeRoute && !category && !tag && !query);
@@ -310,8 +311,8 @@ export async function BlogShell({
       <header className="mx-auto hidden min-h-[88px] max-w-7xl items-center justify-between gap-6 px-page py-3 md:flex">
         <ReadingLink
           href="/"
-          aria-label={`${site.name || brandName}首页`}
-          className="flex min-w-fit flex-1 items-center gap-3"
+          aria-label={`${brandName}首页`}
+          className="flex min-w-0 flex-1 items-center gap-3"
         >
           <Image
             src={site.logo_url || "/images/brand-logo.png"}
@@ -322,11 +323,11 @@ export async function BlogShell({
             unoptimized
             className="h-[38px] w-[38px] shrink-0 rounded-[10px] object-contain"
           />
-          <span className="flex flex-col leading-tight">
-            <span className="font-serif text-[19px] font-bold text-[var(--text)]">
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate font-serif text-[19px] font-bold text-[var(--text)]">
               {brandName}
             </span>
-            <span className="text-[12px] text-[var(--text-muted)]">
+            <span className="truncate text-[12px] text-[var(--text-muted)]">
               {brandDomain}
             </span>
           </span>

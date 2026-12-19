@@ -1,10 +1,11 @@
 import uuid
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.identifiers import new_uuid7
 from app.core.pagination import PageResult
 from app.domains.assets.schemas import AssetRead
 from app.domains.settings.ai_defaults import AIStylePresetKey, validate_ai_image_size
@@ -265,6 +266,7 @@ class SlugSuggestion(BlogInput):
 
 
 class CoverGenerateInput(BlogInput):
+    operation_id: uuid.UUID = Field(default_factory=new_uuid7, description="每次生成前分配，重复提交同一编号不会再生图")
     title: str = Field(min_length=1, max_length=200, description="文章标题")
     summary: str = Field(default="", max_length=500, description="文章摘要")
     markdown: str = Field(default="", max_length=200000, description="文章 Markdown 正文")
@@ -301,7 +303,20 @@ class CoverGenerateInput(BlogInput):
         return cleaned or None
 
 
+GenerationState = Literal["pending", "unknown", "succeeded", "removed"]
+
+
+class CoverGenerationStatus(BlogInput):
+    operation_id: uuid.UUID
+    state: GenerationState
+    asset: AssetRead | None
+    model: str
+    size: str
+    cropped: bool | None
+
+
 class CoverGenerateResult(BlogInput):
+    operation_id: uuid.UUID
     asset: AssetRead = Field(description="生成并落盘后的本站 article 场景资产")
     model: str = Field(description="本次实际调用的生图模型标识")
     size: str = Field(description="本次请求上游使用的尺寸参数")

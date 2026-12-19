@@ -43,10 +43,9 @@ const siteSetting: AdminSiteSettingRead = {
 const ok = <T,>(data: T) =>
   HttpResponse.json({ code: "OK", message: "操作成功", data, request_id: "test-request" });
 
-function renderSettingsPage(principal: AdminRead = admin) {
-  const client = new QueryClient({
+function renderSettingsPage(principal: AdminRead = admin, client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  })) {
   return render(
     <ConfigProvider locale={zhCN}>
       <QueryClientProvider client={client}>
@@ -284,54 +283,33 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: /移除/ })).toBeDisabled();
   });
 
-  it("loads and saves the registration policy", async () => {
-    let payload: unknown;
-    server.use(
-      http.patch("http://127.0.0.1:3101/api/v1/admin/settings/registration", async ({ request }) => {
-        payload = await request.json();
-        return ok({ enabled: true, revision: 2, updated_at: now, updated_by: null });
-      }),
-    );
-    const user = userEvent.setup();
+  it("keeps reader registration closed even for an administrator with update permission", async () => {
+    const update = vi.spyOn(adminApi, "updateRegistrationSetting");
     renderSettingsPage({
       ...admin,
       is_superuser: false,
       permissions: ["settings:registration:read", "settings:registration:update"],
     });
 
-    await user.click(await screen.findByRole("switch", { name: "开放用户注册" }));
-    await user.click(screen.getByRole("button", { name: /保存设置/ }));
-    await waitFor(() => expect(payload).toEqual({ enabled: true, revision: 1 }));
+    expect(await screen.findByText("读者注册已关闭")).toBeVisible();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: /保存设置/ })).toBeNull();
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("handles a registration revision conflict and reloads the current policy", async () => {
-    let reads = 0;
-    server.use(
-      http.get("http://127.0.0.1:3101/api/v1/admin/settings/registration", () => {
-        reads += 1;
-        return ok({ enabled: reads > 1, revision: reads, updated_at: now, updated_by: null });
-      }),
-      http.patch("http://127.0.0.1:3101/api/v1/admin/settings/registration", () =>
-        HttpResponse.json(
-          { code: "SETTINGS_REVISION_MISMATCH", message: "设置已被修改", request_id: "test-request" },
-          { status: 412 },
-        ),
-      ),
-    );
+  it("keeps the original draft revision after a background refresh", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.spyOn(adminApi, "siteSetting").mockResolvedValue(siteSetting);
+    const update = vi.spyOn(adminApi, "updateSiteSetting").mockResolvedValue({ ...siteSetting, revision: 2 });
     const user = userEvent.setup();
-    renderSettingsPage({
-      ...admin,
-      is_superuser: false,
-      permissions: ["settings:registration:read", "settings:registration:update"],
-    });
-
-    const toggle = await screen.findByRole("switch", { name: "开放用户注册" });
-    expect(toggle).not.toBeChecked();
-    await user.click(toggle);
+    renderSettingsPage(admin, client);
+    const name = await screen.findByLabelText("站点名称");
+    await user.clear(name);
+    await user.type(name, "本地草稿");
+    client.setQueryData(["settings", "site"], { ...siteSetting, revision: 2, logo: null });
+    await screen.findByText("未上传");
     await user.click(screen.getByRole("button", { name: /保存设置/ }));
-    expect(await screen.findByText("设置已被其他管理员修改")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /加载最新配置/ }));
-    await waitFor(() => expect(toggle).toBeChecked());
+    await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ revision: 1, name: "本地草稿" })));
   });
 
   it("shows read-only registration settings and denies principals without read permissions", async () => {
@@ -340,8 +318,8 @@ describe("SettingsPage", () => {
       is_superuser: false,
       permissions: ["settings:registration:read"],
     });
-    expect(await screen.findByText("当前账号只有查看权限，注册开关不可修改。")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "开放用户注册" })).toBeDisabled();
+    expect(await screen.findByText("读者注册已关闭")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
 
     unmount();
     renderSettingsPage({ ...admin, is_superuser: false, permissions: [] });

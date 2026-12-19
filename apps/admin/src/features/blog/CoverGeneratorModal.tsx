@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { QueryState } from "@/components/PageFrame";
 import { canAccess, useCurrentAdmin } from "@/features/auth";
 import { blogApi } from "@/lib/api/blog";
-import { errorMessage } from "@/lib/api/http";
+import { ApiError, errorMessage } from "@/lib/api/http";
 
 type StylePresetKey = NonNullable<CoverGenerateInput["style_preset"]>;
 
@@ -71,7 +71,34 @@ export function CoverGeneratorModal({ open, article, onCancel, onApply }: CoverG
   const [cropToCoverRatio, setCropToCoverRatio] = useState(true);
   const [usePromptOverride, setUsePromptOverride] = useState(false);
   const [promptOverride, setPromptOverride] = useState("");
-  const [result, setResult] = useState<CoverGenerateResult | null>(null);
+  const [result, setResult] = useState<Omit<CoverGenerateResult, "prompt_used"> | null>(null);
+  const storageKey = `blog.cover.pending.${admin.id}`;
+  const [operation, setOperation] = useState<string | null>(null);
+  const [storageReady, setStorageReady] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [canFinish, setCanFinish] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    try {
+      setOperation(window.sessionStorage.getItem(storageKey));
+      setStorageReady(true);
+    } catch {
+      setStorageReady(false);
+      message.error("无法读取待核对的生图编号，请检查浏览器存储权限。");
+    }
+  }, [open, storageKey]);
+
+  const finishCheck = () => {
+    try {
+      window.sessionStorage.removeItem(storageKey);
+    } catch {
+      message.error("浏览器未能清除操作编号，请保留编号并检查存储权限。");
+      return;
+    }
+    setOperation(null);
+    setNotice("");
+    setCanFinish(false);
+  };
   const initializedRef = useRef(false);
   const lockRef = useRef(false);
 
@@ -125,17 +152,40 @@ export function CoverGeneratorModal({ open, article, onCancel, onApply }: CoverG
 
   const generate = useMutation({
     mutationFn: (input: CoverGenerateInput) => blogApi.generateCover(input),
+    retry: false,
     onSuccess: (data) => {
       setResult(data);
+      finishCheck();
       message.success("封面图已生成并保存到本站文件资产");
     },
     onError: (error) => {
+      setNotice(errorMessage(error));
       message.error(errorMessage(error));
     },
   });
 
-  const handleGenerate = async () => {
-    if (lockRef.current || generate.isPending) return;
+  const check = useMutation({
+    mutationFn: blogApi.coverGeneration,
+    retry: false,
+    onSuccess: ({ asset, state, model, size, cropped, operation_id }) => {
+      if (state === "succeeded" && asset && cropped !== null) {
+        setResult({ asset, model, size, cropped, operation_id });
+        finishCheck();
+        message.success("已找回生成的封面");
+        return;
+      }
+      setCanFinish(state !== "pending");
+      setNotice(state === "pending" ? "仍在处理中，请稍后再次核对。" :
+        state === "removed" ? "此前生成的图片已被删除。" : "结果未确认，请核对服务商记录和账单。");
+    },
+    onError: (error) => {
+      setCanFinish(error instanceof ApiError && error.status === 404);
+      setNotice(errorMessage(error));
+    },
+  });
+
+  const handleGenerate = () => {
+    if (!storageReady || lockRef.current || generate.isPending || operation) return;
     const title = article.title.trim();
     if (!title) {
       message.warning("请先填写文章标题，再生成封面图");
@@ -145,28 +195,33 @@ export function CoverGeneratorModal({ open, article, onCancel, onApply }: CoverG
       message.warning("已开启手动覆盖提示词，请输入完整提示词内容");
       return;
     }
-    lockRef.current = true;
+    let operationId: string;
     try {
-      await generate.mutateAsync({
-        title,
-        summary: article.summary,
-        markdown: article.markdown,
-        category_id: article.categoryId,
-        style_preset: stylePreset,
-        custom_style_prompt: stylePreset === "custom" ? customStylePrompt : undefined,
-        extra_instruction: extraInstruction.trim() || undefined,
-        prompt_override: usePromptOverride ? promptOverride.trim() : undefined,
-        image_size: imageSize.trim() || undefined,
-        crop_to_cover_ratio: cropToCoverRatio,
-      });
+      operationId = window.crypto.randomUUID();
+      window.sessionStorage.setItem(storageKey, operationId);
     } catch {
-      // 错误已在 onError 中提示，保留当前输入方便重试。
-    } finally {
-      lockRef.current = false;
+      message.error("无法创建或保存操作编号，请检查浏览器安全上下文和存储权限。");
+      return;
     }
+    lockRef.current = true;
+    setOperation(operationId);
+    setResult(null);
+    generate.mutate({
+      operation_id: operationId,
+      title,
+      summary: article.summary,
+      markdown: article.markdown,
+      category_id: article.categoryId,
+      style_preset: stylePreset,
+      custom_style_prompt: stylePreset === "custom" ? customStylePrompt : undefined,
+      extra_instruction: extraInstruction.trim() || undefined,
+      prompt_override: usePromptOverride ? promptOverride.trim() : undefined,
+      image_size: imageSize.trim() || undefined,
+      crop_to_cover_ratio: cropToCoverRatio,
+    }, { onSettled: () => { lockRef.current = false; } });
   };
 
-  const canGenerate = Boolean(query.data?.enabled && query.data?.configured && article.title.trim());
+  const canGenerate = Boolean(storageReady && !operation && query.data?.enabled && query.data?.configured && article.title.trim());
 
   return (
     <Modal
@@ -189,7 +244,7 @@ export function CoverGeneratorModal({ open, article, onCancel, onApply }: CoverG
               icon={result ? <ReloadOutlined /> : <ThunderboltOutlined />}
               loading={generate.isPending}
               disabled={!canGenerate}
-              onClick={() => void handleGenerate()}
+              onClick={handleGenerate}
             >
               {result ? "重新生成" : "开始生成封面"}
             </Button>
@@ -210,6 +265,25 @@ export function CoverGeneratorModal({ open, article, onCancel, onApply }: CoverG
         </Flex>
       )}
     >
+      {operation && !generate.isPending && (
+        <Alert
+          showIcon
+          type="warning"
+          title="上次生成尚未确认，请先核对，重复生成可能再次计费"
+          description={(
+            <Space direction="vertical">
+              <Typography.Text copyable>{operation}</Typography.Text>
+              {notice && <Typography.Text>{notice}</Typography.Text>}
+              <Space wrap>
+                <Button loading={check.isPending} onClick={() => check.mutate(operation)}>核对生成结果</Button>
+                {canFinish && (
+                  <Button disabled={check.isPending} onClick={finishCheck}>已核对服务商记录，结束核对</Button>
+                )}
+              </Space>
+            </Space>
+          )}
+        />
+      )}
       <QueryState
         loading={query.isLoading}
         error={query.isError ? errorMessage(query.error) : undefined}

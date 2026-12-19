@@ -23,7 +23,7 @@ Router 不处理文件系统或数据库事务。Repository 只读写资产元�
 3. Service 校验受控 `scene`、扩展名、场景体积上限和上传主体可用场景。
 4. 本地驱动以 64 KiB 分块在线程池读取，计算 SHA-256，并通过 Magic Number 与 OOXML ZIP 结构探测真实类型。对 `avatar`、`article`、`product` 场景的静态图片（JPEG、PNG、WebP），在受并发信号量与排队超时保护的线程池中执行完整解码、防解压缩炸弹校验、EXIF 方向固化、有效透明通道检测、sRGB 规范化、按场景只缩不放等比缩放及无 EXIF 的阶梯质量 WebP 编码，最终以压缩后的 WebP 主图字节重新计算大小与 SHA-256；对配置了缩略图规格且主图宽度超过 `720px` 的场景（`article`、`product`），同步派生 `720px` 宽的 `*_thumb.webp` 缩略图；`article` 场景的 GIF 动图保持原样透传。
 5. 主图与可选缩略图先写入私有 staging，完成 `fsync` 后以 `os.replace` 原子提交到公开根目录；任一步骤失败回滚已提交文件。
-6. 元数据（含可选 `thumb_file_key`、`thumb_url`、`thumb_file_size`）写入 PostgreSQL；提交失败时对已经落盘的主图与缩略图执行补偿删除。
+6. 元数据（含可选 `thumb_file_key`、`thumb_url`、`thumb_file_size`）写入 PostgreSQL。确认事务失败时补偿删除本次新写的主图与缩略图。若提交结果未知则保留文件，按日志中的资产 ID 与数据库记录核对后再处理。AI 生图在资产事务内完成操作确认和成功审计，命中重复资产时也执行确认，不清理既有文件。
 7. 返回 `/static/uploads/{scene}/{YYYYMMDD}/{hash}_{uuid}.{ext}` 主图站内路径（静态图片场景统一输出 `.webp`）及可选缩略图路径 `/static/uploads/{scene}/{YYYYMMDD}/{hash}_{uuid}_thumb.webp`。
 
 同一上传主体、场景和 SHA-256 哈希命中唯一约束时复用已有资产。去重不跨主体，避免共享物理对象导致授权和删除引用不明确。

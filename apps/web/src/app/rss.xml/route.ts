@@ -1,4 +1,4 @@
-import { getBlogSite, getPublicPosts } from "@/features/blog";
+import { getBlogSite, getPublicPosts, listUrl, pageNumber } from "@/features/blog";
 import { publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +12,23 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export async function GET() {
+function missingPage() {
+  return new Response("订阅页不存在", { status: 404, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function GET(request: Request) {
+  const pages = new URL(request.url).searchParams.getAll("page");
+  const page = pageNumber(pages.length > 1 ? pages : pages[0]);
+  if (!page) return missingPage();
   try {
     const [site, data] = await Promise.all([
       getBlogSite(),
-      getPublicPosts({ page: 1, page_size: 20 }),
+      getPublicPosts({ page, page_size: 20 }),
     ]);
+    if (page > 1 && page > data.total_pages) return missingPage();
     const origin = publicOrigin().origin;
-    const feedUrl = `${origin}/rss.xml`;
+    const feedLink = (rel: "self" | "next" | "prev", target: number) =>
+      `    <atom:link href="${escapeXml(origin + listUrl("/rss.xml", target))}" rel="${rel}" type="application/rss+xml" />`;
     const itemsXml = data.items
       .map((post) => {
         const link = `${origin}/posts/${post.slug}`;
@@ -45,7 +54,9 @@ export async function GET() {
       `    <link>${escapeXml(origin)}</link>`,
       `    <description>${escapeXml(site.description)}</description>`,
       "    <language>zh-CN</language>",
-      `    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
+      feedLink("self", page),
+      ...(page > 1 ? [feedLink("prev", page - 1)] : []),
+      ...(page < data.total_pages ? [feedLink("next", page + 1)] : []),
       itemsXml,
       "  </channel>",
       "</rss>",

@@ -7,6 +7,7 @@ import ipaddress
 import socket
 import uuid
 import warnings
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -22,10 +23,11 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.core.request_metadata import RequestMetadata
 from app.core.security import decrypt_secret
-from app.db.repositories import SystemSettingRepository
+from app.db.repositories import AssetRepository, SystemSettingRepository
 from app.db.repositories.blog import BlogRepository
-from app.domains.assets.schemas import UploaderType, UploadScene
-from app.domains.blog.schemas import CoverGenerateInput, CoverGenerateResult
+from app.db.transaction import transaction_scope
+from app.domains.assets.schemas import AssetRead, UploaderType, UploadScene
+from app.domains.blog.schemas import CoverGenerateInput, CoverGenerateResult, CoverGenerationStatus, GenerationState
 from app.domains.settings.ai_defaults import render_ai_cover_prompt, resolve_style_prompt
 from app.domains.settings.schemas import AIModelItemRead, AIModelsProbeIn, AIModelsProbeResult, AISettingValue
 from app.services.assets import AssetService, AssetUploader
@@ -342,8 +344,44 @@ class AIImageService:
         items.sort(key=lambda item: (not item.is_image_candidate, item.id.lower()))
         return AIModelsProbeResult(base_url=base_url, models=items)
 
+    async def generation_status(self, operation_id: uuid.UUID) -> CoverGenerationStatus:
+        try:
+            record = await self._blog_repo.generation(self._actor_id, operation_id)
+            asset = None
+            if record is not None and record.state == "succeeded" and record.asset_id is not None:
+                asset = await AssetRepository(self._session).get(record.asset_id)
+        except SQLAlchemyError as exc:
+            raise AppException(
+                status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="暂时无法核对生图结果，请保留操作编号"
+            ) from exc
+        if record is None:
+            raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="未找到该生图操作")
+        state: GenerationState
+        if record.state == "succeeded":
+            state = "succeeded" if asset is not None else "removed"
+        elif record.state == "pending" and datetime.now(UTC) < record.deadline:
+            state = "pending"
+        else:
+            state = "unknown"
+        return CoverGenerationStatus(
+            operation_id=operation_id,
+            state=state,
+            asset=AssetRead.model_validate(asset) if asset is not None else None,
+            model=record.model,
+            size=record.size,
+            cropped=record.cropped,
+        )
+
     async def generate_blog_cover(self, payload: CoverGenerateInput) -> CoverGenerateResult:
         """结合文章内容与后台提示词规则生成封面图，标准化后入库本站 article 资产。"""
+        try:
+            return await self._generate_once(payload)
+        except SQLAlchemyError as exc:
+            raise AppException(
+                status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="生图记录暂时不可用，请保留编号并核对结果"
+            ) from exc
+
+    async def _generate_once(self, payload: CoverGenerateInput) -> CoverGenerateResult:
         saved = await self._read_ai_setting()
         if not saved.enabled:
             raise AppException(
@@ -389,15 +427,76 @@ class AIImageService:
         size = payload.image_size or saved.image_size
         crop_enabled = saved.crop_to_cover_ratio if payload.crop_to_cover_ratio is None else payload.crop_to_cover_ratio
 
-        raw_image = await self._request_generated_image(
-            base_url=saved.base_url,
-            api_key=api_key,
-            model=saved.image_model,
-            prompt=prompt_used,
-            size=size,
-            quality=saved.image_quality,
+        # 提交唯一占位后再调用上游，等待图片期间不持有数据库事务。
+        async with transaction_scope(self._session):
+            generation_id = await self._blog_repo.reserve_generation(
+                self._actor_id,
+                payload.operation_id,
+                deadline=datetime.now(UTC) + timedelta(seconds=self._settings.ai_image_timeout_seconds + 30),
+                model=saved.image_model,
+                size=size,
+            )
+        if generation_id is None:
+            raise AppException(status_code=409, code=ErrorCode.STATE_CONFLICT, message="该操作已提交，请核对原操作结果")
+        audit = AuditCoordinator(
+            session=self._session,
+            session_factory=self._session_factory,
+            actor_id=self._actor_id,
+            metadata=self._metadata,
         )
+        event_id = None
+        try:
+            event_id = await audit.start(
+                action="blog.cover.generate", target_type="cover_generation", target_id=generation_id
+            )
+            try:
+                async with asyncio.timeout(self._settings.ai_image_timeout_seconds):
+                    raw_image = await self._request_generated_image(
+                        base_url=saved.base_url,
+                        api_key=api_key,
+                        model=saved.image_model,
+                        prompt=prompt_used,
+                        size=size,
+                        quality=saved.image_quality,
+                    )
+            except TimeoutError as exc:
+                raise AppException(
+                    status_code=504, code=ErrorCode.AI_UPSTREAM_TIMEOUT, message="生图超时，结果未知，请核对操作和账单"
+                ) from exc
+            return await self._save_cover(
+                raw_image,
+                operation_id=payload.operation_id,
+                model=saved.image_model,
+                size=size,
+                prompt_used=prompt_used,
+                active_style=active_style,
+                crop_enabled=crop_enabled,
+                audit=audit,
+                event_id=event_id,
+            )
+        except Exception, asyncio.CancelledError:
+            if event_id is not None:
+                await audit.finish_failed(event_id, result="failed")
+            # 提交响应丢失时保留已经成功的结果。进程中止时由查询端按截止时间判定。
+            async with self._session_factory() as session, transaction_scope(session):
+                record = await BlogRepository(session).generation(self._actor_id, payload.operation_id, lock=True)
+                if record is not None and record.state == "pending":
+                    record.state = "unknown"
+            raise
 
+    async def _save_cover(
+        self,
+        raw_image: bytes,
+        *,
+        operation_id: uuid.UUID,
+        model: str,
+        size: str,
+        prompt_used: str,
+        active_style: str,
+        crop_enabled: bool,
+        audit: AuditCoordinator,
+        event_id: uuid.UUID,
+    ) -> CoverGenerateResult:
         try:
             prepared_bytes, extension, cropped = await asyncio.to_thread(
                 _prepare_cover_bytes, raw_image, crop_to_cover_ratio=crop_enabled
@@ -406,7 +505,7 @@ class AIImageService:
             raise AppException(
                 status_code=502,
                 code=ErrorCode.AI_IMAGE_INVALID,
-                message="上游返回的生成图无法解码或格式不受支持，请更换模型或重试",
+                message="上游已返回图片但格式不受支持，请核对本次生成费用",
             ) from exc
 
         asset_service = AssetService(
@@ -416,38 +515,38 @@ class AIImageService:
             storage=self._storage,
             metadata=self._metadata,
         )
+
+        async def finalize(asset: AssetRead) -> None:
+            record = await self._blog_repo.generation(self._actor_id, operation_id, lock=True)
+            if record is None or record.state != "pending":
+                raise AppException(status_code=409, code=ErrorCode.STATE_CONFLICT, message="生图操作状态已变化")
+            record.asset_id = asset.id
+            record.cropped = cropped
+            record.state = "succeeded"
+            await audit.succeed(
+                event_id,
+                {
+                    "operation_id": str(operation_id),
+                    "model": model,
+                    "size": size,
+                    "style_preset": active_style,
+                    "cropped": cropped,
+                    "asset_id": str(asset.id),
+                },
+            )
+
         asset = await asset_service.upload(
             source=io.BytesIO(prepared_bytes),
             original_name=f"ai-cover.{extension}",
             scene=UploadScene.ARTICLE,
             uploader=AssetUploader(type=UploaderType.ADMIN, id=self._actor_id),
-        )
-
-        async def record_audit() -> None:
-            return None
-
-        await AuditCoordinator(
-            session=self._session,
-            session_factory=self._session_factory,
-            actor_id=self._actor_id,
-            metadata=self._metadata,
-        ).execute(
-            action="blog.cover.generate",
-            target_type="asset",
-            target_id=asset.id,
-            changed_fields={
-                "model": saved.image_model,
-                "size": size,
-                "style_preset": active_style,
-                "cropped": cropped,
-                "asset_id": str(asset.id),
-            },
-            operation=record_audit,
+            finalize=finalize,
         )
 
         return CoverGenerateResult(
+            operation_id=operation_id,
             asset=asset,
-            model=saved.image_model,
+            model=model,
             size=size,
             cropped=cropped,
             prompt_used=prompt_used,
@@ -497,8 +596,9 @@ class AIImageService:
             try:
                 rows = await self._blog_repo.taxonomy("categories", [payload.category_id])
             except SQLAlchemyError as exc:
-                logger.opt(exception=exc).warning("failed to load category name for cover generation")
-                rows = []
+                raise AppException(
+                    status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="分类暂时不可用，未发起生图"
+                ) from exc
             if rows:
                 return rows[0].name
         return payload.category_name or "未分类"
@@ -553,7 +653,7 @@ class AIImageService:
             raise AppException(
                 status_code=504,
                 code=ErrorCode.AI_UPSTREAM_TIMEOUT,
-                message="生成封面图超时，请稍后重试或切换更快的模型",
+                message="生图超时，结果未知，请先核对操作和账单",
             ) from exc
         except httpx.HTTPError as exc:
             logger.bind(upstream_host=urlsplit(endpoint).hostname, model=model).warning(
@@ -642,7 +742,7 @@ class AIImageService:
             raise AppException(
                 status_code=504,
                 code=ErrorCode.AI_UPSTREAM_TIMEOUT,
-                message="下载上游生成图超时，请重试",
+                message="下载生成图超时，请先核对上游生成结果和账单",
             ) from exc
         except httpx.HTTPError as exc:
             raise AppException(

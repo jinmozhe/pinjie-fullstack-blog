@@ -1,12 +1,17 @@
 """仅在明确授权的独立 PostgreSQL 测试环境运行。"""
 
 import asyncio
+import base64
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
+import httpx
 import pytest
+from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -16,10 +21,13 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.core.identifiers import new_uuid7
 from app.core.request_metadata import RequestMetadata
-from app.db.models import Admin, Asset, AuditEvent, Category, Post, PostAsset, PostTag, Tag
+from app.core.security import encrypt_secret
+from app.db.models import Admin, Asset, AuditEvent, Category, CoverGeneration, Post, PostAsset, PostTag, Tag
+from app.db.repositories import SystemSettingRepository
 from app.db.repositories.asset import AssetRepository
 from app.domains.blog.public_schemas import PublicPostQuery
 from app.domains.blog.schemas import (
+    CoverGenerateInput,
     PostBatch,
     PostCreate,
     PostStatusUpdate,
@@ -28,6 +36,8 @@ from app.domains.blog.schemas import (
     TaxonomyCreate,
     TaxonomyDelete,
 )
+from app.domains.settings.schemas import AISettingValue
+from app.services.ai_images import AIImageService
 from app.services.assets import AssetService
 from app.services.blog import BlogService
 from app.services.public_blog import PublicBlogService
@@ -85,11 +95,100 @@ async def blog_database(tmp_path):
             await session.execute(delete(Post).where(Post.id.in_(post_ids)))
             for model in (Category, Tag):
                 await session.execute(delete(model).where(model.slug.like(f"test-{suffix}-%")))
+            await session.execute(delete(CoverGeneration).where(CoverGeneration.actor_id == actor))
             await session.execute(delete(Asset).where(Asset.uploader_id == actor))
             await session.execute(delete(AuditEvent).where(AuditEvent.actor_id == actor))
             await session.execute(delete(Admin).where(Admin.id == actor))
             await session.commit()
         await engine.dispose()
+
+
+@pytest.mark.integration
+async def test_cover_generation_confirmation_and_deduplication(blog_database, monkeypatch):
+    db = blog_database
+    key = new_uuid7().hex
+    db.settings.settings_encryption_key = key
+    db.settings.ai_allow_private_network = True
+    config = AISettingValue(
+        enabled=True,
+        base_url="https://127.0.0.1/v1",
+        api_key_ciphertext=encrypt_secret(new_uuid7().hex, key),
+        image_model="test-image",
+    )
+    monkeypatch.setattr(
+        SystemSettingRepository, "get", AsyncMock(return_value=SimpleNamespace(setting_value=config.model_dump()))
+    )
+    image = BytesIO()
+    Image.new("RGB", (940, 400), "blue").save(image, "PNG")
+    calls = 0
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def upstream(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            started.set()
+            await asyncio.wait_for(release.wait(), timeout=10)
+            raise httpx.ReadTimeout("test", request=request)
+        return httpx.Response(200, json={"data": [{"b64_json": base64.b64encode(image.getvalue()).decode()}]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as http, db.factory() as session:
+        service = AIImageService(
+            session=session,
+            session_factory=db.factory,
+            settings=db.settings,
+            metadata=db.metadata,
+            storage=db.storage,
+            actor_id=db.actor,
+            http_client=http,
+        )
+        first = CoverGenerateInput(title="超时")
+        pending = asyncio.create_task(service.generate_blog_cover(first))
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            async with db.factory() as concurrent:
+                other = AIImageService(
+                    session=concurrent,
+                    session_factory=db.factory,
+                    settings=db.settings,
+                    metadata=db.metadata,
+                    storage=db.storage,
+                    actor_id=db.actor,
+                    http_client=http,
+                )
+                assert (await other.generation_status(first.operation_id)).state == "pending"
+                with pytest.raises(AppException) as conflict:
+                    await other.generate_blog_cover(first)
+                assert conflict.value.status_code == 409
+        finally:
+            release.set()
+            await asyncio.gather(pending, return_exceptions=True)
+        with pytest.raises(AppException) as timeout:
+            await pending
+        assert timeout.value.status_code == 504
+        assert (await service.generation_status(first.operation_id)).state == "unknown"
+        with pytest.raises(AppException) as duplicate:
+            await service.generate_blog_cover(first)
+        assert duplicate.value.status_code == 409
+        assert calls == 1
+        second = CoverGenerateInput(title="生成")
+        result = await service.generate_blog_cover(second)
+        status = await service.generation_status(second.operation_id)
+        assert status.state == "succeeded" and status.asset == result.asset
+        assert result.asset.mime_type == "image/webp"
+        with pytest.raises(AppException) as repeated:
+            await service.generate_blog_cover(second)
+        assert repeated.value.status_code == 409
+        assert calls == 2
+        reused = await service.generate_blog_cover(CoverGenerateInput(title="相同图片"))
+        assert reused.asset.id == result.asset.id
+        async with db.factory() as reader:
+            events = list(await reader.scalars(select(AuditEvent).where(AuditEvent.actor_id == db.actor)))
+            assert sorted(event.result for event in events) == ["failed", "succeeded", "succeeded"]
+            for event in events:
+                if event.result == "succeeded":
+                    assert event.changed_fields["asset_id"] == str(result.asset.id)
 
 
 @pytest.mark.integration

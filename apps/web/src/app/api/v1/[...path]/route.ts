@@ -88,7 +88,7 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     }
     const responseHeaders = response.headers as Headers & { getSetCookie?: () => string[] };
     for (const cookie of responseHeaders.getSetCookie?.() ?? []) {
-      if (cookie.startsWith("pinjie_web_")) outgoing.append("set-cookie", cookie);
+      if (WEB_COOKIE_NAMES.has(cookie.split("=", 1)[0]?.trim() ?? "")) outgoing.append("set-cookie", cookie);
     }
     return new NextResponse(response.body, { status: response.status, headers: outgoing });
   } catch {

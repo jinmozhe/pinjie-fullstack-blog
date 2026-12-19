@@ -20,6 +20,7 @@ from .schemas import (
     BlogBatchResult,
     CoverGenerateInput,
     CoverGenerateResult,
+    CoverGenerationStatus,
     MarkdownPreview,
     MarkdownPreviewInput,
     PostBatch,
@@ -126,8 +127,21 @@ async def get_cover_ai_options(
     return success_response(data=await service.blog_cover_ai_options(), request_id=current_request_id())
 
 
+@router.get(
+    "/cover/generations/{operation_id}",
+    response_model=ResponseModel[CoverGenerationStatus],
+    summary="核对当前管理员的一次封面生成结果，不会发出生图请求",
+    dependencies=[Depends(require_any_permission(PermissionCode.POSTS_CREATE, PermissionCode.POSTS_UPDATE))],
+)
+async def get_cover_generation(
+    operation_id: uuid.UUID, service: AIImageServiceDependency
+) -> ResponseModel[CoverGenerationStatus]:
+    return success_response(data=await service.generation_status(operation_id), request_id=current_request_id())
+
+
 @router.post(
     "/cover/generate",
+    responses={502: {"description": "上游调用异常，请核对操作结果"}, 504: {"description": "上游超时，结果未知"}},
     response_model=ResponseModel[CoverGenerateResult],
     summary="结合文章内容与提示词模板调用第三方 AI 生成封面图并入库资产",
     dependencies=[

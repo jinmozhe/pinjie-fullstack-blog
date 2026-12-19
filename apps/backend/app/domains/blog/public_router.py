@@ -69,6 +69,7 @@ async def public_taxonomies(
         Slug | None,
         Query(description="仅 kind=tags 时生效：按指定分类标识聚合相关标签并按分类内公开文章数倒序返回"),
     ] = None,
+    featured_only: Annotated[bool, Query(description="仅标签列表可用，仅返回有公开文章的首页推荐标签")] = False,
     include_empty: Annotated[
         bool,
         Query(description="仅 kind=categories 时生效：是否包含尚无公开文章的后台分类，默认仅返回有公开文章的分类"),
@@ -81,6 +82,7 @@ async def public_taxonomies(
             page_size=page_size,
             category=category,
             include_empty=include_empty,
+            featured_only=featured_only,
         ),
         request_id=current_request_id(),
     )

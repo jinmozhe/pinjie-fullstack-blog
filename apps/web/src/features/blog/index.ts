@@ -12,4 +12,5 @@ export {
 } from "./pages";
 export { getBlogSite, getPublicPosts, getTaxonomyPage } from "./data";
 export type { ReadingSearchParams } from "./urls";
+export { listUrl, pageNumber } from "./urls";
 export { sitemapIndexResponse, sitemapPageResponse } from "./sitemap";
