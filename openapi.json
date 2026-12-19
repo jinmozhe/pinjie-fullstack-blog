@@ -8261,6 +8261,10 @@
             "title": "Description",
             "description": "Web 默认站点描述"
           },
+          "author": {
+            "$ref": "#/components/schemas/SiteAuthor",
+            "description": "由站点管理员填写的作者资料"
+          },
           "revision": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -8293,6 +8297,7 @@
           "title",
           "keywords",
           "description",
+          "author",
           "revision",
           "updated_at",
           "updated_by"
@@ -13204,6 +13209,42 @@
         ],
         "title": "SessionRead"
       },
+      "SiteAuthor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "description": "公开署名，留空则不公开作者资料"
+          },
+          "bio": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Bio",
+            "description": "关于页作者简介"
+          },
+          "expertise": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Expertise",
+            "description": "作者专业领域"
+          },
+          "use_site_logo": {
+            "type": "boolean",
+            "title": "Use Site Logo",
+            "description": "使用已上传的站点 LOGO 作为公开头像"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "bio",
+          "expertise",
+          "use_site_logo"
+        ],
+        "title": "SiteAuthor"
+      },
       "SiteLogoRead": {
         "properties": {
           "url": {
@@ -13267,6 +13308,17 @@
             "type": "string",
             "title": "Description",
             "description": "Web 默认站点描述"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅在填写公开署名后提供作者资料"
           }
         },
         "additionalProperties": false,
@@ -13276,7 +13328,8 @@
           "logo_url",
           "title",
           "keywords",
-          "description"
+          "description",
+          "author"
         ],
         "title": "SiteProfileRead"
       },
@@ -13344,6 +13397,17 @@
             ],
             "title": "Description",
             "description": "Web 默认站点描述"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "整体更新作者资料，署名留空停止公开"
           }
         },
         "additionalProperties": false,

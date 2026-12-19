@@ -138,7 +138,9 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
               placeholder="my-first-post"
             />
           </Form.Item>
-          <Form.Item name="summary" label="摘要"><Input.TextArea rows={2} maxLength={500} showCount /></Form.Item>
+          <Form.Item name="summary" label="摘要" extra="留空时，保存后自动从正文提取最多 200 字。填写后始终使用手写摘要。">
+            <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
           <Tabs activeKey={tab} onChange={(value) => { setTab(value); if (value === "preview") void refreshPreview(); }} items={[
             { key: "write", label: "Markdown 编辑", forceRender: true, children: <>
               <div className="blog-editor-toolbar">

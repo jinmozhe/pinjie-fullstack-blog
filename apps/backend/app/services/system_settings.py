@@ -99,6 +99,7 @@ class SystemSettingsService:
         await self._require_valid_media(value.logo)
         return SiteProfileRead(
             name=value.name,
+            author=value.author if value.author.name else None,
             logo_url=self._logo_url(value.logo, setting.revision) if value.logo is not None else None,
             title=value.title,
             keywords=value.keywords,
@@ -117,11 +118,14 @@ class SystemSettingsService:
             setting, current = await self._read("site", SiteSettingValue, for_update=True)
             self._check_revision(setting, payload.revision)
             updates = payload.model_dump(exclude_unset=True, exclude_none=True, exclude={"revision"})
-            merged = SiteSettingValue.model_validate({**current.model_dump(mode="python"), **updates})
+            previous = current.model_dump(mode="python")
+            merged = SiteSettingValue.model_validate({**previous, **updates})
             for field, new_value in updates.items():
-                old_value = getattr(current, field)
+                old_value = previous[field]
                 if old_value != new_value:
-                    changed_fields[field] = {"old": old_value, "new": new_value}
+                    changed_fields[field] = (
+                        {"changed": True} if field == "author" else {"old": old_value, "new": new_value}
+                    )
             self._apply(setting, merged, actor_id)
             return await self._admin_site(setting, merged)
 
@@ -322,6 +326,7 @@ class SystemSettingsService:
     async def _admin_site(self, setting: SystemSetting, value: SiteSettingValue) -> AdminSiteSettingRead:
         return AdminSiteSettingRead(
             name=value.name,
+            author=value.author,
             logo=(
                 SiteLogoRead(
                     url=self._logo_url(value.logo, setting.revision),

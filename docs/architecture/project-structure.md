@@ -42,7 +42,7 @@ apps/admin/src/lib/api :: admin.test.ts, admin.ts, blog.ts, http.test.ts, http.t
 apps/admin/src/test :: matchers.d.ts, server.ts, setup.ts
 apps/backend :: .env.example, .importlinter, .python-version, AGENTS.md, Dockerfile, README.md, alembic.ini, pyproject.toml, uv.lock
 apps/backend/alembic :: env.py, script.py.mako
-apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, README.md
+apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, README.md
 apps/backend/app :: __init__.py, api_router.py, main.py
 apps/backend/app/api :: __init__.py, dependencies.py
 apps/backend/app/core :: __init__.py, cache_keys.py, client_identity.py, config.py, context.py, cookies.py, csrf.py, error_codes.py, exceptions.py, health.py, identifiers.py, logging.py, middleware.py, openapi.py, pagination.py, password_policy.py, payload_sanitizer.py, privacy.py, product.py, rate_limit.py, redis.py, request_metadata.py, resources.py, response.py, security.py
@@ -86,7 +86,7 @@ apps/web/src/components/uploader :: ImageUploader.test.tsx, ImageUploader.tsx, i
 apps/web/src/features :: StageC.test.tsx
 apps/web/src/features/account :: AccountCenter.tsx, AccountSessionRecovery.tsx
 apps/web/src/features/auth :: AuthForm.tsx, api.ts, index.ts
-apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, SearchDialog.tsx, SearchForm.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.ts, theme.ts, urls.ts
+apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, SearchDialog.tsx, SearchForm.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.test.ts, sitemap.ts, theme.ts, urls.ts
 apps/web/src/features/site :: SiteBrand.tsx, index.ts, profile.ts
 apps/web/src/features/system :: SystemStatusCard.test.tsx, SystemStatusCard.tsx
 apps/web/src/lib :: public-origin.ts, utils.ts

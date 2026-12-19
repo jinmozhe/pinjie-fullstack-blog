@@ -80,7 +80,7 @@ class PublicBlogService:
             PublicPostSummary(
                 title=post.title,
                 slug=post.slug,
-                summary=post.summary,
+                summary=post.summary.strip() or post.generated_summary or post.title,
                 post_type=PostType(post.post_type),
                 category=category_map.get(post.category_id) if post.category_id else None,
                 tags=[

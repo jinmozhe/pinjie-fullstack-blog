@@ -13,7 +13,7 @@ export const handlers = [
     ok({ registration_enabled: true }),
   ),
   http.get("http://127.0.0.1:3100/api/v1/system/site-profile", () =>
-    ok({ name: "品界", logo_url: "/static/settings/site/logo.png?v=2", title: "品界网络科技", keywords: ["品界"], description: "可靠的数字产品与服务" }),
+    ok({ name: "品界", logo_url: "/static/settings/site/logo.png?v=2", title: "品界网络科技", keywords: ["品界"], description: "可靠的数字产品与服务", author: null }),
   ),
   http.post("http://127.0.0.1:3100/api/v1/auth/login", () => ok({ principal: user, session_id: session.id, access_expires_at: now, idle_expires_at: now, absolute_expires_at: now })),
   http.post("http://127.0.0.1:3100/api/v1/auth/register", () => ok({ principal: user, session_id: session.id, access_expires_at: now, idle_expires_at: now, absolute_expires_at: now })),

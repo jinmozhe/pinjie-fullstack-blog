@@ -621,6 +621,10 @@ export type AdminSiteSettingRead = {
      */
     description: string;
     /**
+     * 由站点管理员填写的作者资料
+     */
+    author: SiteAuthor;
+    /**
      * Revision
      *
      * 当前设置修订号
@@ -4219,6 +4223,36 @@ export type SessionRead = {
 };
 
 /**
+ * SiteAuthor
+ */
+export type SiteAuthor = {
+    /**
+     * Name
+     *
+     * 公开署名，留空则不公开作者资料
+     */
+    name: string;
+    /**
+     * Bio
+     *
+     * 关于页作者简介
+     */
+    bio: string;
+    /**
+     * Expertise
+     *
+     * 作者专业领域
+     */
+    expertise: string;
+    /**
+     * Use Site Logo
+     *
+     * 使用已上传的站点 LOGO 作为公开头像
+     */
+    use_site_logo: boolean;
+};
+
+/**
  * SiteLogoRead
  */
 export type SiteLogoRead = {
@@ -4276,6 +4310,10 @@ export type SiteProfileRead = {
      * Web 默认站点描述
      */
     description: string;
+    /**
+     * 仅在填写公开署名后提供作者资料
+     */
+    author: SiteAuthor | null;
 };
 
 /**
@@ -4312,6 +4350,10 @@ export type SiteSettingPatchIn = {
      * Web 默认站点描述
      */
     description?: string | null;
+    /**
+     * 整体更新作者资料，署名留空停止公开
+     */
+    author?: SiteAuthor | null;
 };
 
 /**

@@ -111,6 +111,7 @@ class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     title: Mapped[str] = mapped_column(String(200), comment="文章标题")
     slug: Mapped[str] = mapped_column(String(120), comment="首次发布后固定且回收站继续占用的网址标识")
     summary: Mapped[str] = mapped_column(String(500), default="", comment="可选文章摘要")
+    generated_summary: Mapped[str | None] = mapped_column(String(200), comment="未填写人工摘要时生成的公开摘要")
     markdown: Mapped[str] = mapped_column(Text, comment="Markdown 当前正文，不保留历史版本")
     status: Mapped[str] = mapped_column(String(16), default="public", comment="public 公开或 hidden 隐藏")
     post_type: Mapped[str] = mapped_column(

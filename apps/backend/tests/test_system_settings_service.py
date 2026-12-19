@@ -21,6 +21,7 @@ from app.domains.settings.schemas import (
     AISettingValue,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
+    SiteAuthor,
     SiteLogoValue,
     SiteSettingPatchIn,
     SiteSettingValue,
@@ -147,6 +148,7 @@ def _prepared(*, old_revision: int = 3, new_revision: int = 4) -> PreparedMediaO
 async def test_system_settings_reads_public_and_admin_views(tmp_path: Path) -> None:
     logo = _logo()
     site = _setting("site", _site_value(logo=logo), revision=7)
+    site.setting_value.pop("author")
     registration = _setting("registration", RegistrationSettingValue(enabled=True), revision=4)
     updater_id = uuid.uuid7()
     site.updated_by_id = updater_id
@@ -169,9 +171,28 @@ async def test_system_settings_reads_public_and_admin_views(tmp_path: Path) -> N
     assert admin_site.updated_by.display_name == "Settings Admin"
     assert profile.logo_url == admin_site.logo.url
     assert profile.name == "Pinjie"
+    assert profile.author == admin_site.author
+    assert profile.author.name == "近墨者"
+    assert "Settings Admin" not in profile.model_dump_json()
     assert admin_registration.enabled is False
     assert registration_enabled is False
     assert repository.get.await_args_list[-1].kwargs == {"for_update": True}
+
+
+@pytest.mark.asyncio
+async def test_author_is_public_only_with_a_nonblank_byline(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
+    site = _setting("site", _site_value())
+    repository = SimpleNamespace(get=AsyncMock(return_value=site), get_admin_summary=AsyncMock(return_value=None))
+    service = _service(tmp_path, repository=repository, actor_id=uuid.uuid7())
+    author = SiteAuthor(name=" 笔名 ", bio=" 个人介绍 ", expertise="工程实践", use_site_logo=True)
+    updated = await service.update_site(SiteSettingPatchIn(revision=3, author=author))
+    assert updated.author.name == "笔名"
+    assert (await service.site_profile()).author == updated.author
+    hidden = SiteAuthor(name="  ", bio="未公开的介绍", expertise="", use_site_logo=False)
+    await service.update_site(SiteSettingPatchIn(revision=updated.revision, author=hidden))
+    assert (await service.site_profile()).author is None
+    assert (await service.site_for_admin()).author.bio == hidden.bio
 
 
 @pytest.mark.asyncio

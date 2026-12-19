@@ -42,7 +42,7 @@ import { canAccess, useCurrentAdmin } from "@/features/auth";
 import { adminApi } from "@/lib/api/admin";
 import { ApiError, errorMessage } from "@/lib/api/http";
 
-type SiteFormValues = Pick<SiteSettingPatchIn, "name" | "title" | "keywords" | "description">;
+type SiteFormValues = Pick<SiteSettingPatchIn, "name" | "title" | "keywords" | "description" | "author">;
 type AIFormValues = {
   enabled: boolean;
   base_url: string;
@@ -150,6 +150,7 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
       title: data.title,
       keywords: data.keywords,
       description: data.description,
+      author: data.author,
     });
     setHydratedRevision(data.revision);
     setDirty(false);
@@ -328,6 +329,34 @@ function SiteSettingsTab({ canUpdate }: { canUpdate: boolean }) {
                 autoSize={{ minRows: 4, maxRows: 8 }}
                 placeholder="概括站点提供的服务和内容"
               />
+            </Form.Item>
+            <Typography.Title level={4}>公开作者资料</Typography.Title>
+            <Form.Item
+              label="作者署名"
+              name={["author", "name"]}
+              extra="所有文章、关于页和 RSS 共用此署名。留空后，整组作者资料不再公开。"
+              rules={[{ max: 80 }]}
+            >
+              <Input maxLength={80} showCount placeholder="填写愿意公开的姓名或笔名" />
+            </Form.Item>
+            <Form.Item label="作者简介" name={["author", "bio"]} rules={[{ max: 500 }]}>
+              <Input.TextArea
+                autoSize={{ minRows: 2, maxRows: 6 }}
+                maxLength={500}
+                showCount
+                placeholder="在关于页介绍自己"
+              />
+            </Form.Item>
+            <Form.Item label="专业领域" name={["author", "expertise"]} rules={[{ max: 120 }]}>
+              <Input maxLength={120} showCount placeholder="选填，展示在关于页" />
+            </Form.Item>
+            <Form.Item
+              label="使用站点 LOGO 作为作者头像"
+              name={["author", "use_site_logo"]}
+              valuePropName="checked"
+              extra="未开启或未上传 LOGO 时，关于页保留默认文字头像。"
+            >
+              <Switch />
             </Form.Item>
             <Flex align="center" justify="space-between" gap={16} wrap="wrap">
               <SettingMeta data={query.data} />

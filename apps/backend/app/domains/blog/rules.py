@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from urllib.parse import urlsplit
@@ -33,10 +34,45 @@ class BlogMarkdown(MarkdownIt):
 class RenderedMarkdown:
     html: str
     image_paths: frozenset[str]
+    summary: str = ""
 
 
-def render_markdown(markdown: str, *, upload_base_url: str) -> RenderedMarkdown:
-    parser = BlogMarkdown("commonmark", {"html": False, "maxNesting": 20}).enable("table").enable("strikethrough")
+def markdown_parser() -> BlogMarkdown:
+    parser = BlogMarkdown("commonmark", {"html": False, "maxNesting": 20})
+    parser.enable("table").enable("strikethrough")
+    return parser
+
+
+def extract_summary(tokens: list[Token]) -> str:
+    """提取正文可见文字，保留链接文案及行内术语，不收录标题、图片和代码块。"""
+    paragraphs: list[str] = []
+    length = 0
+    for index, token in enumerate(tokens):
+        if token.type != "inline" or (index and tokens[index - 1].type == "heading_open"):
+            continue
+        text = "".join(
+            part.content if part.type in {"text", "code_inline"} else " "
+            for part in token.children or []
+            if part.type in {"text", "code_inline", "softbreak", "hardbreak"}
+        )
+        text = " ".join(text.split())
+        if text:
+            length += len(text) + int(bool(paragraphs))
+            paragraphs.append(text)
+            if length > 200:
+                break
+    excerpt = " ".join(paragraphs)
+    if len(excerpt) <= 200:
+        return excerpt
+    end = 0
+    for match in re.finditer(r"[。！？!?]+[”’」』]*|\.(?=\s)", excerpt[:201]):
+        if 150 <= match.end() <= 200:
+            end = match.end()
+    return excerpt[:end] if end else excerpt[:199].rstrip() + "…"
+
+
+def render_markdown(markdown: str, *, upload_base_url: str, include_summary: bool = False) -> RenderedMarkdown:
+    parser = markdown_parser()
     tokens = parser.parse(markdown)
     paths: set[str] = set()
     pending: list[Token] = list(tokens)
@@ -70,7 +106,11 @@ def render_markdown(markdown: str, *, upload_base_url: str) -> RenderedMarkdown:
         raise AppException(
             status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="每篇文章最多引用 100 张正文图片"
         )
-    return RenderedMarkdown(parser.renderer.render(tokens, parser.options, {}), frozenset(paths))
+    return RenderedMarkdown(
+        parser.renderer.render(tokens, parser.options, {}),
+        frozenset(paths),
+        extract_summary(tokens) if include_summary else "",
+    )
 
 
 def publication_range(start: date | None, end: date | None) -> tuple[datetime | None, datetime | None]:
