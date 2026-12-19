@@ -90,7 +90,9 @@ environment:
 
 根 `.env` 决定启动哪个 Backend 镜像，`apps/backend/.env` 决定这个 Backend 容器如何连接数据库、Redis及如何运行。两者不能合并，避免部署版本和应用秘密形成同一职责边界。
 
-Web 公开注册由数据库 `system_settings` 的 `registration.enabled` 控制，不再读取环境变量。迁移初始值固定为关闭；具备 `settings:registration:update` 权限的管理员可以在 Admin 系统设置中开启。读取失败时 Backend 返回不可用或关闭错误，Web 隐藏注册入口；具备 `users:create` 权限的管理员仍可创建账户。新增设置权限进入目标环境前必须先运行权限目录 `--check`，经独立授权后执行 `--apply` 和角色分配。
+博客固定关闭读者注册。历史 `registration.enabled` 和环境变量均不能开启，Admin 注册页只读。既有通用账户管理按权限保留。新增权限进入目标环境前先核对权限目录，授权后才执行同步和角色分配。
+
+启用 AI 封面时，在 Backend 环境配置独立、随机且至少 32 个 UTF-8 字节的 `SETTINGS_ENCRYPTION_KEY`。`AI_IMAGE_TIMEOUT_SECONDS` 默认 90 秒，涵盖上游生图与下载，`AI_ALLOW_PRIVATE_NETWORK` 默认 `false`。代理时间预算、启用与结果核对见[博客写作手册](blog-writing.md#可选的-ai-封面)。
 
 ### 3.3 Web `.env.local`
 
@@ -240,18 +242,7 @@ uv run alembic upgrade head
 uv run alembic check
 ```
 
-需要同时验证空库迁移和备份恢复时，使用专用脚本：
-
-```powershell
-uv run python -m scripts.verify_local_database_recovery `
-  --migration-database pinjie_migration_test `
-  --restore-database pinjie_restore_test `
-  --confirm-source-database pinjie_blog_test `
-  --confirm-migration-database pinjie_migration_test `
-  --confirm-restore-database pinjie_restore_test
-```
-
-测试 PostgreSQL 角色必须仅在本机具有创建专用演练数据库的权限。完整安全边界见[数据库备份与恢复手册](database-backup-restore.md)。
+同时验证空库迁移和备份恢复时，按[博客本地数据库演练入口](database-backup-restore.md#51-博客本地数据库演练入口)使用专用脚本。测试 PostgreSQL 角色仅在本机具有创建专用演练数据库的权限。
 
 全仓库治理检查从根目录运行：
 

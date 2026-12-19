@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AboutReadingPage, getBlogSite } from "@/features/blog";
+import { blogAlternates } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: "/about" },
+    alternates: blogAlternates("/about"),
     openGraph: { title, description, url: "/about", type: "website" },
   };
 }

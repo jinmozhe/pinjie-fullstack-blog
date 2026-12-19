@@ -3,10 +3,11 @@ from datetime import datetime
 from typing import Literal, cast
 
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.db.models import Category, Post, PostAsset, PostTag, Tag
+from app.db.models import Category, CoverGeneration, Post, PostAsset, PostTag, Tag
 
 TaxonomyModel = Category | Tag
 TaxonomyName = Literal["categories", "tags"]
@@ -21,6 +22,29 @@ def _escape_like(value: str) -> str:
 class BlogRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def reserve_generation(
+        self, actor_id: uuid.UUID, operation_id: uuid.UUID, *, deadline: datetime, model: str, size: str
+    ) -> uuid.UUID | None:
+        statement = (
+            insert(CoverGeneration)
+            .values(
+                actor_id=actor_id, operation_id=operation_id, deadline=deadline, state="pending", model=model, size=size
+            )
+            .on_conflict_do_nothing(constraint="uq_cover_generations_operation")
+            .returning(CoverGeneration.id)
+        )
+        return (await self.session.execute(statement)).scalar_one_or_none()
+
+    async def generation(
+        self, actor_id: uuid.UUID, operation_id: uuid.UUID, *, lock: bool = False
+    ) -> CoverGeneration | None:
+        query = select(CoverGeneration).where(
+            CoverGeneration.actor_id == actor_id, CoverGeneration.operation_id == operation_id
+        )
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.session.scalars(query)).one_or_none()
 
     async def lock_content(self) -> None:
         # A single writer owns taxonomy membership and post revision changes.

@@ -232,7 +232,7 @@ jobs:
       - name: Prepare Stage C database and administrator
         working-directory: apps/backend
         run: |
-          uv run python -m scripts.set_test_registration --enabled --confirm-database pinjie_e2e_test
+          uv run python -m scripts.set_test_registration --no-enabled --confirm-database pinjie_e2e_test
           uv run python -m scripts.sync_permissions --apply --confirm-database pinjie_e2e_test
           uv run python -m scripts.create_initial_admin --username "$E2E_ADMIN_USERNAME" --confirm-database pinjie_e2e_test
 

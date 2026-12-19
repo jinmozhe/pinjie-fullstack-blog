@@ -8,7 +8,7 @@ import type {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { publicOrigin } from "@/lib/public-origin";
+import { blogAlternates, publicOrigin } from "@/lib/public-origin";
 import { ArticleBody } from "./ArticleBody";
 import { ArticleList } from "./ArticleList";
 import { ArticlePagination } from "./ArticlePagination";
@@ -19,10 +19,12 @@ import {
   getBlogSite,
   getCategoryCrossRecommendations,
   getCategoryRelatedTags,
+  getHomeTags,
   getPublicHome,
   getPublicPost,
   getPublicPosts,
   getPublicTaxonomy,
+  getTagDirectory,
 } from "./data";
 import { ReadingLink } from "./ReadingLink";
 import { SearchForm } from "./SearchForm";
@@ -61,7 +63,7 @@ export async function homeMetadata(
         page === 1 ? site.title : `全部文章 · 第 ${page} 页 | ${site.name}`,
     },
     description: site.description,
-    alternates: { canonical: listUrl("/", page) },
+    alternates: blogAlternates(listUrl("/", page)),
     openGraph: {
       title: site.title,
       description: site.description,
@@ -338,6 +340,16 @@ export function HomeReadingContent({
   const pinned = isFirstPage ? (home.pinned ?? undefined) : undefined;
   const recommended = isFirstPage ? (home.recommended ?? []) : [];
   const latest = home.latest;
+  const moreArticles = isFirstPage && latest.total_pages > 1 && (
+    <div className="mt-8 text-center">
+      <ReadingLink
+        href={listUrl("/", 2)}
+        className="inline-flex min-h-11 items-center rounded-control px-4 font-medium text-[var(--brand)] hover:text-[var(--brand-deep)]"
+      >
+        查看更多文章
+      </ReadingLink>
+    </div>
+  );
   const hasAnyContent = Boolean(
     pinned || recommended.length > 0 || latest.items.length > 0,
   );
@@ -461,6 +473,7 @@ export function HomeReadingContent({
               showPagination={false}
               showDate={false}
             />
+            {moreArticles}
           </div>
         )}
       </>
@@ -519,6 +532,7 @@ export function HomeReadingContent({
             showPagination={false}
             showDate={false}
           />
+          {moreArticles}
         </div>
       )}
     </>
@@ -531,10 +545,10 @@ export async function HomeReadingPage({
   searchParams: ReadingSearchParams;
 }) {
   const page = requirePage(searchParams);
-  const [site, home, navigation] = await Promise.all([
+  const [site, home, tags] = await Promise.all([
     getBlogSite(),
     getPublicHome({ page }),
-    getBlogNavigation(),
+    page === 1 ? getHomeTags() : Promise.resolve([]),
   ]);
   if (page > 1 && page > home.latest.total_pages) notFound();
 
@@ -544,7 +558,7 @@ export async function HomeReadingPage({
         page={page}
         site={site}
         home={home}
-        tags={navigation.tags}
+        tags={tags}
       />
     </BlogShell>
   );
@@ -569,7 +583,7 @@ export async function taxonomyMetadata(
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: blogAlternates(url),
     openGraph: { title, description, url, type: "website" },
   };
 }
@@ -589,7 +603,9 @@ export async function TaxonomyReadingPage({
     await Promise.all([
       getPublicTaxonomy(kind, slug),
       getPublicPosts({ page, ...filters }),
-      getBlogNavigation(),
+      kind === "tags"
+        ? getTagDirectory().then((tags) => ({ tags, categories: [] }))
+        : getBlogNavigation(),
       kind === "categories"
         ? getCategoryRelatedTags(slug)
         : Promise.resolve<PublicTaxonomyCount[]>([]),
@@ -760,7 +776,7 @@ export async function tagsIndexMetadata(
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: blogAlternates(url),
     openGraph: { title, description, url, type: "website" },
   };
 }
@@ -771,8 +787,8 @@ export async function TagsIndexReadingPage({
   searchParams: ReadingSearchParams;
 }) {
   const page = requirePage(searchParams);
-  const [navigation, latest] = await Promise.all([
-    getBlogNavigation(),
+  const [tags, latest] = await Promise.all([
+    getTagDirectory(),
     getPublicPosts({ page, page_size: 12 }),
   ]);
   if (page > 1 && page > latest.total_pages) notFound();
@@ -789,12 +805,12 @@ export async function TagsIndexReadingPage({
         </p>
       </header>
 
-      {navigation.tags.length > 0 ? (
+      {tags.length > 0 ? (
         <nav
           aria-label="全部标签"
           className="mb-14 flex flex-wrap gap-2.5"
         >
-          {navigation.tags.map((item) => (
+          {tags.map((item) => (
             <ReadingLink
               key={item.slug}
               href={`/tags/${item.slug}`}
@@ -892,7 +908,7 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
   return {
     title: post.title,
     description,
-    alternates: { canonical: `/posts/${post.slug}` },
+    alternates: blogAlternates(`/posts/${post.slug}`),
     openGraph: {
       type: "article",
       title: post.title,

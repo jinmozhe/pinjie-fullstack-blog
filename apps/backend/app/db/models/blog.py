@@ -20,6 +20,23 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
 
 
+class CoverGeneration(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "cover_generations"
+    __table_args__ = (
+        UniqueConstraint("actor_id", "operation_id", name="uq_cover_generations_operation"),
+        CheckConstraint("state IN ('pending', 'unknown', 'succeeded')", name="ck_cover_generations_state"),
+        {"comment": "封面生图操作确认记录，不保存正文或提示词"},
+    )
+    actor_id: Mapped[uuid.UUID] = mapped_column(comment="发起管理员")
+    operation_id: Mapped[uuid.UUID] = mapped_column(comment="单次操作标识")
+    state: Mapped[str] = mapped_column(String(16), comment="本地确认状态")
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment="超期未确认视为结果未知")
+    model: Mapped[str] = mapped_column(String(120), comment="请求模型")
+    size: Mapped[str] = mapped_column(String(32), comment="请求尺寸")
+    cropped: Mapped[bool | None] = mapped_column(comment="是否执行裁切")
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assets.id", ondelete="SET NULL"), comment="结果资产")
+
+
 class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "categories"
     __table_args__ = (

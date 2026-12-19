@@ -196,7 +196,11 @@ async def test_public_taxonomy_passes_category_filter_and_validates_slug(public_
             "page_size": 12,
             "category": "ai-tech",
             "include_empty": False,
+            "featured_only": False,
         }
+        featured = await client.get("/api/v1/blog/taxonomy/tags", params={"featured_only": "true"})
+        assert featured.status_code == 200
+        assert service.list_taxonomy.call_args.kwargs["featured_only"] is True
         bad = await client.get("/api/v1/blog/taxonomy/tags", params={"category": "Bad_Slug"})
         assert bad.status_code == 422
         assert bad.headers["cache-control"] == "no-store"
@@ -224,6 +228,7 @@ async def test_public_categories_supports_include_empty_and_zero_post_count(publ
             "page_size": 100,
             "category": None,
             "include_empty": True,
+            "featured_only": False,
         }
         items = list_resp.json()["data"]["items"]
         assert [(item["slug"], item["post_count"]) for item in items] == [("tech", 2), ("upcoming", 0)]

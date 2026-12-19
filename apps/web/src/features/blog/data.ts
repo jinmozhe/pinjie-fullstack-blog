@@ -131,30 +131,33 @@ export const getPublicTaxonomy = cache(
   },
 );
 
-export async function getTaxonomyPage(
+export const getTaxonomyPage = cache(async (
   kind: TaxonomyKind,
   page: number,
   includeEmpty = false,
-) {
+  featuredOnly = false,
+  pageSize = 100,
+) => {
   const result = await publicTaxonomiesApiV1BlogTaxonomyKindGet({
     client: serverClient(),
     path: { kind },
     query: {
       page,
-      page_size: 100,
+      page_size: pageSize,
       ...(includeEmpty ? { include_empty: true } : {}),
+      ...(featuredOnly ? { featured_only: true } : {}),
     },
     throwOnError: true,
   });
   return result.data.data;
-}
+});
 
 const getAllTaxonomy = cache(
-  async (kind: TaxonomyKind, includeEmpty = false) => {
-    const first = await getTaxonomyPage(kind, 1, includeEmpty);
+  async (kind: TaxonomyKind, includeEmpty = false, featuredOnly = false) => {
+    const first = await getTaxonomyPage(kind, 1, includeEmpty, featuredOnly);
     const items: PublicTaxonomyCount[] = [...first.items];
     for (let page = 2; page <= first.total_pages; page += 1) {
-      items.push(...(await getTaxonomyPage(kind, page, includeEmpty)).items);
+      items.push(...(await getTaxonomyPage(kind, page, includeEmpty, featuredOnly)).items);
     }
     return items;
   },
@@ -176,10 +179,18 @@ export const getCategoryRelatedTags = cache(async (categorySlug: string) => {
   return result.data.data.items;
 });
 
+export const getTagDirectory = cache(() => getAllTaxonomy("tags"));
+
+export const getHomeTags = cache(async () => {
+  const featured = await getAllTaxonomy("tags", false, true);
+  if (featured.length) return featured;
+  return (await getTaxonomyPage("tags", 1, false, false, 15)).items.slice(0, 12);
+});
+
 export const getBlogNavigation = cache(async () => {
   const [categories, tags] = await Promise.all([
     getAllTaxonomy("categories", true),
-    getAllTaxonomy("tags", false),
+    getTaxonomyPage("tags", 1, false, false, 15),
   ]);
-  return { categories, tags };
+  return { categories, tags: tags.items };
 });

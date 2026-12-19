@@ -2,7 +2,7 @@
 
 from .asset import Asset
 from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
-from .blog import Category, Post, PostAsset, PostTag, Tag
+from .blog import Category, CoverGeneration, Post, PostAsset, PostTag, Tag
 from .identity import (
     Admin,
     AdminRefreshToken,
@@ -28,6 +28,7 @@ __all__ = [
     "AuditEvent",
     "Base",
     "Category",
+    "CoverGeneration",
     "Post",
     "PostAsset",
     "PostTag",

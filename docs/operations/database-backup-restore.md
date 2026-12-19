@@ -2,7 +2,7 @@
 
 ## 1. 目标
 
-本手册定义 PostgreSQL 备份、恢复、验证和演练边界。具体主机、数据库名、存储位置、凭据和命令参数属于派生项目的受控运维配置，不写入母版仓库。
+本手册定义博客 PostgreSQL、上传资产、配置媒体及生图记录的备份恢复边界。实际生产主机、凭据和备份位置仅保存在受控运维环境。
 
 ## 2. 基本原则
 
@@ -13,7 +13,7 @@
 - 恢复演练在隔离环境执行，禁止覆盖开发、共享或生产数据库。
 - 生产恢复、数据库降级和数据覆盖必须取得专项授权。
 
-## 3. 派生项目必填参数
+## 3. 博客恢复必填参数
 
 生产前必须记录：
 
@@ -51,9 +51,11 @@
 6. 记录实际恢复时间、可恢复时间点、失败步骤和人工操作。
 7. 演练结束后只把恢复数据库列为清理候选，按授权流程清理。
 
-验证不能只执行 `SELECT 1`。派生项目必须定义不泄露敏感数据的关键行数、约束状态、引用完整性和业务摘要检查。
+验证应覆盖文章、分类标签关联、图片引用、回收站和系统设置。数据库与上传主图、缩略图、站点 LOGO 取同一备份窗口，检查引用、内容摘要和公开可见性，确认隐藏及软删除内容未重新公开。
 
-### 5.1 母版本地演练入口
+启用 AI 后，独立保管与备份时间匹配的 `SETTINGS_ENCRYPTION_KEY`。仅恢复数据库和媒体无法恢复第三方密钥的解密能力。缺少匹配主密钥时保持生图停用，经授权重新配置主密钥并重新保存第三方 API Key。恢复时核对 `cover_generations`、资产和审计，恢复点之后遗漏的操作需与服务商对账，禁止自动重放。
+
+### 5.1 博客本地数据库演练入口
 
 `apps/backend/scripts/verify_local_database_recovery.py` 从 Backend Settings 读取 `TEST_DATABASE_URL`，只接受本机 PostgreSQL 和以 `_test` 结尾的数据库。测试角色必须仅在本地具有创建演练数据库的权限。
 
@@ -61,11 +63,11 @@
 
 ```powershell
 uv run python -m scripts.verify_local_database_recovery `
-  --migration-database pinjie_migration_test `
-  --restore-database pinjie_restore_test `
+  --migration-database pinjie_blog_migration_test `
+  --restore-database pinjie_blog_restore_test `
   --confirm-source-database pinjie_blog_test `
-  --confirm-migration-database pinjie_migration_test `
-  --confirm-restore-database pinjie_restore_test
+  --confirm-migration-database pinjie_blog_migration_test `
+  --confirm-restore-database pinjie_blog_restore_test
 ```
 
 脚本按顺序验证：

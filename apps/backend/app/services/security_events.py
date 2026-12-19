@@ -83,29 +83,29 @@ class AuditCoordinator:
         changed_fields: dict[str, object],
         operation: Callable[[], Awaitable[T]],
     ) -> T:
-        event_id = await self._start(action=action, target_type=target_type, target_id=target_id)
+        event_id = await self.start(action=action, target_type=target_type, target_id=target_id)
         try:
             async with transaction_scope(self._session):
                 result = await operation()
-                event = await SecurityRepository(self._session).get_audit_event(event_id, for_update=True)
-                if event is None:
-                    raise AppException(
-                        status_code=503,
-                        code=ErrorCode.SERVICE_UNAVAILABLE,
-                        message="审计事件存储暂时不可用",
-                    )
-                event.result = "succeeded"
-                event.changed_fields = changed_fields
-                event.completed_at = datetime.now(UTC)
+                await self.succeed(event_id, changed_fields)
             return result
         except AppException:
-            await self._finish_failed(event_id, result="denied")
+            await self.finish_failed(event_id, result="denied")
             raise
         except Exception:
-            await self._finish_failed(event_id, result="failed")
+            await self.finish_failed(event_id, result="failed")
             raise
 
-    async def _start(self, *, action: str, target_type: str, target_id: uuid.UUID | None) -> uuid.UUID:
+    async def succeed(self, event_id: uuid.UUID, changed_fields: dict[str, object]) -> None:
+        """与调用方的业务数据在同一事务提交成功记录。"""
+        event = await SecurityRepository(self._session).get_audit_event(event_id, for_update=True)
+        if event is None or event.result != "started":
+            raise AppException(status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="审计事件存储暂时不可用")
+        event.result = "succeeded"
+        event.changed_fields = changed_fields
+        event.completed_at = datetime.now(UTC)
+
+    async def start(self, *, action: str, target_type: str, target_id: uuid.UUID | None) -> uuid.UUID:
         event_id = new_uuid7()
         event = AuditEvent(
             id=event_id,
@@ -133,7 +133,7 @@ class AuditCoordinator:
             ) from exc
         return event_id
 
-    async def _finish_failed(self, event_id: uuid.UUID, *, result: str) -> None:
+    async def finish_failed(self, event_id: uuid.UUID, *, result: str) -> None:
         try:
             async with self._session_factory() as session, transaction_scope(session):
                 event = await SecurityRepository(session).get_audit_event(event_id, for_update=True)

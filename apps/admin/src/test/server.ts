@@ -81,7 +81,13 @@ export const handlers = [
   http.put("http://127.0.0.1:3101/api/v1/admin/settings/site/logo", () => ok({ ...siteSetting, revision: 2, logo: { url: "/static/settings/site/logo.png?v=2", mime_type: "image/png", file_size: 128 } })),
   http.delete("http://127.0.0.1:3101/api/v1/admin/settings/site/logo", () => ok({ ...siteSetting, revision: 2 })),
   http.get("http://127.0.0.1:3101/api/v1/admin/settings/registration", () => ok({ enabled: false, revision: 1, updated_at: now, updated_by: null })),
-  http.patch("http://127.0.0.1:3101/api/v1/admin/settings/registration", () => ok({ enabled: true, revision: 2, updated_at: now, updated_by: null })),
+  http.patch("http://127.0.0.1:3101/api/v1/admin/settings/registration", async ({ request }) => {
+    const input = await request.json();
+    if (input && typeof input === "object" && "enabled" in input && input.enabled === false) {
+      return ok({ enabled: false, revision: 2, updated_at: now, updated_by: null });
+    }
+    return HttpResponse.json({ code: "REGISTRATION_CLOSED", message: "本博客不提供读者注册" }, { status: 403 });
+  }),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/login", () => ok({ principal: admin, session_id: admin.id, access_expires_at: now, idle_expires_at: now, absolute_expires_at: now })),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/logout", () => ok({ completed: true })),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/password", () => ok({ completed: true })),

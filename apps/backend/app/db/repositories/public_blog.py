@@ -240,6 +240,7 @@ class PublicBlogRepository:
         slug: str | None = None,
         category_slug: str | None = None,
         include_empty: bool = False,
+        featured_only: bool = False,
     ) -> tuple[list[tuple[TaxonomyModel, int]], int]:
         model = Category if kind == "categories" else Tag
         if kind == "categories":
@@ -271,6 +272,8 @@ class PublicBlogRepository:
             statement = select(model, counts.c.post_count).join(counts, model.id == counts.c.taxonomy_id)
         if slug is not None:
             statement = statement.where(model.slug == slug)
+        if featured_only and kind == "tags":
+            statement = statement.where(Tag.is_featured.is_(True))
         total = int((await self._session.scalars(select(func.count()).select_from(statement.subquery()))).one())
         ordered = (
             statement.order_by(counts.c.post_count.desc(), model.sort_order.asc(), model.name.asc(), model.id.asc())

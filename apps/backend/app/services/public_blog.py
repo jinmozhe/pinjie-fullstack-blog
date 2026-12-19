@@ -180,7 +180,10 @@ class PublicBlogService:
         page_size: int,
         category: str | None = None,
         include_empty: bool = False,
+        featured_only: bool = False,
     ) -> PublicTaxonomyPage:
+        if kind != "tags" and featured_only:
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="仅标签支持筛选首页推荐")
         if kind != "tags" and category is not None:
             raise AppException(
                 status_code=422,
@@ -201,6 +204,7 @@ class PublicBlogService:
                 page_size=page_size,
                 category_slug=category,
                 include_empty=include_empty,
+                featured_only=featured_only,
             )
             return PublicTaxonomyPage.create(
                 items=[

@@ -427,6 +427,7 @@ describe("首页按文章类型分栏展示", () => {
     expect(screen.getByRole("link", { name: "推荐二" })).toBeVisible();
     expect(screen.getByRole("link", { name: "普通最新文章" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "下一页" })).toBeNull();
+    expect(screen.getByRole("link", { name: "查看更多文章" })).toHaveAttribute("href", "/?page=2");
   });
 
   it("strictly hides pinned hero and recommended list when absent without fallback", () => {

@@ -264,8 +264,8 @@ pnpm --filter @pinjie/admin add axios
 # 只在 web 子项目添加依赖
 pnpm --filter @pinjie/web add framer-motion
 
-# 在 api-client 包执行命令
-pnpm --filter @pinjie/api-client build
+# 从根目录根据已导出的 openapi.json 重新生成 API Client
+pnpm generate-api
 ```
 
 ### 依赖管理

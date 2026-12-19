@@ -102,7 +102,7 @@ if (process.argv[2] === "cleanup") {
     run("docker", [...composeArgs, "up", "-d", "--wait", "--wait-timeout", "120", "postgres", "redis"], { timeout: 300_000 });
     for (const command of [
       ["alembic", "upgrade", "head"],
-      ["python", "-m", "scripts.set_test_registration", "--enabled", "--confirm-database", "pinjie_candidate_test"],
+      ["python", "-m", "scripts.set_test_registration", "--no-enabled", "--confirm-database", "pinjie_candidate_test"],
       ["python", "-m", "scripts.sync_permissions", "--apply", "--confirm-database", "pinjie_candidate_test"],
       ["python", "-m", "scripts.create_initial_admin", "--username", "stage-admin", "--confirm-database", "pinjie_candidate_test"],
     ]) run("docker", [...composeArgs, "run", "--rm", "--no-deps", "backend", ...command], { timeout: 180_000 });

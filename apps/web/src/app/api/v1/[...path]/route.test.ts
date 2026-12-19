@@ -99,10 +99,14 @@ describe("Web API profile proxy", () => {
   });
 
   it("forwards only Web profile cookies for an allowed route", async () => {
+    const headersFromBackend = new Headers({ "content-type": "application/json" });
+    headersFromBackend.append("set-cookie", "pinjie_blog_web_access=; Max-Age=0");
+    headersFromBackend.append("set-cookie", "pinjie_blog_admin_access=; Max-Age=0");
+    headersFromBackend.append("set-cookie", "pinjie_web_access=; Max-Age=0");
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ code: "OK", data: { username: "user" } }), {
         status: 200,
-        headers: { "content-type": "application/json" },
+        headers: headersFromBackend,
       }),
     );
 
@@ -121,6 +125,7 @@ describe("Web API profile proxy", () => {
     const headers = new Headers(init?.headers);
     expect(headers.get("cookie")).toBe("pinjie_blog_web_access=web-access; pinjie_blog_web_csrf=web-csrf");
     expect(headers.get("cookie")).not.toContain("pinjie_blog_admin_access");
+    expect(response.headers.getSetCookie()).toEqual(["pinjie_blog_web_access=; Max-Age=0"]);
   });
 
   it("allows only UUID session deletion paths", async () => {

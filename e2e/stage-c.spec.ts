@@ -117,9 +117,9 @@ test.describe("stage C cross-stack journeys", () => {
         `${assetOrigin}${uploadedAsset.url}`,
       );
       expect(assetResponse.ok()).toBe(true);
-      expect(assetResponse.headers()["content-type"]).toBe("image/png");
+      expect(assetResponse.headers()["content-type"]).toBe("image/webp");
       expect(assetResponse.headers()["x-content-type-options"]).toBe("nosniff");
-      expect((await assetResponse.body()).byteLength).toBeGreaterThan(0);
+      expect((await assetResponse.body()).toString("ascii", 8, 12)).toBe("WEBP");
     }
     await expectPageQuality(page);
 

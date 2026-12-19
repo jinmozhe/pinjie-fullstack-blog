@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import builtins
 import posixpath
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
@@ -116,7 +118,15 @@ class AssetService:
         original_name: str,
         scene: UploadScene,
         uploader: AssetUploader,
+        finalize: Callable[[AssetRead], Awaitable[None]] | None = None,
     ) -> AssetRead:
+        async def reuse(existing: Asset) -> AssetRead:
+            result = AssetRead.model_validate(existing)
+            if finalize is not None:
+                async with transaction_scope(self._session):
+                    await finalize(result)
+            return result
+
         if uploader.type == UploaderType.USER and scene not in _USER_SCENES:
             raise AppException(status_code=403, code=ErrorCode.PERMISSION_DENIED, message="当前用户无权使用该上传场景")
         safe_name, extension = self._safe_filename(original_name)
@@ -181,7 +191,7 @@ class AssetService:
                     duplicate.file_key,
                     thumb_file_key=duplicate.thumb_file_key if thumb_needed else None,
                 )
-            return AssetRead.model_validate(duplicate)
+            return await reuse(duplicate)
 
         asset_id = new_uuid7()
         date_bucket = datetime.now(UTC).strftime("%Y%m%d")
@@ -212,12 +222,21 @@ class AssetService:
             scene=scene.value,
         )
         await self._commit_staged(staged, file_key, thumb_file_key=thumb_file_key)
+        flushed = False
+        committing = False
         try:
             async with transaction_scope(self._session):
                 self._assets.add(asset)
                 await self._session.flush()
+                flushed = True
+                result = AssetRead.model_validate(asset)
+                if finalize is not None:
+                    await finalize(result)
+                committing = True
         except IntegrityError as exc:
             await self._delete_committed_files(file_key, thumb_file_key)
+            if flushed:
+                raise
             duplicate = await self._assets.find_duplicate(
                 uploader_type=uploader.type.value,
                 uploader_id=uploader.id,
@@ -225,14 +244,19 @@ class AssetService:
                 file_hash=staged.file_hash,
             )
             if duplicate is not None:
-                return AssetRead.model_validate(duplicate)
+                return await reuse(duplicate)
             raise AppException(status_code=409, code=ErrorCode.STATE_CONFLICT, message="相同资产已存在") from exc
-        except SQLAlchemyError as exc:
-            await self._delete_committed_files(file_key, thumb_file_key)
-            raise AppException(
-                status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="资产服务暂时不可用"
-            ) from exc
-        return AssetRead.model_validate(asset)
+        except (Exception, asyncio.CancelledError) as exc:
+            if committing:
+                logger.bind(asset_id=str(asset_id)).error("asset commit unconfirmed, reconcile before removing files")
+            else:
+                await self._delete_committed_files(file_key, thumb_file_key)
+            if isinstance(exc, SQLAlchemyError):
+                raise AppException(
+                    status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="资产服务暂时不可用"
+                ) from exc
+            raise
+        return result
 
     async def list(
         self,

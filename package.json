@@ -11,7 +11,7 @@
     "build": "turbo run build",
     "check:boundaries": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/check-module-boundaries.ps1 && node scripts/ci/check-typescript-boundaries.mjs",
     "check:governance": "pnpm check:text && pnpm lint:md && pnpm check:documents && pnpm check:workspace && pnpm check:dependencies && pnpm check:boundaries && pnpm check:production-config && pnpm check:guards",
-    "check:documents": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/check-document-governance.ps1",
+    "check:documents": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/check-document-governance.ps1 && node scripts/ci/check-blog-documents.mjs",
     "check:dependencies": "node scripts/ci/check-umi-vite-security.mjs",
     "check:guards": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-governance-guards.ps1 && powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-document-governance-guard.ps1 && powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-production-compose-guard.ps1 && powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/test-full-validation-evidence.ps1 && node scripts/ci/test-cnb-handoff-validation-mode.mjs && node scripts/ci/test-cnb-change-routing.mjs && node scripts/ci/test-cnb-publish-images.mjs && node scripts/ci/test-cnb-release-evidence.mjs && node scripts/ci/test-cnb-scan-images.mjs && node scripts/ci/test-release-pipeline.mjs && node scripts/ci/test-typescript-boundary-guard.mjs",
     "check:production-config": "powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/ci/check-production-compose.ps1",

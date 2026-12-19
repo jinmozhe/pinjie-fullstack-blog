@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoClientTokenPersistence, expectPageQuality } from "./helpers";
 
 test.describe("system status foundation", () => {
-  test("Web renders backend availability and passes critical accessibility checks", async ({ page }) => {
+  test("Web renders the anonymous blog and exposes backend availability through the API", async ({ page }) => {
     test.skip(!test.info().project.name.startsWith("web"), "Web check runs in the Web projects");
     const consoleErrors: string[] = [];
     page.on("console", (message) => {
@@ -13,18 +13,13 @@ test.describe("system status foundation", () => {
     const siteProfileResponse = await page.request.get("/api/v1/system/site-profile");
     expect(siteProfileResponse.ok()).toBe(true);
     const siteName = (await siteProfileResponse.json()).data.name as string;
-    await expect(page.getByRole("heading", { name: siteName, exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "系统运行状态" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "登录" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "创建账户" })).toBeVisible();
-    await expect(async () => {
-      const availability = page.getByText("可用", { exact: true });
-      if (!(await availability.isVisible())) {
-        const retry = page.getByRole("button", { name: "重新检查" });
-        if (await retry.isVisible()) await retry.click();
-      }
-      await expect(availability).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000, intervals: [500, 1_000, 2_000] });
+    await expect(page.getByRole("link", { name: `${siteName}首页`, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "系统运行状态" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^(登录|创建账户)$/ })).toHaveCount(0);
+    const status = await page.request.get("/api/v1/system/status");
+    expect(status.ok()).toBe(true);
+    expect((await status.json()).data.status).toBe("available");
     await expectNoClientTokenPersistence(page);
     await expectPageQuality(page);
     expect(consoleErrors).toEqual([]);
