@@ -38,7 +38,8 @@ class PublicBlogRepository:
     ) -> tuple[list[Post], int]:
         filters = list(public_post_predicates())
         if q:
-            filters.append(or_(Post.title.icontains(q, autoescape=True), Post.summary.icontains(q, autoescape=True)))
+            summary = func.coalesce(Post.generated_summary, Post.summary)
+            filters.append(or_(Post.title.icontains(q, autoescape=True), summary.icontains(q, autoescape=True)))
         if category:
             filters.append(Post.category_id.in_(select(Category.id).where(Category.slug == category)))
         if tag:

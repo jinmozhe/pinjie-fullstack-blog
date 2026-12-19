@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getBlogSite();
-  const title = "关于";
-  const description = site.description || `关于 ${site.name}`;
+  const title = site.author && site.author.name !== site.name ? `关于 ${site.author.name}` : "关于";
+  const description = site.author?.bio || site.description || `关于 ${site.name}`;
   return {
     title,
     description,

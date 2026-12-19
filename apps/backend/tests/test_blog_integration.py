@@ -340,6 +340,31 @@ async def test_batch_revision_conflict_rolls_back_every_target(blog_database):
 
 
 @pytest.mark.integration
+async def test_generated_summary_tracks_edits_without_replacing_manual_input(blog_database):
+    db = blog_database
+    slug = f"test-{db.suffix}-summary"
+    async with db.service() as service:
+        post = await service.create_post(PostCreate(title="标题", slug=slug, markdown="# 标题\n\n首段内容"))
+    assert post.summary == ""
+    async with db.factory() as session:
+        reader = PublicBlogService(session=session, settings=db.settings)
+        assert (await reader.get_post(slug)).summary == "首段内容"
+
+    keyword = f"自动摘要{db.suffix}"
+    for manual, body, expected in [(" ", keyword, keyword), ("人工", keyword, "人工"), ("", "新摘要", "新摘要")]:
+        async with db.service() as service:
+            post = await service.update_post(
+                post.id, PostUpdate(title="标题", revision=post.revision, summary=manual, markdown=body)
+            )
+        assert post.summary == manual
+        async with db.factory() as session:
+            reader = PublicBlogService(session=session, settings=db.settings)
+            assert (await reader.get_post(slug)).summary == expected
+            results = await reader.list_posts(PublicPostQuery(q=keyword))
+            assert [item.slug for item in results.items] == ([slug] if expected == keyword else [])
+
+
+@pytest.mark.integration
 async def test_public_reading_search_taxonomy_and_lifecycle_visibility(blog_database):
     db = blog_database
     async with db.service() as service:

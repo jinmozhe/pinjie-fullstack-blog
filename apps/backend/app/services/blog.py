@@ -175,8 +175,10 @@ class BlogService:
 
         return await self._database(operation)
 
-    async def _render(self, markdown: str) -> RenderedMarkdown:
-        return await asyncio.to_thread(render_markdown, markdown, upload_base_url=self._settings.upload_base_url)
+    async def _render(self, markdown: str, *, include_summary: bool = False) -> RenderedMarkdown:
+        return await asyncio.to_thread(
+            render_markdown, markdown, upload_base_url=self._settings.upload_base_url, include_summary=include_summary
+        )
 
     async def list_posts(self, query: PostListQuery) -> PostPage:
         async def operation() -> PostPage:
@@ -277,7 +279,7 @@ class BlogService:
         return sorted(current)
 
     async def create_post(self, payload: PostCreate) -> PostRead:
-        rendered = await self._render(payload.markdown)
+        rendered = await self._render(payload.markdown, include_summary=not payload.summary.strip())
         post_id = new_uuid7()
 
         async def operation() -> PostRead:
@@ -288,6 +290,7 @@ class BlogService:
                 slug=payload.slug,
                 title=payload.title,
                 summary=payload.summary,
+                generated_summary=rendered.summary or None,
                 markdown=payload.markdown,
                 category_id=payload.category_id,
                 cover_asset_id=payload.cover_asset_id,
@@ -314,7 +317,7 @@ class BlogService:
         )
 
     async def update_post(self, post_id: uuid.UUID, payload: PostUpdate) -> PostRead:
-        rendered = await self._render(payload.markdown)
+        rendered = await self._render(payload.markdown, include_summary=not payload.summary.strip())
 
         async def operation() -> PostRead:
             post = await self._require_post(post_id, lock=True)
@@ -323,6 +326,7 @@ class BlogService:
             assets = await self._validate_content(payload, rendered, post_id=post.id)
             for field in ("title", "summary", "markdown", "category_id", "cover_asset_id"):
                 setattr(post, field, getattr(payload, field))
+            post.generated_summary = rendered.summary or None
             post.post_type = payload.post_type.value
             post.revision += 1
             post.updated_at = datetime.now(UTC)

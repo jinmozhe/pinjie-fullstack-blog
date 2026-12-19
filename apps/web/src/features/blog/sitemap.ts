@@ -80,10 +80,14 @@ export async function sitemapPageResponse(kind: string, rawPage: string) {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       });
-    const entries = rows.items.map(
-      (item) =>
-        `<url><loc>${xml(new URL(`/${kind}/${item.slug}`, origin).href)}</loc></url>`,
-    );
+    const entries = rows.items.map((item) => {
+      const loc = xml(new URL(`/${kind}/${item.slug}`, origin).href);
+      if (kind !== "posts") return `<url><loc>${loc}</loc></url>`;
+      if (!("updated_at" in item) || !item.updated_at)
+        throw new Error("公开文章缺少更新时间");
+      const lastmod = new Date(item.updated_at).toISOString();
+      return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>`;
+    });
     if (kind === "posts" && page === 1) {
       entries.unshift(
         `<url><loc>${xml(origin.href)}</loc></url>`,

@@ -25,6 +25,33 @@ from app.domains.blog.schemas import (
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 
 
+def test_generated_summary_keeps_prose_and_discards_non_body_content() -> None:
+    article = (
+        "# 标题\n\n次标题\n===\n\n```python\nprint('隐藏代码')\n```\n\n    缩进代码\n\n"
+        "用 **Python** 写[服务](https://example.org)，使用 `uv`。\n第二行。\n\n"
+        "![图注][pic]\n\n[pic]: /static/uploads/article/a.webp\n\n- 结论。"
+    )
+    rendered = render_markdown(article, upload_base_url="/static/uploads", include_summary=True)
+    assert rendered.summary == "用 Python 写服务，使用 uv。 第二行。 结论。"
+    assert rendered.image_paths == frozenset({"/static/uploads/article/a.webp"})
+    assert render_markdown(article, upload_base_url="/static/uploads").summary == ""
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("# 标题\n\n```js\nconst a = 1;\n```", ""),
+        ("文" * 200, "文" * 200),
+        ("文" * 201, "文" * 199 + "…"),
+        ("文" * 150 + "。最后一句！”" + "文" * 60, "文" * 150 + "。最后一句！”"),
+        ("文" * 199 + "。" + "文" * 20, "文" * 199 + "。"),
+        ("文" * 200 + "\n\n下一段", "文" * 199 + "…"),
+    ],
+)
+def test_generated_summary_boundaries(markdown: str, expected: str) -> None:
+    assert render_markdown(markdown, upload_base_url="/static/uploads", include_summary=True).summary == expected
+
+
 def test_body_headings_preserve_one_page_title() -> None:
     html = render_markdown("# 标题\n\n副标题\n===\n\n### 小节", upload_base_url="/static/uploads").html
     assert "<h1" not in html

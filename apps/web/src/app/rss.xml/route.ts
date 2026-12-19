@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 
 function escapeXml(value: string): string {
   return value
+    .replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -33,14 +34,30 @@ export async function GET(request: Request) {
       .map((post) => {
         const link = `${origin}/posts/${post.slug}`;
         const pubDate = new Date(post.published_at).toUTCString();
-        const description = post.summary ?? "";
+        const categories = new Set([
+          ...(post.category ? [post.category.name] : []),
+          ...post.tags.map((tag) => tag.name),
+        ]);
+        // RSS 阅读器可将 description 当作 HTML，再用 XML 转义保护外层文档。
+        const description = escapeXml(post.summary);
         return [
           "    <item>",
           `      <title>${escapeXml(post.title)}</title>`,
           `      <link>${escapeXml(link)}</link>`,
           `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
           `      <pubDate>${escapeXml(pubDate)}</pubDate>`,
+          `      <atom:updated>${new Date(post.updated_at).toISOString()}</atom:updated>`,
+          ...(site.author
+            ? [`      <dc:creator>${escapeXml(site.author.name)}</dc:creator>`]
+            : []),
+          ...Array.from(categories, (name) => `      <category>${escapeXml(name)}</category>`),
           `      <description>${escapeXml(description)}</description>`,
+          ...(post.cover_url
+            ? [`      <media:content url="${escapeXml(new URL(post.cover_url, origin).href)}" medium="image" />`]
+            : []),
+          ...(post.cover_thumb_url
+            ? [`      <media:thumbnail url="${escapeXml(new URL(post.cover_thumb_url, origin).href)}" />`]
+            : []),
           "    </item>",
         ].join("\n");
       })
@@ -48,7 +65,7 @@ export async function GET(request: Request) {
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+      '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">',
       "  <channel>",
       `    <title>${escapeXml(site.title)}</title>`,
       `    <link>${escapeXml(origin)}</link>`,

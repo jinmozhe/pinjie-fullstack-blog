@@ -3,9 +3,11 @@ import type {
   PublicPostNeighbor,
   PublicPostSummary,
   PublicTaxonomyCount,
+  SiteProfileRead,
   TaxonomyKind,
 } from "@pinjie/api-client";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 
 import { blogAlternates, publicOrigin } from "@/lib/public-origin";
@@ -903,22 +905,81 @@ export async function SearchReadingPage({
 }
 
 export async function articleMetadata(slug: string): Promise<Metadata> {
-  const post = await getPublicPost(slug);
-  const description = post.summary || `阅读《${post.title}》。`;
+  const [post, site] = await Promise.all([getPublicPost(slug), getBlogSite()]);
+  const author = publicAuthor(site);
   return {
     title: post.title,
-    description,
+    description: post.summary,
+    ...(author ? { authors: [{ name: author.name, url: author.url }] } : {}),
     alternates: blogAlternates(`/posts/${post.slug}`),
     openGraph: {
       type: "article",
       title: post.title,
-      description,
+      description: post.summary,
       url: `/posts/${post.slug}`,
       publishedTime: post.published_at,
       modifiedTime: post.updated_at,
+      ...(author ? { authors: [author.url] } : {}),
+      ...(post.category ? { section: post.category.name } : {}),
+      tags: post.tags.map((tag) => tag.name),
       ...(post.cover_url ? { images: [{ url: post.cover_url }] } : {}),
     },
   };
+}
+
+export function publicAuthor(site: SiteProfileRead) {
+  const author = site.author;
+  if (!author) return null;
+  const url = new URL("/about", publicOrigin()).href;
+  return {
+    "@type": "Person",
+    "@id": `${url}#author`,
+    name: author.name,
+    url,
+    ...(author.bio ? { description: author.bio } : {}),
+    ...(author.expertise ? { knowsAbout: author.expertise } : {}),
+    ...(author.use_site_logo && site.logo_url
+      ? { image: new URL(site.logo_url, url).href }
+      : {}),
+  };
+}
+
+export function ArticleByline({
+  authorName,
+  post,
+  readingMinutes,
+}: {
+  authorName?: string;
+  post: Pick<PublicPostSummary, "published_at" | "updated_at">;
+  readingMinutes: number;
+}) {
+  const updated = Date.parse(post.updated_at) > Date.parse(post.published_at);
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-[var(--text-muted)]">
+      {authorName && (
+        <ReadingLink
+          href="/about"
+          rel="author"
+          className="inline-flex min-h-11 min-w-10 max-w-full items-center font-medium text-[var(--brand)] [overflow-wrap:anywhere] hover:text-[var(--brand-deep)]"
+        >
+          {authorName}
+        </ReadingLink>
+      )}
+      <time dateTime={post.published_at}>发布于 {formatPublished(post.published_at)}</time>
+      {updated && (
+        <time dateTime={post.updated_at}>
+          更新于 {formatPublished(post.updated_at)}{" "}
+          {new Intl.DateTimeFormat("zh-CN", {
+            timeZone: "Asia/Shanghai",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }).format(new Date(post.updated_at))}
+        </time>
+      )}
+      <span>{readingMinutes} 分钟阅读</span>
+    </div>
+  );
 }
 
 /** 文章详情页相邻文章导航，采用左右两列与最多两行标题排布，直接消费后端返回的同分类（无分类回退全站）相邻结果。 */
@@ -1071,16 +1132,20 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
   const sidebarPosts = post.sidebar_posts ?? [];
 
   const url = new URL(`/posts/${post.slug}`, publicOrigin()).href;
+  const author = publicAuthor(site);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: post.summary || `阅读《${post.title}》。`,
+    description: post.summary,
     datePublished: post.published_at,
     dateModified: post.updated_at,
     mainEntityOfPage: url,
     url,
-    publisher: { "@type": "Organization", name: site.name },
+    isPartOf: { "@type": "Blog", name: site.name, url: publicOrigin().origin },
+    ...(author ? { author, publisher: { "@id": author["@id"] } } : {}),
+    ...(post.category ? { articleSection: post.category.name } : {}),
+    ...(post.tags.length ? { keywords: post.tags.map((tag) => tag.name) } : {}),
     ...(post.cover_url
       ? { image: new URL(post.cover_url, publicOrigin()).href }
       : {}),
@@ -1132,13 +1197,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
               {post.title}
             </h1>
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px] text-[var(--text-muted)]">
-              <time dateTime={post.published_at}>
-                {formatPublished(post.published_at)}
-              </time>
-              <span aria-hidden="true">·</span>
-              <span>{readingMinutes} 分钟阅读</span>
-            </div>
+            <ArticleByline authorName={author?.name} post={post} readingMinutes={readingMinutes} />
           </header>
 
           {post.cover_url && (
@@ -1207,26 +1266,56 @@ export async function AboutReadingPage() {
     getBlogSite(),
     getBlogNavigation(),
   ]);
+  const author = publicAuthor(site);
 
   return (
     <BlogShell activeRoute="about">
       <div className="mx-auto max-w-[920px] py-4 md:py-8">
-        <header className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <div
-            aria-hidden="true"
-            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] font-serif text-[34px] font-bold text-[var(--brand)]"
-          >
-            墨
-          </div>
+        <header id={author ? "author" : undefined} className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+          {author?.image ? (
+            <Image
+              src={author.image}
+              alt=""
+              width={80}
+              height={80}
+              unoptimized
+              className="h-20 w-20 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] font-serif text-[34px] font-bold text-[var(--brand)]"
+            >
+              墨
+            </div>
+          )}
           <div className="min-w-0">
-            <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
-              {site.name}
+            <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+              {author?.name ?? site.name}
             </h1>
             <p className="mt-3 max-w-[640px] text-[16px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
-              {site.description || "记录工程实践、独立开发思考与慢下来的日常。"}
+              {author?.description || site.description || "记录工程实践、独立开发思考与慢下来的日常。"}
             </p>
+            {author?.knowsAbout && (
+              <p className="mt-2 text-summary text-[var(--text-sub)] [overflow-wrap:anywhere]">
+                专业领域包括{author.knowsAbout}
+              </p>
+            )}
           </div>
         </header>
+        {author && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: serializeJsonLd({
+                "@context": "https://schema.org",
+                "@type": "ProfilePage",
+                url: author.url,
+                mainEntity: author,
+              }),
+            }}
+          />
+        )}
 
         {navigation.categories.length > 0 && (
           <section aria-label="写作方向" className="mt-14">
