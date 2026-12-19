@@ -49,6 +49,9 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check installed Umi routing and bundler dependencies
+        run: pnpm check:dependencies
+
       - name: Verify blog documentation and registration policy
         run: node scripts/ci/check-blog-documents.mjs
 

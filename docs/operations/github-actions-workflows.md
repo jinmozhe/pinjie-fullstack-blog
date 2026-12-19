@@ -143,6 +143,7 @@ Governance 检查仓库结构、文本质量和架构边界，防止代码本身
 | Test governance guards | 用正反例验证治理脚本本身 | 门禁未拒绝反例、清理或退出码错误 |
 | Install pnpm and Node.js | 安装固定 pnpm 11.17.0 和 Node.js 24 | 下载失败、缓存或运行环境异常 |
 | Install locked dependencies | 按锁文件安装依赖 | 锁文件漂移、供应链策略拒绝依赖 |
+| Check installed Umi routing and bundler dependencies | 运行 `pnpm check:dependencies`，核对 Webpack 限制、路由入口和中文查询参数解码 | 版本漂移、安装目录未应用补丁、入口解析失败 |
 | Verify blog documentation and registration policy | 核对项目结构清单、本地文档链接、ADR 表格和测试注册策略 | 清单遗漏、链接失效或验证配置主动开启读者注册 |
 | Lint Markdown | 运行全仓库 Markdown 格式检查 | 标题、列表、表格或链接格式违规 |
 

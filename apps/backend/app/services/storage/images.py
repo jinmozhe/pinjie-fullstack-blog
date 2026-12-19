@@ -8,6 +8,7 @@ from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 _MAX_IMAGE_DECODE_SIDE = 12_000
 _MAX_IMAGE_DECODE_PIXELS = 50_000_000
+_ICC_PROFILE_ERRORS = (OSError, ValueError, ImageCms.PyCMSError)
 
 _WEBP_OPAQUE_QUALITIES = (82, 76, 70, 62, 55)
 _WEBP_ALPHA_QUALITIES = (85, 78, 72, 65, 58)
@@ -123,7 +124,8 @@ def _normalize_srgb(image: Image.Image) -> tuple[Image.Image, bool]:
                 converted = ImageCms.profileToProfile(working, source_profile, srgb_profile, outputMode="RGB")
                 if converted is not None:
                     return converted, False
-        except OSError, ValueError, ImageCms.PyCMSError:
+        except _ICC_PROFILE_ERRORS:
+            # 损坏的 ICC 配置仍按下方的目标模式完成转换。
             pass
 
     if working.mode != target_mode:

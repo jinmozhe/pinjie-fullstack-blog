@@ -1,4 +1,4 @@
-import type { AdminRead, AdminSiteSettingRead } from "@pinjie/api-client";
+import type { AdminAiSettingRead, AdminRead, AdminSiteSettingRead } from "@pinjie/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,6 +14,15 @@ import { server } from "@/test/setup";
 import { SettingsPage } from "./SettingsPage";
 
 const now = "2026-08-29T08:00:00Z";
+const aiUrl = "http://127.0.0.1:3101/api/v1/admin/settings/ai";
+const aiSetting: AdminAiSettingRead = {
+  enabled: true, base_url: "https://example.com/v1", api_key_configured: true, api_key_hint: "****",
+  encryption_ready: true, image_model: "image-demo", image_size: "1504x640", image_quality: "auto",
+  crop_to_cover_ratio: true, content_max_chars: 600, style_preset: "minimal_geometric",
+  custom_style_prompt: "", prompt_template: "旧模板 {{title}}", default_prompt_template: "默认模板 {{title}}",
+  style_presets: [{ key: "minimal_geometric", label: "几何", description: "简洁", prompt: "几何图案" }],
+  revision: 3, updated_at: now, updated_by: null,
+};
 const admin: AdminRead = {
   id: "01900000-0000-7000-8000-000000000001",
   username: "settings-admin",
@@ -59,6 +68,115 @@ function renderSettingsPage(principal: AdminRead = admin, client = new QueryClie
 
 describe("SettingsPage", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  const aiAdmin = { ...admin, is_superuser: false, permissions: ["settings:ai:read", "settings:ai:update"] };
+
+  it("无效尺寸不提交，修正后可以保存自定义分辨率", async () => {
+    const writes: unknown[] = [];
+    server.use(
+      http.get(aiUrl, () => ok(aiSetting)),
+      http.patch(aiUrl, async ({ request }) => {
+        writes.push(await request.json());
+        return ok({ ...aiSetting, revision: 4, image_size: "1600x688" });
+      }),
+    );
+    renderSettingsPage(aiAdmin);
+    const input = await screen.findByDisplayValue("1504x640");
+    for (const [value, error] of [
+      ["", /请输入生图尺寸/],
+      ["wide", /尺寸需为 auto/],
+      ["1505x640", /必须均为 16 的整数倍/],
+      ["4096x1024", /单边不能超过/],
+      ["512x512", /自定义尺寸总像素/],
+      ["3072x3072", /自定义尺寸总像素/],
+      ["3072x768", /自定义尺寸长宽比/],
+    ] as const) {
+      fireEvent.change(input, { target: { value } });
+      expect(await screen.findByText(error)).toBeInTheDocument();
+      expect(writes).toHaveLength(0);
+    }
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    await waitFor(() => expect(screen.getByText(/自定义尺寸长宽比/)).toBeInTheDocument());
+    fireEvent.change(input, { target: { value: "1600x688" } });
+    await waitFor(() => expect(screen.queryByText(/自定义尺寸长宽比/)).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    await waitFor(() => expect(writes).toEqual([expect.objectContaining({ image_size: "1600x688", revision: 3 })]));
+  });
+
+  it("只读账号无法保存、清除密钥或发起模型探测", async () => {
+    server.use(http.get(aiUrl, () => ok({ ...aiSetting, encryption_ready: false })));
+    renderSettingsPage({ ...aiAdmin, permissions: ["settings:ai:read"] });
+    expect(await screen.findByText(/后端尚未配置 SETTINGS_ENCRYPTION_KEY/)).toBeInTheDocument();
+    expect(screen.getByLabelText("第三方 API Key")).toBeDisabled();
+    expect(screen.getByRole("button", { name: /测试连接并拉取模型/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /保存设置/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /清除已保存密钥/ })).not.toBeInTheDocument();
+  });
+
+  it("同地址探测与保存不回传密钥，清除必须另行确认并停用生图", async () => {
+    const probes: unknown[] = [];
+    const patches: unknown[] = [];
+    server.use(
+      http.get(aiUrl, () => ok(aiSetting)),
+      http.post(`${aiUrl}/models`, async ({ request }) => {
+        probes.push(await request.json());
+        return ok({ models: [{ id: "image-demo", is_image_candidate: true, owned_by: "example" }] });
+      }),
+      http.patch(aiUrl, async ({ request }) => {
+        patches.push(await request.json());
+        return ok({ ...aiSetting, revision: 3 + patches.length, enabled: patches.length === 1,
+          api_key_configured: patches.length === 1, prompt_template: aiSetting.default_prompt_template });
+      }),
+    );
+    renderSettingsPage(aiAdmin);
+    await screen.findByDisplayValue(aiSetting.base_url);
+    fireEvent.click(screen.getByRole("button", { name: /测试连接并拉取模型/ }));
+    await screen.findByText(/已拉取 1 个模型/);
+    expect(probes).toEqual([{ base_url: aiSetting.base_url }]);
+    fireEvent.click(screen.getByRole("button", { name: /恢复默认模板/ }));
+    fireEvent.click(screen.getByRole("button", { name: /保存设置/ }));
+    await screen.findByText("AI 接口设置已保存");
+    expect(patches[0]).toMatchObject({ revision: 3, prompt_template: aiSetting.default_prompt_template });
+    expect(patches[0]).not.toHaveProperty("api_key");
+    const clear = screen.getByRole("button", { name: /清除已保存密钥/ });
+    fireEvent.click(clear);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /取\s*消/ }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(patches).toHaveLength(1);
+    fireEvent.click(clear);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /确\s*定/ }));
+    await screen.findByText("未配置密钥");
+    expect(patches.slice(1)).toEqual([{ revision: 4, clear_api_key: true, enabled: false }]);
+    expect(screen.getByLabelText("启用 AI 文章封面生成")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("后台刷新后保留 AI 草稿和原版本，冲突时显式加载最新配置", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let latest = aiSetting;
+    const patches: unknown[] = [];
+    server.use(
+      http.get(aiUrl, () => ok(latest)),
+      http.patch(aiUrl, async ({ request }) => {
+        patches.push(await request.json());
+        return HttpResponse.json({ code: "SETTINGS_REVISION_MISMATCH", message: "设置已变更" }, { status: 412 });
+      }),
+    );
+    renderSettingsPage(aiAdmin, client);
+    const address = await screen.findByDisplayValue(aiSetting.base_url);
+    fireEvent.change(address, { target: { value: "https://new.example/v1" } });
+    latest = { ...aiSetting, revision: 4, base_url: "https://latest.example/v1", api_key_configured: false };
+    client.setQueryData(["settings", "ai"], latest);
+    await screen.findByText("未配置密钥");
+    const save = screen.getByRole("button", { name: /保存设置/ });
+    fireEvent.click(save);
+    const reload = await screen.findByRole("button", { name: /加载最新配置/ });
+    expect(patches).toEqual([expect.objectContaining({ revision: 3, base_url: "https://new.example/v1" })]);
+    expect(address).toHaveValue("https://new.example/v1");
+    expect(save).toBeDisabled();
+    fireEvent.click(reload);
+    await waitFor(() => expect(address).toHaveValue(latest.base_url));
+  });
 
   it("loads and saves site settings with the current revision", async () => {
     let payload: unknown;

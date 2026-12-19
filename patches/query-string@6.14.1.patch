@@ -1,0 +1,12 @@
+diff --git a/index.js b/index.js
+index 423b9d6bce4dddc076b7a5f21c6076f9a07b577d..fd8cec470d7cef504253d5bb5cad78602307a862 100644
+--- a/index.js
++++ b/index.js
+@@ -1,5 +1,6 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
++// The patched decoder is ESM-only and exports its function as default.
++const decodeComponent = require('decode-uri-component').default;
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');

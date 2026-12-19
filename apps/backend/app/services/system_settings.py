@@ -179,6 +179,12 @@ class SystemSettingsService:
                     ) from exc
                 merged_data["api_key_hint"] = mask_api_key(payload.api_key)
                 changed_fields["api_key"] = "updated"
+            elif current.api_key_ciphertext and merged_data["base_url"] != current.base_url:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="更换接口地址时，请重新输入对应的 API Key 或先清除已保存密钥",
+                )
 
             merged = AISettingValue.model_validate(merged_data)
             if merged.enabled:

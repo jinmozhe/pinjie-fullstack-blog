@@ -28,6 +28,7 @@ pnpm --filter @pinjie/admin build
 
 - 浏览器运行时代码不能直接依赖 Vite 专属的 `import.meta.env`。Admin 统一读取 `process.env.VITE_API_URL`，并由 `apps/admin/config/config.ts` 注入。
 - Admin 当前固定使用 Umi 默认 Webpack。`@umijs/preset-umi@4.7.5` 支持的 Vite 4 存在 High 漏洞，根 `.pnpmfile.cjs`、`patchedDependencies` 和 `scripts/ci/check-umi-vite-security.mjs` 会移除未使用的 Vite bundler 并拒绝未经复核的 Umi 升级。只有上游稳定版支持安全 Vite 或新的框架迁移计划完成后才能删除补丁。
+- 遇到 `react-router/dom` 或 `react-router-dom/server` 无法解析、带中文查询参数的地址报解码错误时，先在仓库根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm check:dependencies`。检查会沿 Umi 实际依赖路径核对预设别名、两个渲染器引用和中文解码结果。若锁文件正确但安装目录仍缺补丁，核对 `patchedDependencies` 与 `patches/`，在干净工作区复现并重新安装，避免手改 `node_modules` 或生成目录。适配范围见 [Admin 工程实施标准](../architecture/admin-engineering-standard.md#依赖治理)。
 - 使用 Umi 的 `getInitialState` 时必须启用 `initialState: {}`。否则插件注册阶段会报 `register failed, invalid key getInitialState from plugin`。
 - `src/.umi` 和 `src/.umi-production` 是 Umi 生成目录，不能提交，也不应纳入 ESLint 扫描。修改路由、插件或配置后如遇到旧缓存行为，停止服务后删除这两个目录，再重新运行命令。
 - Ant Design 6 的弃用警告应在代码中处理。当前迁移中已将 Alert 的 `message` 调整为 `title`、Space 的 `direction` 调整为 `orientation`，Drawer 宽度使用 `styles.wrapper` 保留。

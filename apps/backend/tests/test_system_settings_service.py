@@ -16,13 +16,16 @@ from app.core.exceptions import AppException
 from app.core.request_metadata import RequestMetadata
 from app.db.models import SystemSetting
 from app.domains.settings.schemas import (
+    AIModelsProbeIn,
     AISettingPatchIn,
+    AISettingValue,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
     SiteLogoValue,
     SiteSettingPatchIn,
     SiteSettingValue,
 )
+from app.services.ai_images import AIImageService
 from app.services.security_events import AuditCoordinator
 from app.services.settings_media import PreparedMediaOperation, SettingsMediaStore, StagedSiteLogo
 from app.services.system_settings import SystemSettingsService, recover_settings_media
@@ -69,7 +72,9 @@ def _site_value(*, logo: SiteLogoValue | None = None) -> SiteSettingValue:
     )
 
 
-def _setting(group: str, value: SiteSettingValue | RegistrationSettingValue, *, revision: int = 3) -> SystemSetting:
+def _setting(
+    group: str, value: SiteSettingValue | RegistrationSettingValue | AISettingValue, *, revision: int = 3
+) -> SystemSetting:
     now = datetime.now(UTC)
     return SystemSetting(
         id=uuid.uuid7(),
@@ -204,6 +209,50 @@ async def test_system_settings_rejects_missing_invalid_and_failed_reads(tmp_path
     with pytest.raises(AppException) as database_exc:
         await service.registration_for_admin()
     assert database_exc.value.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_ai_address_change_cannot_carry_over_a_stored_key(tmp_path: Path, monkeypatch) -> None:
+    value = AISettingValue(base_url="https://one.example/v1", api_key_ciphertext="opaque")
+    row = _setting("ai", value)
+    repository = SimpleNamespace(get=AsyncMock(return_value=row), get_admin_summary=AsyncMock(return_value=None))
+    service = _service(tmp_path, repository=repository, actor_id=uuid.uuid7())
+    monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
+    for address in ("https://two.example/v1", "https://one.example/v2", "http://one.example/v1", ""):
+        with pytest.raises(AppException) as rejected:
+            await service.update_ai(AISettingPatchIn(revision=3, base_url=address, api_key=" "))
+        assert rejected.value.code == ErrorCode.VALIDATION_ERROR
+        assert row.revision == 3
+        assert row.setting_value == value.model_dump(mode="json")
+
+    kept = await service.update_ai(AISettingPatchIn(revision=3, base_url=f"{value.base_url}/", image_model="demo"))
+    assert kept.api_key_configured
+    cleared = await service.update_ai(
+        AISettingPatchIn(revision=kept.revision, base_url="https://two.example/v1", clear_api_key=True)
+    )
+    assert not cleared.api_key_configured
+    assert cleared.base_url == "https://two.example/v1"
+
+
+@pytest.mark.asyncio
+async def test_ai_probe_rejects_other_address_before_decryption_or_network(tmp_path: Path) -> None:
+    client = AsyncMock()
+    service = AIImageService(
+        session=AsyncMock(),
+        session_factory=MagicMock(),
+        settings=_settings(tmp_path),
+        storage=MagicMock(),
+        http_client=client,
+        metadata=_metadata(),
+        actor_id=uuid.uuid7(),
+    )
+    value = AISettingValue(base_url="https://one.example/v1", api_key_ciphertext="opaque")
+    service._setting_repo = AsyncMock()
+    service._setting_repo.get.return_value = _setting("ai", value)
+    with pytest.raises(AppException) as rejected:
+        await service.probe_models(AIModelsProbeIn(base_url="https://two.example/v1", api_key=" "))
+    assert rejected.value.code == ErrorCode.VALIDATION_ERROR
+    client.get.assert_not_awaited()
 
 
 @pytest.mark.asyncio

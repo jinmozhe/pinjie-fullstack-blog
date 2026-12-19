@@ -104,7 +104,7 @@ packages/api-client/src/client :: client.gen.ts, index.ts, types.gen.ts, utils.g
 packages/api-client/src/core :: auth.gen.ts, bodySerializer.gen.ts, params.gen.ts, pathSerializer.gen.ts, queryKeySerializer.gen.ts, serverSentEvents.gen.ts, types.gen.ts, utils.gen.ts
 packages/eslint-config :: index.js, package.json
 packages/typescript-config :: base.json, nextjs.json, package.json, vite.json
-patches :: @umijs__bundler-webpack@4.7.5.patch, @umijs__preset-umi@4.7.5.patch
+patches :: @umijs__bundler-webpack@4.7.5.patch, @umijs__preset-umi@4.7.5.patch, @umijs__renderer-react@4.7.5.patch, query-string@6.14.1.patch
 plans :: INDEX.md, README.md
 scripts :: start-local.mjs, start-local.ps1
 scripts/ci :: check-blog-documents.mjs, check-cnb-release-evidence.mjs, check-document-governance.ps1, check-full-validation-evidence.ps1, check-module-boundaries.ps1, check-production-compose.ps1, check-text-files.ps1, check-typescript-boundaries.mjs, check-umi-vite-security.mjs, check-workspace-state.ps1, cnb-check-scan-evidence.mjs, cnb-publish-images.sh, cnb-scan-images.sh, create-cnb-release-evidence.mjs, run-timed.mjs, test-cnb-change-routing.mjs, test-cnb-handoff-validation-mode.mjs, test-cnb-publish-images.mjs, test-cnb-release-evidence.mjs, test-cnb-scan-images.mjs, test-document-governance-guard.ps1, test-full-validation-evidence.ps1, test-governance-guards.ps1, test-production-compose-guard.ps1, test-release-pipeline.mjs, test-typescript-boundary-guard.mjs

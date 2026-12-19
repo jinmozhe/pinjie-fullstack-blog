@@ -77,11 +77,16 @@ function renderPage(node: ReactNode, principal: AdminRead | null = current) {
   );
 }
 
-async function confirmWarning(user: ReturnType<typeof userEvent.setup>, title: string) {
+async function warningDialog(title: string) {
   const titleElement = await screen.findByText(title);
   const dialog = titleElement.closest('[role="dialog"]');
   if (!(dialog instanceof globalThis.HTMLElement)) throw new Error(`警告标题“${title}”未处于对话框中`);
   expect(within(dialog).queryByLabelText("当前密码")).not.toBeInTheDocument();
+  return dialog;
+}
+
+async function confirmWarning(user: ReturnType<typeof userEvent.setup>, title: string) {
+  const dialog = await warningDialog(title);
   await user.click(within(dialog).getByRole("button", { name: /确\s*定/ }));
 }
 
@@ -356,12 +361,13 @@ describe("stage C admin workspace", () => {
     const displayName = screen.getByLabelText("显示名称");
     await user.clear(displayName);
     await user.type(displayName, "Updated Admin");
-    await user.click(screen.getByRole("button", { name: "移除头像" }));
-    const confirmation = await screen.findByRole("dialog", { name: "确认移除管理员“other-admin”的头像" });
+    await user.click(screen.getByRole("button", { name: /移除头像$/ }));
+    const confirmation = await warningDialog("确认移除管理员“other-admin”的头像");
     expect(updatePayload).toBeUndefined();
     await user.click(within(confirmation).getByRole("button", { name: /取\s*消/ }));
-    expect(screen.getByRole("button", { name: "移除头像" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "移除头像" }));
+    await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+    expect(screen.getByRole("img", { name: "头像预览" })).toHaveAttribute("src", "/static/uploads/avatar/other.png");
+    await user.click(screen.getByRole("button", { name: /移除头像$/ }));
     await confirmWarning(user, "确认移除管理员“other-admin”的头像");
     expect(updatePayload).toBeUndefined();
     await user.click(screen.getByRole("button", { name: /保\s*存/ }));

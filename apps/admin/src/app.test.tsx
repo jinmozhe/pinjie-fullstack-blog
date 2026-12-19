@@ -59,6 +59,55 @@ describe("admin runtime lifecycle", () => {
 
   afterEach(() => {
     document.cookie = "pinjie_blog_admin_csrf=; Max-Age=0; path=/";
+    vi.unstubAllEnvs();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["/blog/posts/42/edit?q=%E6%96%87#title", "/blog/posts/42/edit?q=%E6%96%87#title"],
+    ["https://external.example", "/welcome"],
+    ["//external.example", "/welcome"],
+    ["/\\external.example", "/welcome"],
+    ["/blog/\nposts", "/welcome"],
+  ])("已登录时仅恢复合法的站内路由 %j", (target, expected) => {
+    window.history.replaceState(null, "", `/login?redirect=${encodeURIComponent(target)}`);
+    history.push("/login");
+    render(rootContainer(<LoginPage authenticated />));
+    expect(history.replace).toHaveBeenLastCalledWith(expected);
+    expect(history.location.pathname + history.location.search + history.location.hash).toBe(expected);
+  });
+
+  it("保留菜单目标、分组标题和前台链接的隔离属性", () => {
+    vi.stubEnv("VITE_WEB_URL", " https://blog.example/ ");
+    const runtime = layout({});
+    const view = render(rootContainer(<>
+      {runtime.menuItemRender({ path: "/blog/posts" }, "文章管理")}
+      {runtime.menuItemRender({}, "内容分组")}
+      {runtime.actionsRender()}
+      {runtime.footerRender && runtime.footerRender()}
+    </>));
+    expect(screen.getByRole("link", { name: "文章管理" })).toHaveAttribute("href", "/blog/posts");
+    expect(screen.getByText("内容分组").closest("a")).toBeNull();
+    const link = screen.getByRole("link", { name: /打开博客前台/ });
+    expect(link).toHaveAttribute("href", "https://blog.example/");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Pinjie Console");
+    view.unmount();
+    vi.stubEnv("VITE_WEB_URL", "");
+    render(rootContainer(runtime.actionsRender()));
+    expect(screen.getByRole("link", { name: /打开博客前台/ })).toHaveAttribute("href", "http://127.0.0.1:3000/");
+  });
+
+  it("未设置显示名称时使用用户名并进入个人设置", async () => {
+    const user = userEvent.setup();
+    const admin = { ...currentAdmin, display_name: null };
+    const runtime = layout({ initialState: { settings: defaultSettings, currentAdmin: admin } });
+    expect(runtime.avatarProps?.title).toBe(admin.username);
+    render(rootContainer(runtime.avatarProps?.render?.() ?? null));
+    await user.click(screen.getByRole("button", { name: `账户菜单：${admin.username}` }));
+    await user.click(await screen.findByText("个人设置"));
+    expect(history.location.pathname).toBe("/account/settings");
   });
 
   it("skips bootstrap on login and loads the current administrator elsewhere", async () => {
