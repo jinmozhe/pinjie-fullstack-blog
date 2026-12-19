@@ -1,0 +1,14 @@
+diff --git a/dist/server.js b/dist/server.js
+index dd10629942f334ada6bf4b40b7997db7848ce6d5..b1cf301598d44f9e4d28833c56ee8ecfefdd157f 100644
+--- a/dist/server.js
++++ b/dist/server.js
+@@ -2,7 +2,8 @@
+ import _objectSpread from "@babel/runtime/helpers/esm/objectSpread2";
+ import _asyncToGenerator from "@babel/runtime/helpers/esm/asyncToGenerator";
+ import React from 'react';
+-import { StaticRouter } from 'react-router-dom/server';
++// Router 7 exposes StaticRouter at the package root.
++import { StaticRouter } from 'react-router-dom';
+ import { AppContext } from "./appContext";
+ import { Routes } from "./browser";
+ import { Html } from "./html";

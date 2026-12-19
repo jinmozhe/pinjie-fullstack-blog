@@ -173,7 +173,11 @@ options={{
 
 所有新解析继续受根 `pnpm-lock.yaml`、七天冷却、安装脚本白名单和供应链门禁约束。范围化安全 override 必须记录依赖链、受影响范围、兼容依据和回归结果；无兼容修复版本的 Medium 或 Low 风险按 `SECURITY.md` 建立限时风险接受。不得通过强制升级框架内部主版本、关闭审计或永久 override 换取表面无告警。
 
-当前 Umi `4.7.5` 的 Vite bundler 固定依赖存在 High 漏洞的 Vite 4，而 Admin 实际使用默认 Webpack。根 `.pnpmfile.cjs` 精确移除未使用的 Vite bundler，`patchedDependencies` 同时关闭 Vite 入口并修复 Webpack server 忽略 host 的监听行为，`scripts/ci/check-umi-vite-security.mjs` 拒绝版本漂移和补丁缺失。补丁负责人为仓库维护者，复核日期为 2026-09-21；上游稳定版提供安全组合后必须通过新计划删除临时补丁。
+Admin 使用 Umi `4.7.5` 默认 Webpack。根 `.pnpmfile.cjs` 精确移除引入高危 Vite 4 的未使用 bundler，`patchedDependencies` 关闭 Vite 入口，并修复 Webpack server 忽略 host 的监听行为。
+
+2026-12-19 复核时，Umi 固定的 React Router `6.3.0` 受 [GHSA-x8j4-g9rr-8j87](https://github.com/advisories/GHSA-x8j4-g9rr-8j87) 影响。经本次专项授权，仅将这条链的路由和 DOM 包覆盖至 `7.18.7`，保留独立的 4.x 依赖。预设补丁先解析 `react-router/dom`，渲染器从 `react-router-dom` 根入口导入 `StaticRouter`。`query-string` 补丁读取解码器的默认导出。业务代码仍通过 Umi 使用路由。
+
+这是本项目的临时适配，未获上游兼容承诺。仓库维护者在 Umi 或相关依赖升级时复核每个补丁。上游提供安全组合后，通过专项计划移除对应覆盖和补丁，同步锁文件与依赖检查，按授权复验构建、路由和业务流程。`pnpm check:dependencies` 同时检查锁文件和安装后的实际解析结果。
 
 ## 验证要求
 

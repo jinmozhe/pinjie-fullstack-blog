@@ -31,7 +31,15 @@ index 0d07aed05ac216978c029168bbb8f70142bd9916..ffe9af7a100649fad1114db74165acc9
  var import_schema2 = require("@umijs/bundler-webpack/dist/schema");
  var import_path = require("path");
  var import_resolveProjectDep = require("../../utils/resolveProjectDep");
-@@ -89,7 +88,10 @@ var configPlugins_default = (api) => {
+@@ -64,6 +63,7 @@ var configPlugins_default = (api) => {
+       "react-dom": reactDOMPath,
+       // mpa don't need to use react-router
+       ...userConfig.mpa ? {} : {
++        "react-router/dom": require.resolve("react-router/dom"),
+         "react-router": (0, import_path.dirname)(
+           require.resolve("react-router/package.json")
+         ),
+@@ -89,7 +89,10 @@ var configPlugins_default = (api) => {
      mfsu: { strategy: "eager" },
      routeLoader: { moduleType: "esm" }
    };

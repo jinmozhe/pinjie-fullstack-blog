@@ -560,7 +560,7 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
             <Form.Item
               label="第三方接口地址（OpenAI 兼容 Base URL）"
               name="base_url"
-              extra="例如：http://179.255.144.201:52066/v1 或 https://api.openai.com/v1（保存时自动去除末尾斜杠）。"
+              extra="请使用可信的 HTTPS 地址，例如 https://example.com/v1。更换地址后，测试连接或保存时需重新输入对应的密钥。也可先清除旧密钥，再保存新地址。"
               rules={[{ max: 500 }]}
             >
               <Input placeholder="https://example.com/v1" allowClear />
@@ -577,7 +577,7 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
                     <Tag>未配置密钥</Tag>
                   )}
                   <Typography.Text type="secondary">
-                    密钥在后端加密落库，页面永不回传明文；不修改密钥时保持留空即可。
+                    密钥由后端加密保存。接口地址不变时，留空可继续使用已保存的密钥。
                   </Typography.Text>
                   {query.data.api_key_configured && canUpdate && (
                     <Button

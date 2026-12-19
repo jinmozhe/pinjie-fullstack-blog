@@ -271,6 +271,12 @@ class AIImageService:
                 code=ErrorCode.AI_NOT_CONFIGURED,
                 message="请先输入或保存第三方接口地址（Base URL）",
             )
+        if not payload.api_key and saved.api_key_ciphertext and base_url != saved.base_url:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="测试其他接口地址时，请输入该地址对应的 API Key",
+            )
         api_key = payload.api_key or self._decrypt_saved_key(saved)
         if not api_key:
             raise AppException(
