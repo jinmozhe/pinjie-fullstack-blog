@@ -4251,6 +4251,689 @@
         }
       }
     },
+    "/api/v1/admin/blog/pages": {
+      "get": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "单页面列表与回收站",
+        "operationId": "list_pages_api_v1_admin_blog_pages_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Deleted"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageResult_PageSummary__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "新建单页面",
+        "operationId": "create_page_api_v1_admin_blog_pages_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/pages/preview": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "预览单页面正文",
+        "operationId": "preview_page_api_v1_admin_blog_pages_preview_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagePreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PagePreview_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/pages/delete-batch": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "移入单页面回收站",
+        "operationId": "delete_pages_api_v1_admin_blog_pages_delete_batch_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogBatchResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/pages/restore-batch": {
+      "post": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "恢复单页面并保持隐藏",
+        "operationId": "restore_pages_api_v1_admin_blog_pages_restore_batch_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogBatchResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/pages/{page_id}": {
+      "get": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "读取单页面源码",
+        "operationId": "get_page_api_v1_admin_blog_pages__page_id__get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "保存单页面及图片引用",
+        "operationId": "update_page_api_v1_admin_blog_pages__page_id__put",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blog/pages/{page_id}/status": {
+      "patch": {
+        "tags": [
+          "博客管理"
+        ],
+        "summary": "切换单页面公开状态",
+        "operationId": "change_page_status_api_v1_admin_blog_pages__page_id__status_patch",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageSummary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要管理员认证"
+          },
+          "403": {
+            "description": "权限或 CSRF 校验失败"
+          },
+          "404": {
+            "description": "目标不存在"
+          },
+          "409": {
+            "description": "标识或状态冲突"
+          },
+          "412": {
+            "description": "修订号或删除影响已变化"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/posts": {
       "get": {
         "tags": [
@@ -6814,6 +7497,145 @@
         }
       }
     },
+    "/api/v1/blog/pages": {
+      "get": {
+        "tags": [
+          "公开博客"
+        ],
+        "summary": "公开单页面站点地图分片",
+        "operationId": "page_directory_api_v1_blog_pages_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageResult_PageEntry__"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "内容不存在或不可公开访问"
+          },
+          "422": {
+            "description": "查询参数无效"
+          },
+          "503": {
+            "description": "文章服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/blog/page-location": {
+      "get": {
+        "tags": [
+          "公开博客"
+        ],
+        "summary": "解析公开历史网址，省略标识时定位关于页",
+        "operationId": "page_location_api_v1_blog_page_location_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageLocation_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "内容不存在或不可公开访问"
+          },
+          "422": {
+            "description": "查询参数无效"
+          },
+          "503": {
+            "description": "文章服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/blog/pages/{slug}": {
+      "get": {
+        "tags": [
+          "公开博客"
+        ],
+        "summary": "读取公开单页面",
+        "operationId": "public_page_api_v1_blog_pages__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PublicPage_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "内容不存在或不可公开访问"
+          },
+          "422": {
+            "description": "查询参数无效"
+          },
+          "503": {
+            "description": "文章服务暂时不可用"
+          }
+        }
+      }
+    },
     "/api/v1/blog/home": {
       "get": {
         "tags": [
@@ -8261,10 +9083,6 @@
             "title": "Description",
             "description": "Web 默认站点描述"
           },
-          "author": {
-            "$ref": "#/components/schemas/SiteAuthor",
-            "description": "由站点管理员填写的作者资料"
-          },
           "revision": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -8297,7 +9115,6 @@
           "title",
           "keywords",
           "description",
-          "author",
           "revision",
           "updated_at",
           "updated_by"
@@ -9517,6 +10334,257 @@
         ],
         "title": "MarkdownPreviewInput"
       },
+      "PageChange": {
+        "properties": {
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PostTarget"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Targets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targets"
+        ],
+        "title": "PageChange"
+      },
+      "PageCreate": {
+        "properties": {
+          "html_content": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Html Content"
+          },
+          "show_title": {
+            "type": "boolean",
+            "title": "Show Title",
+            "default": false
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": "",
+            "description": "资源说明文本"
+          },
+          "keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Keywords"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "当前状态代码"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "html_content",
+          "title",
+          "slug",
+          "status"
+        ],
+        "title": "PageCreate"
+      },
+      "PageEntry": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "updated_at"
+        ],
+        "title": "PageEntry"
+      },
+      "PageLocation": {
+        "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug"
+        ],
+        "title": "PageLocation"
+      },
+      "PagePreview": {
+        "properties": {
+          "html": {
+            "type": "string",
+            "title": "Html"
+          },
+          "headings": {
+            "type": "integer",
+            "title": "Headings"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "html",
+          "headings",
+          "summary"
+        ],
+        "title": "PagePreview"
+      },
+      "PagePreviewInput": {
+        "properties": {
+          "html_content": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Html Content"
+          },
+          "show_title": {
+            "type": "boolean",
+            "title": "Show Title",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "html_content"
+        ],
+        "title": "PagePreviewInput"
+      },
+      "PageRead": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "资源唯一标识"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "当前状态代码"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "创建时间"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "资源说明文本"
+          },
+          "show_title": {
+            "type": "boolean",
+            "title": "Show Title"
+          },
+          "html_content": {
+            "type": "string",
+            "title": "Html Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "updated_at",
+          "id",
+          "title",
+          "status",
+          "revision",
+          "created_at",
+          "deleted_at",
+          "keywords",
+          "description",
+          "show_title",
+          "html_content"
+        ],
+        "title": "PageRead"
+      },
       "PageResult_AdminRead_": {
         "properties": {
           "items": {
@@ -9751,6 +10819,100 @@
           "total_pages"
         ],
         "title": "PageResult[LoginEventRead]"
+      },
+      "PageResult_PageEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PageEntry"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "当前分页中的资源列表"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "description": "当前页码，从 1 开始"
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "description": "每页资源数量"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "符合条件的资源总数"
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages",
+            "description": "符合条件的总页数"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "total_pages"
+        ],
+        "title": "PageResult[PageEntry]"
+      },
+      "PageResult_PageSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PageSummary"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "当前分页中的资源列表"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "description": "当前页码，从 1 开始"
+          },
+          "page_size": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "description": "每页资源数量"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total",
+            "description": "符合条件的资源总数"
+          },
+          "total_pages": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Pages",
+            "description": "符合条件的总页数"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "total_pages"
+        ],
+        "title": "PageResult[PageSummary]"
       },
       "PageResult_PostSummary_": {
         "properties": {
@@ -10080,6 +11242,133 @@
           "total_pages"
         ],
         "title": "PageResult[TaxonomyRead]"
+      },
+      "PageSummary": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "资源唯一标识"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "当前状态代码"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "创建时间"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "updated_at",
+          "id",
+          "title",
+          "status",
+          "revision",
+          "created_at",
+          "deleted_at"
+        ],
+        "title": "PageSummary"
+      },
+      "PageUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision"
+          },
+          "html_content": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Html Content"
+          },
+          "show_title": {
+            "type": "boolean",
+            "title": "Show Title",
+            "default": false
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": "",
+            "description": "资源说明文本"
+          },
+          "keywords": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Keywords"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "当前状态代码"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "html_content",
+          "title",
+          "slug",
+          "status"
+        ],
+        "title": "PageUpdate"
       },
       "PasswordChangeIn": {
         "properties": {
@@ -10707,6 +11996,56 @@
         ],
         "title": "PublicHomePage",
         "description": "公开首页聚合响应：最新 1 篇置顶、最新至多 2 篇推荐与普通最新文章分页。"
+      },
+      "PublicPage": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "资源说明文本"
+          },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keywords"
+          },
+          "show_title": {
+            "type": "boolean",
+            "title": "Show Title"
+          },
+          "rendered_html": {
+            "type": "string",
+            "title": "Rendered Html"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "slug",
+          "updated_at",
+          "title",
+          "description",
+          "keywords",
+          "show_title",
+          "rendered_html"
+        ],
+        "title": "PublicPage"
       },
       "PublicPostNeighbor": {
         "properties": {
@@ -11806,6 +13145,102 @@
         ],
         "title": "ResponseModel[MarkdownPreview]"
       },
+      "ResponseModel_PageLocation_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageLocation",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PageLocation]"
+      },
+      "ResponseModel_PagePreview_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PagePreview",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PagePreview]"
+      },
+      "ResponseModel_PageRead_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageRead",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PageRead]"
+      },
       "ResponseModel_PageResult_AdminRead__": {
         "properties": {
           "code": {
@@ -11965,6 +13400,70 @@
           "request_id"
         ],
         "title": "ResponseModel[PageResult[LoginEventRead]]"
+      },
+      "ResponseModel_PageResult_PageEntry__": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResult_PageEntry_",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PageResult[PageEntry]]"
+      },
+      "ResponseModel_PageResult_PageSummary__": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResult_PageSummary_",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PageResult[PageSummary]]"
       },
       "ResponseModel_PageResult_PostSummary__": {
         "properties": {
@@ -12190,6 +13689,38 @@
         ],
         "title": "ResponseModel[PageResult[TaxonomyRead]]"
       },
+      "ResponseModel_PageSummary_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageSummary",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PageSummary]"
+      },
       "ResponseModel_PostRead_": {
         "properties": {
           "code": {
@@ -12253,6 +13784,38 @@
           "request_id"
         ],
         "title": "ResponseModel[PublicHomePage]"
+      },
+      "ResponseModel_PublicPage_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PublicPage",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[PublicPage]"
       },
       "ResponseModel_PublicPostRead_": {
         "properties": {
@@ -13209,42 +14772,6 @@
         ],
         "title": "SessionRead"
       },
-      "SiteAuthor": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 80,
-            "title": "Name",
-            "description": "公开署名，留空则不公开作者资料"
-          },
-          "bio": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Bio",
-            "description": "关于页作者简介"
-          },
-          "expertise": {
-            "type": "string",
-            "maxLength": 120,
-            "title": "Expertise",
-            "description": "作者专业领域"
-          },
-          "use_site_logo": {
-            "type": "boolean",
-            "title": "Use Site Logo",
-            "description": "使用已上传的站点 LOGO 作为公开头像"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "name",
-          "bio",
-          "expertise",
-          "use_site_logo"
-        ],
-        "title": "SiteAuthor"
-      },
       "SiteLogoRead": {
         "properties": {
           "url": {
@@ -13309,16 +14836,17 @@
             "title": "Description",
             "description": "Web 默认站点描述"
           },
-          "author": {
+          "byline": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SiteAuthor"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "仅在填写公开署名后提供作者资料"
+            "title": "Byline",
+            "description": "文章与 RSS 使用的署名，空值表示不公开"
           }
         },
         "additionalProperties": false,
@@ -13329,7 +14857,7 @@
           "title",
           "keywords",
           "description",
-          "author"
+          "byline"
         ],
         "title": "SiteProfileRead"
       },
@@ -13397,17 +14925,6 @@
             ],
             "title": "Description",
             "description": "Web 默认站点描述"
-          },
-          "author": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SiteAuthor"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "整体更新作者资料，署名留空停止公开"
           }
         },
         "additionalProperties": false,

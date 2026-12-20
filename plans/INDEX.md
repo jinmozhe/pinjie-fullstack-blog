@@ -18,7 +18,7 @@
 | 路径 | 状态 | 结果 | 影响范围 | 用途 |
 | --- | --- | --- | --- | --- |
 | `plans/2026-12-19_全栈一致性与工程治理整改计划.md` | 已结束 | 已完成 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 修复全仓审查发现的功能冲突、外部调用确认和文档偏差 |
-| `plans/2026-09-09_博客首版全栈实施计划.md` | 实施中 | 不适用 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 独立化、后台写作与公开阅读源码已完成，补充公开作者、自动摘要、RSS 与 SEO。本机开发库已完成自动摘要迁移与数据核对，写作与阅读验收未执行 |
+| `plans/2026-09-09_博客首版全栈实施计划.md` | 实施中 | 不适用 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 独立化、后台写作、公开阅读与独立单页面源码已完成，本机已升级并初始化关于页、同步权限，真实交互验收未执行 |
 | `plans/2026-12-15_图片上传WebP处理计划.md` | 已结束 | 已完成；静图转 WebP 与轻量门禁通过，重型测试按策略未执行 | Backend、Admin、Documentation | 静态图片上传缩放压缩为无 EXIF 的 WebP 落盘（文章、头像、站点 LOGO），GIF 动图原样透传 |
 | `plans/2026-12-15_封面统一比例与WebP缩略图全栈计划.md` | 已结束 | 已完成；封面 2.35:1 统一、720px 缩略图、迁移与三端轻量门禁通过，重型测试与真实迁移按策略未执行 | Backend、Database、API Client、Web、Admin、Documentation | 全站封面统一 2.35:1 比例，新增 720px WebP 缩略图及 PC/移动端分端按需加载 |
 | `plans/2026-12-16_第三方AI生图与文章封面生成全栈计划.md` | 已结束 | 已完成；Backend、API Client、Admin 与文档全栈实现及轻量门禁通过，重型测试、真实迁移与权限同步按策略未执行 | Backend、Database、API Client、Admin、Deployment、Documentation | 后台配置 OpenAI 兼容第三方 AI 接口与可编辑多风格提示词模板，支持文章封面一键 AI 生成并入库本站 WebP 资产 |

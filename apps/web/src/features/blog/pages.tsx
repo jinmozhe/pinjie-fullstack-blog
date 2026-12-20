@@ -7,7 +7,6 @@ import type {
   TaxonomyKind,
 } from "@pinjie/api-client";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 
 import { blogAlternates, publicOrigin } from "@/lib/public-origin";
@@ -17,6 +16,7 @@ import { ArticlePagination } from "./ArticlePagination";
 import { BlogShell } from "./BlogShell";
 import { ArticleCover } from "./CoverImage";
 import {
+  getAboutSlug,
   getBlogNavigation,
   getBlogSite,
   getCategoryCrossRecommendations,
@@ -26,6 +26,7 @@ import {
   getPublicPost,
   getPublicPosts,
   getPublicTaxonomy,
+  getStandalonePage,
   getTagDirectory,
 } from "./data";
 import { ReadingLink } from "./ReadingLink";
@@ -904,9 +905,31 @@ export async function SearchReadingPage({
   );
 }
 
+export async function StandaloneReadingPage({ slug }: { slug: string }) {
+  const [page, aboutSlug] = await Promise.all([getStandalonePage(slug), getAboutSlug()]);
+  const metadata = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: page.title,
+    description: page.description,
+    url: new URL(`/${page.slug}`, publicOrigin()).href,
+    dateModified: page.updated_at,
+  };
+  return (
+    <BlogShell activeRoute={aboutSlug === page.slug ? "about" : "page"}>
+      <article className="mx-auto max-w-[920px] py-4 md:py-8" id={slug === aboutSlug ? "author" : undefined}>
+        {page.show_title && <h1 className="mb-6 font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">{page.title}</h1>}
+        {!page.show_title && !/<h1(?:\s|>)/.test(page.rendered_html) && <h1 className="sr-only">{page.title}</h1>}
+        <div id="single-page-body" dangerouslySetInnerHTML={{ __html: page.rendered_html }} />
+      </article>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(metadata) }} />
+    </BlogShell>
+  );
+}
+
 export async function articleMetadata(slug: string): Promise<Metadata> {
-  const [post, site] = await Promise.all([getPublicPost(slug), getBlogSite()]);
-  const author = publicAuthor(site);
+  const [post, site, aboutSlug] = await Promise.all([getPublicPost(slug), getBlogSite(), getAboutSlug()]);
+  const author = publicAuthor(site, aboutSlug);
   return {
     title: post.title,
     description: post.summary,
@@ -919,7 +942,7 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
       url: `/posts/${post.slug}`,
       publishedTime: post.published_at,
       modifiedTime: post.updated_at,
-      ...(author ? { authors: [author.url] } : {}),
+      ...(author?.url ? { authors: [author.url] } : {}),
       ...(post.category ? { section: post.category.name } : {}),
       tags: post.tags.map((tag) => tag.name),
       ...(post.cover_url ? { images: [{ url: post.cover_url }] } : {}),
@@ -927,38 +950,35 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
   };
 }
 
-export function publicAuthor(site: SiteProfileRead) {
-  const author = site.author;
-  if (!author) return null;
-  const url = new URL("/about", publicOrigin()).href;
+export function publicAuthor(site: SiteProfileRead, aboutSlug: string | null) {
+  if (!site.byline) return null;
+  const url = aboutSlug ? new URL(`/${aboutSlug}`, publicOrigin()).href : undefined;
   return {
     "@type": "Person",
-    "@id": `${url}#author`,
-    name: author.name,
+    "@id": `${url ?? publicOrigin().href}#author`,
+    name: site.byline,
     url,
-    ...(author.bio ? { description: author.bio } : {}),
-    ...(author.expertise ? { knowsAbout: author.expertise } : {}),
-    ...(author.use_site_logo && site.logo_url
-      ? { image: new URL(site.logo_url, url).href }
-      : {}),
   };
 }
 
 export function ArticleByline({
   authorName,
+  aboutSlug,
   post,
   readingMinutes,
 }: {
   authorName?: string;
+  aboutSlug?: string | null;
   post: Pick<PublicPostSummary, "published_at" | "updated_at">;
   readingMinutes: number;
 }) {
   const updated = Date.parse(post.updated_at) > Date.parse(post.published_at);
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-[var(--text-muted)]">
-      {authorName && (
+      {authorName && !aboutSlug && <span className="[overflow-wrap:anywhere]">{authorName}</span>}
+      {authorName && aboutSlug && (
         <ReadingLink
-          href="/about"
+          href={`/${aboutSlug}`}
           rel="author"
           className="inline-flex min-h-11 min-w-10 max-w-full items-center font-medium text-[var(--brand)] [overflow-wrap:anywhere] hover:text-[var(--brand-deep)]"
         >
@@ -1119,7 +1139,7 @@ export function ArticleRelatedPostsSection({
 }
 
 export async function ArticleReadingPage({ slug }: { slug: string }) {
-  const [post, site] = await Promise.all([getPublicPost(slug), getBlogSite()]);
+  const [post, site, aboutSlug] = await Promise.all([getPublicPost(slug), getBlogSite(), getAboutSlug()]);
 
   const { html: processedHtml, headings } = extractHeadingsAndInjectIds(
     post.html,
@@ -1132,7 +1152,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
   const sidebarPosts = post.sidebar_posts ?? [];
 
   const url = new URL(`/posts/${post.slug}`, publicOrigin()).href;
-  const author = publicAuthor(site);
+  const author = publicAuthor(site, aboutSlug);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -1197,7 +1217,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
               {post.title}
             </h1>
-            <ArticleByline authorName={author?.name} post={post} readingMinutes={readingMinutes} />
+            <ArticleByline authorName={author?.name} aboutSlug={aboutSlug} post={post} readingMinutes={readingMinutes} />
           </header>
 
           {post.cover_url && (
@@ -1257,161 +1277,6 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
-    </BlogShell>
-  );
-}
-
-export async function AboutReadingPage() {
-  const [site, navigation] = await Promise.all([
-    getBlogSite(),
-    getBlogNavigation(),
-  ]);
-  const author = publicAuthor(site);
-
-  return (
-    <BlogShell activeRoute="about">
-      <div className="mx-auto max-w-[920px] py-4 md:py-8">
-        <header id={author ? "author" : undefined} className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          {author?.image ? (
-            <Image
-              src={author.image}
-              alt=""
-              width={80}
-              height={80}
-              unoptimized
-              className="h-20 w-20 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden="true"
-              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--brand-tint)] font-serif text-[34px] font-bold text-[var(--brand)]"
-            >
-              墨
-            </div>
-          )}
-          <div className="min-w-0">
-            <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-              {author?.name ?? site.name}
-            </h1>
-            <p className="mt-3 max-w-[640px] text-[16px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere]">
-              {author?.description || site.description || "记录工程实践、独立开发思考与慢下来的日常。"}
-            </p>
-            {author?.knowsAbout && (
-              <p className="mt-2 text-summary text-[var(--text-sub)] [overflow-wrap:anywhere]">
-                专业领域包括{author.knowsAbout}
-              </p>
-            )}
-          </div>
-        </header>
-        {author && (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: serializeJsonLd({
-                "@context": "https://schema.org",
-                "@type": "ProfilePage",
-                url: author.url,
-                mainEntity: author,
-              }),
-            }}
-          />
-        )}
-
-        {navigation.categories.length > 0 && (
-          <section aria-label="写作方向" className="mt-14">
-            <div className="mb-5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-              写作方向
-            </div>
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-              {navigation.categories.slice(0, 3).map((cat) => {
-                const theme = getCategoryTheme(cat);
-                return (
-                  <div key={cat.slug}>
-                    <div
-                      className="h-[3px] w-9 rounded-sm"
-                      style={{ backgroundColor: theme.graphic }}
-                    />
-                    <h2 className="mt-3.5 font-serif text-[20px] font-bold text-[var(--text)]">
-                      <ReadingLink
-                        href={`/categories/${cat.slug}`}
-                        className="transition-colors duration-hover hover:text-[var(--brand)]"
-                      >
-                        {cat.name}
-                      </ReadingLink>
-                    </h2>
-                    <p className="mt-2 text-[14px] text-[var(--text-sub)]">
-                      当前收录 {cat.post_count} 篇公开文章。
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        <section
-          aria-label="标签与订阅"
-          className="mt-14 grid grid-cols-1 items-start gap-12 md:grid-cols-2 md:gap-16"
-        >
-          <div>
-            <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-              常写主题
-            </div>
-            {navigation.tags.length > 0 ? (
-              <div className="flex flex-wrap gap-2.5">
-                {navigation.tags.slice(0, 15).map((tagItem) => (
-                  <ReadingLink
-                    key={tagItem.slug}
-                    href={`/tags/${tagItem.slug}`}
-                    className="rounded-pill bg-[var(--chip-neutral)] px-3.5 py-1.5 text-[13px] text-[var(--text-sub)] transition-colors duration-hover hover:text-[var(--brand)]"
-                  >
-                    {tagItem.name}
-                  </ReadingLink>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[14px] text-[var(--text-sub)]">
-                随着文章发布持续积累。
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-3.5 text-[13px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
-              浏览与订阅
-            </div>
-            <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-              <ReadingLink
-                href="/"
-                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
-              >
-                <span className="font-bold text-[var(--brand)]">全部文章</span>
-                <span className="text-[13px] text-[var(--text-muted)]">
-                  首页与最新列表
-                </span>
-              </ReadingLink>
-              <ReadingLink
-                href="/tags"
-                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
-              >
-                <span className="font-bold text-[var(--brand)]">标签归档</span>
-                <span className="text-[13px] text-[var(--text-muted)]">
-                  按主题索引文章
-                </span>
-              </ReadingLink>
-              <a
-                href="/rss.xml"
-                className="flex min-h-11 items-center justify-between py-3 text-[15px]"
-              >
-                <span className="font-bold text-[var(--brand)]">RSS 订阅</span>
-                <span className="text-[13px] text-[var(--text-muted)]">
-                  订阅全站文章更新
-                </span>
-              </a>
-            </div>
-          </div>
-        </section>
-      </div>
     </BlogShell>
   );
 }

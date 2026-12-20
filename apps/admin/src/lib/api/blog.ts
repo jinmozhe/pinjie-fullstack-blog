@@ -1,6 +1,8 @@
 import type {
   BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult, CoverGenerationStatus,
   ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
+  ListPagesApiV1AdminBlogPagesGetData, PageChange, PageCreate, PageUpdate, PageRead,
+  PageSummary, PagePreview, PagePreviewInput, PageResultPageSummary,
   PageResultPostSummary, PageResultTaxonomyRead, PostBatch, PostCreate, PostRead,
   PostSlugSuggestInput, PostStatusUpdate, PostTypeUpdate, PostUpdate, SlugSuggestion, TagFeaturedUpdate,
   TaxonomyCreate, TaxonomyDelete, TaxonomyImpact, TaxonomyRead, TaxonomySlugSuggestInput,
@@ -12,6 +14,23 @@ import { apiRequest, jsonBody } from "./http";
 export type TaxonomyKind = "categories" | "tags";
 export type PostFilters = NonNullable<ListPostsApiV1AdminBlogPostsGetData["query"]>;
 const root = "/api/v1/admin/blog";
+
+export type PageFilters = NonNullable<ListPagesApiV1AdminBlogPagesGetData["query"]>;
+export const pageApi = {
+  list: (filters: PageFilters) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value != null && value !== "") query.set(key, String(value));
+    }
+    return apiRequest<PageResultPageSummary>(`${root}/pages?${query}`);
+  },
+  read: (id: string) => apiRequest<PageRead>(`${root}/pages/${encodeURIComponent(id)}`),
+  create: (input: PageCreate) => apiRequest<PageRead>(`${root}/pages`, { method: "POST", body: jsonBody(input) }),
+  update: (id: string, input: PageUpdate) => apiRequest<PageRead>(`${root}/pages/${id}`, { method: "PUT", body: jsonBody(input) }),
+  status: (id: string, input: PostStatusUpdate) => apiRequest<PageSummary>(`${root}/pages/${id}/status`, { method: "PATCH", body: jsonBody(input) }),
+  lifecycle: (action: "delete" | "restore", input: PageChange) => apiRequest<BlogBatchResult>(`${root}/pages/${action}-batch`, { method: "POST", body: jsonBody(input) }),
+  preview: (input: PagePreviewInput) => apiRequest<PagePreview>(`${root}/pages/preview`, { method: "POST", body: jsonBody(input) }),
+};
 
 export const blogApi = {
   posts: (filters: PostFilters) => {

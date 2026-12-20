@@ -280,6 +280,7 @@ describe("公开阅读组件", () => {
             tags={[{ name: "FastAPI", slug: "fastapi", sort_order: 0, post_count: 2 }]}
             isHomeActive
             isAboutActive={false}
+            aboutSlug="about"
             brandName="近墨者"
             brandDomain="jinmozhe.com"
           />
@@ -330,6 +331,7 @@ describe("公开阅读组件", () => {
         tags={[]}
         isHomeActive={false}
         isAboutActive={false}
+        aboutSlug={null}
         brandName="近墨者"
         brandDomain="jinmozhe.com"
       />,
@@ -368,9 +370,12 @@ describe("公开阅读组件", () => {
 describe("阅读地址与安全元信息", () => {
   it("links the public author and shows only a later update in Shanghai time", () => {
     const post = { published_at: "2026-12-18T08:00:00Z", updated_at: "2026-12-18T17:30:00Z" };
-    const { rerender } = render(<ArticleByline authorName="近墨者" post={post} readingMinutes={4} />);
+    const { rerender } = render(<ArticleByline authorName="近墨者" aboutSlug="about" post={post} readingMinutes={4} />);
     expect(screen.getByRole("link", { name: "近墨者" })).toHaveAttribute("href", "/about");
     expect(screen.getByText("更新于 2026年12月19日 01:30")).toHaveAttribute("datetime", post.updated_at);
+    rerender(<ArticleByline authorName="近墨者" aboutSlug={null} post={post} readingMinutes={4} />);
+    expect(screen.getByText("近墨者")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
     rerender(<ArticleByline post={{ ...post, updated_at: post.published_at }} readingMinutes={4} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByText(/更新于/)).toBeNull();
@@ -383,15 +388,14 @@ describe("阅读地址与安全元信息", () => {
       const site = {
         name: "博客", title: "博客", keywords: [], description: "站点简介",
         logo_url: "/static/settings/site/logo.webp?v=2",
-        author: { name: "近墨者", bio: "简介", expertise: "软件工程", use_site_logo: false },
+        byline: "近墨者",
       };
-      expect(publicAuthor(site)).toEqual({
-        "@type": "Person", "@id": "https://blog.example/about#author", name: "近墨者",
-        url: "https://blog.example/about", description: "简介", knowsAbout: "软件工程",
+      expect(publicAuthor(site, "intro")).toEqual({
+        "@type": "Person", "@id": "https://blog.example/intro#author", name: "近墨者",
+        url: "https://blog.example/intro",
       });
-      site.author.use_site_logo = true;
-      expect(publicAuthor(site)?.image).toBe(`https://blog.example${site.logo_url}`);
-      expect(publicAuthor({ ...site, author: null })).toBeNull();
+      expect(publicAuthor(site, null)?.url).toBeUndefined();
+      expect(publicAuthor({ ...site, byline: null }, "about")).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -631,6 +635,7 @@ describe("首页按文章类型分栏展示", () => {
         category="tools"
         isHomeActive={false}
         isAboutActive={false}
+        aboutSlug="about"
       />,
     );
     const nav = screen.getByRole("navigation", { name: "主导航" });

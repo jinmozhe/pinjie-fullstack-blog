@@ -4,7 +4,7 @@
 
 系统设置提供跨业务可复用的运行时配置。当前包含：
 
-- `site`：Web 站点名称、LOGO、标题、关键词、描述和全站作者资料。
+- `site`：Web 站点名称、LOGO、标题、关键词、描述与文章署名选择。
 - `registration`：保留通用注册配置，博客产品策略固定禁止公开注册。
 - `ai`：第三方 OpenAI 兼容生图接口地址、加密保存的 API Key、生图模型、默认尺寸与画质、自动居中裁切开关、正文截取字数上限、4 套内置视觉风格预设与可编辑主提示词模板（密钥存储与网络边界见 [ADR 0017](../adr/0017-第三方AI接口密钥密文存储与生图服务边界决策.md)）。
 
@@ -28,9 +28,9 @@ Admin 的 `Pinjie Console` 名称、登录页与控制台 LOGO 不读取站点�
 
 ## 3. 强类型值
 
-`site` 值包含 `name`、`logo`、`title`、`keywords`、`description` 和 `author`。关键词按 NFC 归一、去空、保持顺序去重，最多 20 项，每项最多 64 个字符。LOGO 元数据只保存相对路径、服务端确认 MIME、大小和 SHA-256。
+`site` 值包含 `name`、`logo`、`title`、`keywords`、`description` 和 `byline`。关键词按 NFC 归一、去空、保持顺序去重，最多 20 项，每项最多 64 个字符。LOGO 元数据只保存相对路径、服务端确认 MIME、大小和 SHA-256。
 
-`author` 整体写入站点 JSONB，包含 `name`（80 字）、`bio`（500 字）、`expertise`（120 字）和 `use_site_logo`（布尔值）。未配置时采用项目笔名“近墨者”，简介和专业领域为空，默认不使用 LOGO 作为头像。署名清空后，公开 `site-profile` 的 `author` 返回 `null`，后台仍可编辑整组资料。公开资料与管理员身份及修改者无关，审计只标记该组变化。未提交或为 `null` 的 `author` 不改变当前设置。
+`byline` 仅保存迁移时的署名选择。未配置或与站点同名时跟随站点名称，独立笔名保持原值，空字符串保持不公开。公开 `site-profile` 返回生效的 `byline` 或 `null`，用于文章和 RSS。后台站点设置不再读写作者资料。关于页正文改由[单页面](blog-content.md)独立维护，修改页面不改变署名。
 
 `registration` 值只包含严格布尔值 `enabled`。博客产品策略优先，公开能力与后台读取均报告有效状态 false，管理员请求启用返回 403 REGISTRATION_CLOSED；旧数据无需迁移。管理员仍可按 revision 保存关闭状态，保留事务和审计。策略与服务端入口详见 [认证边界](authentication-authorization.md)。
 

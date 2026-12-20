@@ -4,6 +4,7 @@ export default function access(initialState?: AdminInitialState) {
   const admin = initialState?.currentAdmin;
   return {
     canPosts: Boolean(admin && (admin.is_superuser || admin.permissions.includes("posts:read"))),
+    canPages: Boolean(admin && (admin.is_superuser || admin.permissions.includes("pages:read"))),
     canCategories: Boolean(admin && (admin.is_superuser || admin.permissions.includes("categories:read"))),
     canTags: Boolean(admin && (admin.is_superuser || admin.permissions.includes("tags:read"))),
     canUsers: Boolean(admin && (admin.is_superuser || admin.permissions.includes("users:read"))),

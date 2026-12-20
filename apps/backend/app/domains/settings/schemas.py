@@ -29,15 +29,6 @@ TrimmedSiteTitle = Annotated[str, AfterValidator(_trim), Field(min_length=1, max
 TrimmedDescription = Annotated[str, AfterValidator(_trim), Field(max_length=500)]
 
 
-class SiteAuthor(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: Annotated[str, AfterValidator(_trim)] = Field(max_length=80, description="公开署名，留空则不公开作者资料")
-    bio: TrimmedDescription = Field(description="关于页作者简介")
-    expertise: Annotated[str, AfterValidator(_trim)] = Field(max_length=120, description="作者专业领域")
-    use_site_logo: bool = Field(strict=True, description="使用已上传的站点 LOGO 作为公开头像")
-
-
 class SiteLogoValue(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -55,8 +46,8 @@ class SiteSettingValue(BaseModel):
     title: TrimmedSiteTitle
     keywords: list[str] = Field(max_length=20)
     description: TrimmedDescription
-    author: SiteAuthor = Field(
-        default_factory=lambda: SiteAuthor(name="近墨者", bio="", expertise="", use_site_logo=False)
+    byline: str | None = Field(
+        default=None, max_length=80, description="迁移保留的署名，空串表示不公开，空值使用站点名"
     )
 
     @field_validator("keywords")
@@ -107,7 +98,6 @@ class AdminSiteSettingRead(BaseModel):
     title: str = Field(description="Web 默认页面标题")
     keywords: list[str] = Field(description="Web Metadata 关键词")
     description: str = Field(description="Web 默认站点描述")
-    author: SiteAuthor = Field(description="由站点管理员填写的作者资料")
     revision: int = Field(gt=0, description="当前设置修订号")
     updated_at: datetime = Field(description="最近更新时间")
     updated_by: AdminSummaryRead | None = Field(description="最后修改管理员摘要")
@@ -121,7 +111,6 @@ class SiteSettingPatchIn(BaseModel):
     title: TrimmedSiteTitle | None = Field(default=None, description="Web 默认页面标题")
     keywords: list[str] | None = Field(default=None, max_length=20, description="Web Metadata 关键词")
     description: TrimmedDescription | None = Field(default=None, description="Web 默认站点描述")
-    author: SiteAuthor | None = Field(default=None, description="整体更新作者资料，署名留空停止公开")
 
     @field_validator("keywords")
     @classmethod
@@ -161,7 +150,7 @@ class SiteProfileRead(BaseModel):
     title: str = Field(description="Web 默认页面标题")
     keywords: list[str] = Field(description="Web Metadata 关键词")
     description: str = Field(description="Web 默认站点描述")
-    author: SiteAuthor | None = Field(description="仅在填写公开署名后提供作者资料")
+    byline: str | None = Field(description="文章与 RSS 使用的署名，空值表示不公开")
 
 
 class AIStylePresetRead(BaseModel):
@@ -395,7 +384,6 @@ __all__ = [
     "BlogCoverAIOptionsRead",
     "RegistrationSettingPatchIn",
     "RegistrationSettingValue",
-    "SiteAuthor",
     "SiteLogoRead",
     "SiteLogoValue",
     "SiteProfileRead",

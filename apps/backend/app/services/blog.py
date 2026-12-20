@@ -15,9 +15,22 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.core.identifiers import new_uuid7
 from app.core.request_metadata import RequestMetadata
-from app.db.models import Category, Post, Tag
+from app.db.models import Category, Page, Post, Tag
 from app.db.repositories.asset import AssetRepository
 from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
+from app.db.repositories.pages import PageRepository
+from app.domains.blog.page_html import PageFragment, render_page
+from app.domains.blog.page_schemas import (
+    PageChange,
+    PageCreate,
+    PageList,
+    PagePreview,
+    PagePreviewInput,
+    PageQuery,
+    PageRead,
+    PageSummary,
+    PageUpdate,
+)
 from app.domains.blog.rules import (
     RenderedMarkdown,
     confirmation_digest,
@@ -89,6 +102,7 @@ class BlogService:
         actor_id: uuid.UUID,
     ) -> None:
         self._repository = BlogRepository(session)
+        self._pages = PageRepository(session)
         self._assets = AssetRepository(session)
         self._settings = settings
         self._actor_id = actor_id
@@ -101,6 +115,10 @@ class BlogService:
             return await operation()
         except IntegrityError as exc:
             constraint = getattr(getattr(exc.orig, "__cause__", None), "constraint_name", None)
+            if constraint in {"uq_pages_slug", "page_redirects_pkey"}:
+                raise AppException(
+                    status_code=409, code=ErrorCode.BLOG_IDENTITY_CONFLICT, message="页面地址已被占用"
+                ) from exc
             if constraint in {
                 "uq_posts_slug",
                 "uq_categories_name",
@@ -141,6 +159,145 @@ class BlogService:
                 changed_fields=fields,
                 operation=locked_operation,
             )
+        )
+
+    async def list_pages(self, query: PageQuery) -> PageList:
+        async def operation() -> PageList:
+            rows, total = await self._pages.list_pages(
+                page=query.page,
+                page_size=query.page_size,
+                q=query.q.strip(),
+                status=query.status,
+                deleted=query.deleted,
+            )
+            return PageList.create(
+                items=[PageSummary.model_validate(row) for row in rows],
+                total=total,
+                page=query.page,
+                page_size=query.page_size,
+            )
+
+        return await self._database(operation)
+
+    async def _page(self, page_id: uuid.UUID, revision: int | None = None) -> Page:
+        rows = await self._pages.pages([page_id], lock=revision is not None)
+        if not rows or rows[0].deleted_at is not None:
+            raise AppException(status_code=404, code=ErrorCode.BLOG_NOT_FOUND, message="单页面不存在或已移入回收站")
+        if revision is not None:
+            require_revision(rows[0].revision, revision)
+        return rows[0]
+
+    async def get_page(self, page_id: uuid.UUID) -> PageRead:
+        return PageRead.model_validate(await self._database(lambda: self._page(page_id)))
+
+    async def _fragment(self, payload: PagePreviewInput) -> PageFragment:
+        fragment = await asyncio.to_thread(
+            render_page, payload.html_content, upload_base_url=self._settings.upload_base_url
+        )
+        if fragment.headings + int(payload.show_title) > 1:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="页面只能有一个一级标题，请检查自动标题开关及 h1 标签",
+            )
+        return fragment
+
+    async def _page_images(self, fragment: PageFragment, page_id: uuid.UUID | None = None) -> set[uuid.UUID]:
+        images = await self._assets.get_by_urls(sorted(fragment.images))
+        current = {asset.id for asset in images}
+        if page_id is not None:
+            old = await self._pages.asset_ids(page_id)
+            locked = await self._assets.get_many(sorted(current | old), for_update=True)
+            images = [asset for asset in locked if asset.id in current]
+        if {a.url for a in images} != fragment.images or any(
+            a.scene != "article" or a.uploader_type != "admin" or not a.mime_type.startswith("image/") for a in images
+        ):
+            raise AppException(
+                status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="正文图片不存在或不属于管理员上传的文章图片"
+            )
+        return current
+
+    async def preview_page(self, payload: PagePreviewInput) -> PagePreview:
+        fragment = await self._fragment(payload)
+        await self._database(lambda: self._page_images(fragment))
+        return PagePreview(html=fragment.html, headings=fragment.headings, summary=fragment.summary)
+
+    async def save_page(self, payload: PageCreate, page_id: uuid.UUID | None = None) -> PageRead:
+        fragment = await self._fragment(payload)
+        target = page_id or new_uuid7()
+        action = "pages:update" if page_id else "pages:create"
+
+        async def operation() -> PageRead:
+            if isinstance(payload, PageUpdate):
+                row = await self._page(target, payload.revision)
+            else:
+                row = Page(id=target, revision=0, created_at=datetime.now(UTC))
+            owner = await self._pages.owner(payload.slug)
+            if owner is not None and owner != target:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.BLOG_IDENTITY_CONFLICT,
+                    message="该地址已被其他页面或历史地址占用，包括回收站",
+                )
+            images = await self._page_images(fragment, target)
+            row.slug = payload.slug
+            row.title = payload.title
+            row.keywords = payload.keywords
+            row.description = payload.description
+            row.status = payload.status.value
+            row.show_title = payload.show_title
+            row.html_content = payload.html_content
+            row.rendered_html = fragment.html
+            row.generated_summary = fragment.summary
+            row.revision += 1
+            row.updated_at = datetime.now(UTC)
+            await self._pages.save(row, register=owner is None, images=images)
+            return PageRead.model_validate(row)
+
+        return await self._write(
+            action, "page", target, {"status": payload.status.value, "slug": payload.slug}, operation
+        )
+
+    async def change_page_status(self, page_id: uuid.UUID, payload: PostStatusUpdate) -> PageSummary:
+        async def operation() -> PageSummary:
+            row = await self._page(page_id, payload.revision)
+            row.status = payload.status.value
+            row.updated_at = datetime.now(UTC)
+            row.revision += 1
+            return PageSummary.model_validate(row)
+
+        return await self._write("pages:update", "page", page_id, {"status": payload.status.value}, operation)
+
+    async def page_lifecycle(self, payload: PageChange, *, restore: bool) -> BlogBatchResult:
+        expected = {item.id: item.revision for item in payload.targets}
+
+        async def operation() -> BlogBatchResult:
+            rows = await self._pages.pages(sorted(expected))
+            if len(rows) != len(expected):
+                raise AppException(status_code=404, code=ErrorCode.BLOG_NOT_FOUND, message="一个或多个页面不存在")
+            for row in rows:
+                require_revision(row.revision, expected[row.id])
+                if (row.deleted_at is not None) != restore:
+                    raise AppException(
+                        status_code=409, code=ErrorCode.STATE_CONFLICT, message="页面状态已变化，请刷新列表"
+                    )
+            now = datetime.now(UTC)
+            for row in rows:
+                row.deleted_at = None if restore else now
+                row.deleted_by_id = None if restore else self._actor_id
+                row.deleted_by_type = None if restore else "admin"
+                if restore:
+                    row.status = "hidden"
+                row.revision += 1
+                row.updated_at = now
+            return BlogBatchResult(completed_count=len(rows), target_ids=[r.id for r in rows])
+
+        return await self._write(
+            "pages:restore" if restore else "pages:delete",
+            "page_batch",
+            None,
+            {"page_ids": [str(i) for i in expected]},
+            operation,
         )
 
     async def preview(self, markdown: str) -> MarkdownPreview:

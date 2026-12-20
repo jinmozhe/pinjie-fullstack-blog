@@ -99,7 +99,7 @@ class SystemSettingsService:
         await self._require_valid_media(value.logo)
         return SiteProfileRead(
             name=value.name,
-            author=value.author if value.author.name else None,
+            byline=value.name if value.byline is None else (value.byline or None),
             logo_url=self._logo_url(value.logo, setting.revision) if value.logo is not None else None,
             title=value.title,
             keywords=value.keywords,
@@ -123,9 +123,7 @@ class SystemSettingsService:
             for field, new_value in updates.items():
                 old_value = previous[field]
                 if old_value != new_value:
-                    changed_fields[field] = (
-                        {"changed": True} if field == "author" else {"old": old_value, "new": new_value}
-                    )
+                    changed_fields[field] = {"old": old_value, "new": new_value}
             self._apply(setting, merged, actor_id)
             return await self._admin_site(setting, merged)
 
@@ -326,7 +324,6 @@ class SystemSettingsService:
     async def _admin_site(self, setting: SystemSetting, value: SiteSettingValue) -> AdminSiteSettingRead:
         return AdminSiteSettingRead(
             name=value.name,
-            author=value.author,
             logo=(
                 SiteLogoRead(
                     url=self._logo_url(value.logo, setting.revision),

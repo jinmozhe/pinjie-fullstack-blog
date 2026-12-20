@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { publicOrigin } from "@/lib/public-origin";
 import { cn } from "@/lib/utils";
-import { getBlogNavigation, getBlogSite } from "./data";
+import { getAboutSlug, getBlogNavigation, getBlogSite } from "./data";
 import { MobileNavigation } from "./MobileNavigation";
 import { ReadingLink } from "./ReadingLink";
 import { SearchDialog } from "./SearchDialog";
@@ -23,17 +23,19 @@ function navLabelClass(active: boolean) {
   );
 }
 
-/** 桌面端顶部主导航：首尾固定“首页”与“关于”，中间按后台排序完整展示全部文章分类。 */
+/** 桌面导航在全部分类后展示可访问的关于页。 */
 export function DesktopPrimaryNavigation({
   categories,
   category,
   isHomeActive,
   isAboutActive,
+  aboutSlug,
 }: {
   categories: PublicTaxonomyCount[];
   category?: string;
   isHomeActive: boolean;
   isAboutActive: boolean;
+  aboutSlug: string | null;
 }) {
   return (
     <nav
@@ -65,13 +67,13 @@ export function DesktopPrimaryNavigation({
           </span>
         </ReadingLink>
       ))}
-      <ReadingLink
-        href="/about"
+      {aboutSlug && <ReadingLink
+        href={`/${aboutSlug}`}
         aria-current={isAboutActive ? "page" : undefined}
         className={navLinkClass}
       >
         <span className={navLabelClass(isAboutActive)}>关于</span>
-      </ReadingLink>
+      </ReadingLink>}
     </nav>
   );
 }
@@ -136,6 +138,7 @@ export function MobileDrawerContent({
   tag,
   isHomeActive,
   isAboutActive,
+  aboutSlug,
   brandName,
   brandDomain,
 }: {
@@ -145,6 +148,7 @@ export function MobileDrawerContent({
   tag?: string;
   isHomeActive: boolean;
   isAboutActive: boolean;
+  aboutSlug: string | null;
   brandName: string;
   brandDomain: string;
 }) {
@@ -188,8 +192,8 @@ export function MobileDrawerContent({
             </ReadingLink>
           );
         })}
-        <ReadingLink
-          href="/about"
+        {aboutSlug && <ReadingLink
+          href={`/${aboutSlug}`}
           aria-current={isAboutActive ? "page" : undefined}
           className={cn(
             "flex h-12 items-center gap-3 rounded-[10px] px-3.5 text-[16px] transition-colors duration-hover",
@@ -200,7 +204,7 @@ export function MobileDrawerContent({
         >
           <span className="w-2 shrink-0" aria-hidden="true" />
           关于
-        </ReadingLink>
+        </ReadingLink>}
       </nav>
 
       <div className="my-5 h-px bg-[var(--line)]" />
@@ -272,11 +276,12 @@ export async function BlogShell({
   category?: string;
   tag?: string;
   query?: string;
-  activeRoute?: "home" | "about";
+  activeRoute?: "home" | "about" | "page";
 }) {
-  const [site, navigation] = await Promise.all([
+  const [site, navigation, aboutSlug] = await Promise.all([
     getBlogSite(),
     getBlogNavigation(),
+    getAboutSlug(),
   ]);
   const brandName = site.name;
   const brandDomain = publicOrigin().host;
@@ -293,6 +298,7 @@ export async function BlogShell({
       tag={tag}
       isHomeActive={isHomeActive}
       isAboutActive={isAboutActive}
+      aboutSlug={aboutSlug}
       brandName={brandName}
       brandDomain={brandDomain}
     />
@@ -338,6 +344,7 @@ export async function BlogShell({
           category={category}
           isHomeActive={isHomeActive}
           isAboutActive={isAboutActive}
+          aboutSlug={aboutSlug}
         />
 
         <div className="flex min-w-fit flex-1 items-center justify-end gap-0 -mr-2.5">

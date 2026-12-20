@@ -16,6 +16,11 @@ class PermissionCode(StrEnum):
     POSTS_UPDATE = "posts:update"
     POSTS_DELETE = "posts:delete"
     POSTS_RESTORE = "posts:restore"
+    PAGES_READ = "pages:read"
+    PAGES_CREATE = "pages:create"
+    PAGES_UPDATE = "pages:update"
+    PAGES_DELETE = "pages:delete"
+    PAGES_RESTORE = "pages:restore"
     CATEGORIES_READ = "categories:read"
     CATEGORIES_CREATE = "categories:create"
     CATEGORIES_UPDATE = "categories:update"
@@ -66,6 +71,11 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
     PermissionDefinition("posts:update", "编辑文章", "编辑文章及切换公开和隐藏状态"),
     PermissionDefinition("posts:delete", "删除文章", "将文章移入回收站"),
     PermissionDefinition("posts:restore", "恢复文章", "恢复文章并保持隐藏"),
+    PermissionDefinition("pages:read", "查看单页面", "查看单页面、回收站及预览"),
+    PermissionDefinition("pages:create", "新建单页面", "新建独立页面"),
+    PermissionDefinition("pages:update", "编辑单页面", "编辑、改址、公开和隐藏单页面"),
+    PermissionDefinition("pages:delete", "删除单页面", "将单页面移入回收站"),
+    PermissionDefinition("pages:restore", "恢复单页面", "将单页面恢复为隐藏状态"),
     PermissionDefinition("categories:read", "查看分类", "查看博客分类"),
     PermissionDefinition("categories:create", "创建分类", "创建博客分类"),
     PermissionDefinition("categories:update", "编辑分类", "编辑博客分类"),
@@ -117,7 +127,7 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
 
 PERMISSION_CODES = frozenset(item.code for item in PERMISSION_CATALOG)
 ROLE_ASSIGNABLE_PERMISSION_CODES = frozenset(item.code for item in PERMISSION_CATALOG if item.assignable_to_roles)
-CATALOG_VERSION = "2026-12-16.1"
+CATALOG_VERSION = "2026-12-20.1"
 
 __all__ = [
     "CATALOG_VERSION",

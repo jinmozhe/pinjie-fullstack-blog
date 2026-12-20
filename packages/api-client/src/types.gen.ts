@@ -621,10 +621,6 @@ export type AdminSiteSettingRead = {
      */
     description: string;
     /**
-     * 由站点管理员填写的作者资料
-     */
-    author: SiteAuthor;
-    /**
      * Revision
      *
      * 当前设置修订号
@@ -1450,6 +1446,172 @@ export type MarkdownPreviewInput = {
 };
 
 /**
+ * PageChange
+ */
+export type PageChange = {
+    /**
+     * Targets
+     */
+    targets: Array<PostTarget>;
+};
+
+/**
+ * PageCreate
+ */
+export type PageCreate = {
+    /**
+     * Html Content
+     */
+    html_content: string;
+    /**
+     * Show Title
+     */
+    show_title?: boolean;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Description
+     *
+     * 资源说明文本
+     */
+    description?: string;
+    /**
+     * Keywords
+     */
+    keywords?: Array<string>;
+    /**
+     * 当前状态代码
+     */
+    status: PostStatus;
+};
+
+/**
+ * PageEntry
+ */
+export type PageEntry = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+};
+
+/**
+ * PageLocation
+ */
+export type PageLocation = {
+    /**
+     * Slug
+     */
+    slug: string | null;
+};
+
+/**
+ * PagePreview
+ */
+export type PagePreview = {
+    /**
+     * Html
+     */
+    html: string;
+    /**
+     * Headings
+     */
+    headings: number;
+    /**
+     * Summary
+     */
+    summary: string;
+};
+
+/**
+ * PagePreviewInput
+ */
+export type PagePreviewInput = {
+    /**
+     * Html Content
+     */
+    html_content: string;
+    /**
+     * Show Title
+     */
+    show_title?: boolean;
+};
+
+/**
+ * PageRead
+ */
+export type PageRead = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+    /**
+     * Id
+     *
+     * 资源唯一标识
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * 当前状态代码
+     */
+    status: PostStatus;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Created At
+     *
+     * 创建时间
+     */
+    created_at: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string | null;
+    /**
+     * Keywords
+     */
+    keywords: Array<string>;
+    /**
+     * Description
+     *
+     * 资源说明文本
+     */
+    description: string;
+    /**
+     * Show Title
+     */
+    show_title: boolean;
+    /**
+     * Html Content
+     */
+    html_content: string;
+};
+
+/**
  * PageResult[AdminRead]
  */
 export type PageResultAdminRead = {
@@ -1603,6 +1765,78 @@ export type PageResultLoginEventRead = {
      * 当前分页中的资源列表
      */
     items: Array<LoginEventRead>;
+    /**
+     * Page
+     *
+     * 当前页码，从 1 开始
+     */
+    page: number;
+    /**
+     * Page Size
+     *
+     * 每页资源数量
+     */
+    page_size: number;
+    /**
+     * Total
+     *
+     * 符合条件的资源总数
+     */
+    total: number;
+    /**
+     * Total Pages
+     *
+     * 符合条件的总页数
+     */
+    total_pages: number;
+};
+
+/**
+ * PageResult[PageEntry]
+ */
+export type PageResultPageEntry = {
+    /**
+     * Items
+     *
+     * 当前分页中的资源列表
+     */
+    items: Array<PageEntry>;
+    /**
+     * Page
+     *
+     * 当前页码，从 1 开始
+     */
+    page: number;
+    /**
+     * Page Size
+     *
+     * 每页资源数量
+     */
+    page_size: number;
+    /**
+     * Total
+     *
+     * 符合条件的资源总数
+     */
+    total: number;
+    /**
+     * Total Pages
+     *
+     * 符合条件的总页数
+     */
+    total_pages: number;
+};
+
+/**
+ * PageResult[PageSummary]
+ */
+export type PageResultPageSummary = {
+    /**
+     * Items
+     *
+     * 当前分页中的资源列表
+     */
+    items: Array<PageSummary>;
     /**
      * Page
      *
@@ -1879,6 +2113,90 @@ export type PageResultTaxonomyRead = {
      * 符合条件的总页数
      */
     total_pages: number;
+};
+
+/**
+ * PageSummary
+ */
+export type PageSummary = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+    /**
+     * Id
+     *
+     * 资源唯一标识
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * 当前状态代码
+     */
+    status: PostStatus;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Created At
+     *
+     * 创建时间
+     */
+    created_at: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string | null;
+};
+
+/**
+ * PageUpdate
+ */
+export type PageUpdate = {
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Html Content
+     */
+    html_content: string;
+    /**
+     * Show Title
+     */
+    show_title?: boolean;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Description
+     *
+     * 资源说明文本
+     */
+    description?: string;
+    /**
+     * Keywords
+     */
+    keywords?: Array<string>;
+    /**
+     * 当前状态代码
+     */
+    status: PostStatus;
 };
 
 /**
@@ -2238,6 +2556,44 @@ export type PublicHomePage = {
      */
     recommended?: Array<PublicPostSummary>;
     latest: PageResultPublicPostSummary;
+};
+
+/**
+ * PublicPage
+ */
+export type PublicPage = {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Description
+     *
+     * 资源说明文本
+     */
+    description: string;
+    /**
+     * Keywords
+     */
+    keywords: Array<string>;
+    /**
+     * Show Title
+     */
+    show_title: boolean;
+    /**
+     * Rendered Html
+     */
+    rendered_html: string;
 };
 
 /**
@@ -3073,6 +3429,90 @@ export type ResponseModelMarkdownPreview = {
 };
 
 /**
+ * ResponseModel[PageLocation]
+ */
+export type ResponseModelPageLocation = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PageLocation;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PagePreview]
+ */
+export type ResponseModelPagePreview = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PagePreview;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PageRead]
+ */
+export type ResponseModelPageRead = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PageRead;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
  * ResponseModel[PageResult[AdminRead]]
  */
 export type ResponseModelPageResultAdminRead = {
@@ -3204,6 +3644,62 @@ export type ResponseModelPageResultLoginEventRead = {
      * 响应业务数据
      */
     data: PageResultLoginEventRead;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PageResult[PageEntry]]
+ */
+export type ResponseModelPageResultPageEntry = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PageResultPageEntry;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PageResult[PageSummary]]
+ */
+export type ResponseModelPageResultPageSummary = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PageResultPageSummary;
     /**
      * Request Id
      *
@@ -3409,6 +3905,34 @@ export type ResponseModelPageResultTaxonomyRead = {
 };
 
 /**
+ * ResponseModel[PageSummary]
+ */
+export type ResponseModelPageSummary = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PageSummary;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
  * ResponseModel[PostRead]
  */
 export type ResponseModelPostRead = {
@@ -3456,6 +3980,34 @@ export type ResponseModelPublicHomePage = {
      * 响应业务数据
      */
     data: PublicHomePage;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[PublicPage]
+ */
+export type ResponseModelPublicPage = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: PublicPage;
     /**
      * Request Id
      *
@@ -4223,36 +4775,6 @@ export type SessionRead = {
 };
 
 /**
- * SiteAuthor
- */
-export type SiteAuthor = {
-    /**
-     * Name
-     *
-     * 公开署名，留空则不公开作者资料
-     */
-    name: string;
-    /**
-     * Bio
-     *
-     * 关于页作者简介
-     */
-    bio: string;
-    /**
-     * Expertise
-     *
-     * 作者专业领域
-     */
-    expertise: string;
-    /**
-     * Use Site Logo
-     *
-     * 使用已上传的站点 LOGO 作为公开头像
-     */
-    use_site_logo: boolean;
-};
-
-/**
  * SiteLogoRead
  */
 export type SiteLogoRead = {
@@ -4311,9 +4833,11 @@ export type SiteProfileRead = {
      */
     description: string;
     /**
-     * 仅在填写公开署名后提供作者资料
+     * Byline
+     *
+     * 文章与 RSS 使用的署名，空值表示不公开
      */
-    author: SiteAuthor | null;
+    byline: string | null;
 };
 
 /**
@@ -4350,10 +4874,6 @@ export type SiteSettingPatchIn = {
      * Web 默认站点描述
      */
     description?: string | null;
-    /**
-     * 整体更新作者资料，署名留空停止公开
-     */
-    author?: SiteAuthor | null;
 };
 
 /**
@@ -6997,6 +7517,434 @@ export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses = {
 
 export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponse = ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses[keyof ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses];
 
+export type ListPagesApiV1AdminBlogPagesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Status
+         */
+        status?: PostStatus | null;
+        /**
+         * Deleted
+         */
+        deleted?: boolean;
+    };
+    url: '/api/v1/admin/blog/pages';
+};
+
+export type ListPagesApiV1AdminBlogPagesGetErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type ListPagesApiV1AdminBlogPagesGetError = ListPagesApiV1AdminBlogPagesGetErrors[keyof ListPagesApiV1AdminBlogPagesGetErrors];
+
+export type ListPagesApiV1AdminBlogPagesGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageResultPageSummary;
+};
+
+export type ListPagesApiV1AdminBlogPagesGetResponse = ListPagesApiV1AdminBlogPagesGetResponses[keyof ListPagesApiV1AdminBlogPagesGetResponses];
+
+export type CreatePageApiV1AdminBlogPagesPostData = {
+    body: PageCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/pages';
+};
+
+export type CreatePageApiV1AdminBlogPagesPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type CreatePageApiV1AdminBlogPagesPostError = CreatePageApiV1AdminBlogPagesPostErrors[keyof CreatePageApiV1AdminBlogPagesPostErrors];
+
+export type CreatePageApiV1AdminBlogPagesPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelPageRead;
+};
+
+export type CreatePageApiV1AdminBlogPagesPostResponse = CreatePageApiV1AdminBlogPagesPostResponses[keyof CreatePageApiV1AdminBlogPagesPostResponses];
+
+export type PreviewPageApiV1AdminBlogPagesPreviewPostData = {
+    body: PagePreviewInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/pages/preview';
+};
+
+export type PreviewPageApiV1AdminBlogPagesPreviewPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PreviewPageApiV1AdminBlogPagesPreviewPostError = PreviewPageApiV1AdminBlogPagesPreviewPostErrors[keyof PreviewPageApiV1AdminBlogPagesPreviewPostErrors];
+
+export type PreviewPageApiV1AdminBlogPagesPreviewPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPagePreview;
+};
+
+export type PreviewPageApiV1AdminBlogPagesPreviewPostResponse = PreviewPageApiV1AdminBlogPagesPreviewPostResponses[keyof PreviewPageApiV1AdminBlogPagesPreviewPostResponses];
+
+export type DeletePagesApiV1AdminBlogPagesDeleteBatchPostData = {
+    body: PageChange;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/pages/delete-batch';
+};
+
+export type DeletePagesApiV1AdminBlogPagesDeleteBatchPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type DeletePagesApiV1AdminBlogPagesDeleteBatchPostError = DeletePagesApiV1AdminBlogPagesDeleteBatchPostErrors[keyof DeletePagesApiV1AdminBlogPagesDeleteBatchPostErrors];
+
+export type DeletePagesApiV1AdminBlogPagesDeleteBatchPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogBatchResult;
+};
+
+export type DeletePagesApiV1AdminBlogPagesDeleteBatchPostResponse = DeletePagesApiV1AdminBlogPagesDeleteBatchPostResponses[keyof DeletePagesApiV1AdminBlogPagesDeleteBatchPostResponses];
+
+export type RestorePagesApiV1AdminBlogPagesRestoreBatchPostData = {
+    body: PageChange;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/blog/pages/restore-batch';
+};
+
+export type RestorePagesApiV1AdminBlogPagesRestoreBatchPostErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type RestorePagesApiV1AdminBlogPagesRestoreBatchPostError = RestorePagesApiV1AdminBlogPagesRestoreBatchPostErrors[keyof RestorePagesApiV1AdminBlogPagesRestoreBatchPostErrors];
+
+export type RestorePagesApiV1AdminBlogPagesRestoreBatchPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogBatchResult;
+};
+
+export type RestorePagesApiV1AdminBlogPagesRestoreBatchPostResponse = RestorePagesApiV1AdminBlogPagesRestoreBatchPostResponses[keyof RestorePagesApiV1AdminBlogPagesRestoreBatchPostResponses];
+
+export type GetPageApiV1AdminBlogPagesPageIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/pages/{page_id}';
+};
+
+export type GetPageApiV1AdminBlogPagesPageIdGetErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type GetPageApiV1AdminBlogPagesPageIdGetError = GetPageApiV1AdminBlogPagesPageIdGetErrors[keyof GetPageApiV1AdminBlogPagesPageIdGetErrors];
+
+export type GetPageApiV1AdminBlogPagesPageIdGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageRead;
+};
+
+export type GetPageApiV1AdminBlogPagesPageIdGetResponse = GetPageApiV1AdminBlogPagesPageIdGetResponses[keyof GetPageApiV1AdminBlogPagesPageIdGetResponses];
+
+export type UpdatePageApiV1AdminBlogPagesPageIdPutData = {
+    body: PageUpdate;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/pages/{page_id}';
+};
+
+export type UpdatePageApiV1AdminBlogPagesPageIdPutErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type UpdatePageApiV1AdminBlogPagesPageIdPutError = UpdatePageApiV1AdminBlogPagesPageIdPutErrors[keyof UpdatePageApiV1AdminBlogPagesPageIdPutErrors];
+
+export type UpdatePageApiV1AdminBlogPagesPageIdPutResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageRead;
+};
+
+export type UpdatePageApiV1AdminBlogPagesPageIdPutResponse = UpdatePageApiV1AdminBlogPagesPageIdPutResponses[keyof UpdatePageApiV1AdminBlogPagesPageIdPutResponses];
+
+export type ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchData = {
+    body: PostStatusUpdate;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/blog/pages/{page_id}/status';
+};
+
+export type ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchErrors = {
+    /**
+     * 需要管理员认证
+     */
+    401: unknown;
+    /**
+     * 权限或 CSRF 校验失败
+     */
+    403: unknown;
+    /**
+     * 目标不存在
+     */
+    404: unknown;
+    /**
+     * 标识或状态冲突
+     */
+    409: unknown;
+    /**
+     * 修订号或删除影响已变化
+     */
+    412: unknown;
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchError = ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchErrors[keyof ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchErrors];
+
+export type ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageSummary;
+};
+
+export type ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchResponse = ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchResponses[keyof ChangePageStatusApiV1AdminBlogPagesPageIdStatusPatchResponses];
+
 export type ListPostsApiV1AdminBlogPostsGetData = {
     body?: never;
     path?: never;
@@ -8600,6 +9548,114 @@ export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses = {
 };
 
 export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponse = DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses[keyof DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses];
+
+export type PageDirectoryApiV1BlogPagesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+    };
+    url: '/api/v1/blog/pages';
+};
+
+export type PageDirectoryApiV1BlogPagesGetErrors = {
+    /**
+     * 内容不存在或不可公开访问
+     */
+    404: unknown;
+    /**
+     * 查询参数无效
+     */
+    422: unknown;
+    /**
+     * 文章服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PageDirectoryApiV1BlogPagesGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageResultPageEntry;
+};
+
+export type PageDirectoryApiV1BlogPagesGetResponse = PageDirectoryApiV1BlogPagesGetResponses[keyof PageDirectoryApiV1BlogPagesGetResponses];
+
+export type PageLocationApiV1BlogPageLocationGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Slug
+         */
+        slug?: string | null;
+    };
+    url: '/api/v1/blog/page-location';
+};
+
+export type PageLocationApiV1BlogPageLocationGetErrors = {
+    /**
+     * 内容不存在或不可公开访问
+     */
+    404: unknown;
+    /**
+     * 查询参数无效
+     */
+    422: unknown;
+    /**
+     * 文章服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PageLocationApiV1BlogPageLocationGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageLocation;
+};
+
+export type PageLocationApiV1BlogPageLocationGetResponse = PageLocationApiV1BlogPageLocationGetResponses[keyof PageLocationApiV1BlogPageLocationGetResponses];
+
+export type PublicPageApiV1BlogPagesSlugGetData = {
+    body?: never;
+    path: {
+        /**
+         * Slug
+         */
+        slug: string;
+    };
+    query?: never;
+    url: '/api/v1/blog/pages/{slug}';
+};
+
+export type PublicPageApiV1BlogPagesSlugGetErrors = {
+    /**
+     * 内容不存在或不可公开访问
+     */
+    404: unknown;
+    /**
+     * 查询参数无效
+     */
+    422: unknown;
+    /**
+     * 文章服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type PublicPageApiV1BlogPagesSlugGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPublicPage;
+};
+
+export type PublicPageApiV1BlogPagesSlugGetResponse = PublicPageApiV1BlogPagesSlugGetResponses[keyof PublicPageApiV1BlogPagesSlugGetResponses];
 
 export type PublicHomeApiV1BlogHomeGetData = {
     body?: never;

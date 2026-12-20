@@ -1,5 +1,5 @@
 import { publicOrigin } from "@/lib/public-origin";
-import { getPublicPosts, getTaxonomyPage } from "./data";
+import { getPageDirectory, getPublicPosts, getTaxonomyPage } from "./data";
 
 const xmlHeaders = {
   "Content-Type": "application/xml; charset=utf-8",
@@ -27,15 +27,17 @@ function failure() {
 export async function sitemapIndexResponse() {
   try {
     const origin = publicOrigin();
-    const [posts, categories, tags] = await Promise.all([
+    const [posts, categories, tags, pages] = await Promise.all([
       getPublicPosts({ page: 1, page_size: 100 }),
       getTaxonomyPage("categories", 1),
       getTaxonomyPage("tags", 1),
+      getPageDirectory(1),
     ]);
     const groups = [
       { kind: "posts", pages: Math.max(1, posts.total_pages) },
       { kind: "categories", pages: categories.total_pages },
       { kind: "tags", pages: tags.total_pages },
+      { kind: "pages", pages: pages.total_pages },
     ];
     if (groups.reduce((sum, group) => sum + group.pages, 0) > 50000)
       throw new Error("站点地图索引超出协议上限");
@@ -57,7 +59,7 @@ export async function sitemapIndexResponse() {
 
 export async function sitemapPageResponse(kind: string, rawPage: string) {
   if (
-    !["posts", "categories", "tags"].includes(kind) ||
+    !["posts", "categories", "tags", "pages"].includes(kind) ||
     !/^[1-9]\d{0,6}$/.test(rawPage) ||
     Number(rawPage) > 1000000
   )
@@ -71,27 +73,27 @@ export async function sitemapPageResponse(kind: string, rawPage: string) {
     const rows =
       kind === "posts"
         ? await getPublicPosts({ page, page_size: 100 })
+        : kind === "pages" ? await getPageDirectory(page)
         : await getTaxonomyPage(
             kind === "categories" ? "categories" : "tags",
             page,
           );
-    if (page > Math.max(1, rows.total_pages))
+    if (page > (kind === "posts" ? Math.max(1, rows.total_pages) : rows.total_pages))
       return new Response("站点地图不存在", {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       });
     const entries = rows.items.map((item) => {
-      const loc = xml(new URL(`/${kind}/${item.slug}`, origin).href);
-      if (kind !== "posts") return `<url><loc>${loc}</loc></url>`;
+      const loc = xml(new URL(kind === "pages" ? `/${item.slug}` : `/${kind}/${item.slug}`, origin).href);
+      if (kind !== "posts" && kind !== "pages") return `<url><loc>${loc}</loc></url>`;
       if (!("updated_at" in item) || !item.updated_at)
-        throw new Error("公开文章缺少更新时间");
+        throw new Error("公开内容缺少更新时间");
       const lastmod = new Date(item.updated_at).toISOString();
       return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>`;
     });
     if (kind === "posts" && page === 1) {
       entries.unshift(
         `<url><loc>${xml(origin.href)}</loc></url>`,
-        `<url><loc>${xml(new URL("/about", origin).href)}</loc></url>`,
         `<url><loc>${xml(new URL("/tags", origin).href)}</loc></url>`,
       );
     }
