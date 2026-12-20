@@ -50,6 +50,8 @@ class Asset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         BigInteger, nullable=True, default=None, comment="缩略图文件字节数"
     )
     scene: Mapped[str] = mapped_column(String(50), nullable=False, comment="受控文件使用场景")
+    width: Mapped[int | None] = mapped_column(comment="转码后主图像素宽度")
+    height: Mapped[int | None] = mapped_column(comment="转码后主图像素高度")
 
 
 __all__ = ["Asset"]

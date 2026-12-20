@@ -175,6 +175,8 @@ class LocalStorageProvider:
                     mime_type=processed.primary.mime_type,
                     extension=processed.primary.extension,
                     thumbnail=staged_thumb,
+                    width=processed.primary.width,
+                    height=processed.primary.height,
                 )
 
             return StagedFile(

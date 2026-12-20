@@ -140,7 +140,11 @@ export function extractHeadingsAndInjectIds(html: string): {
   headings: TocHeading[];
 } {
   const headings: TocHeading[] = [];
-  let index = 0;
+  // 先保留作者指定的锚点，避免前面插入同名标题抢占已分享的链接。
+  const used = new Set(
+    Array.from(html.matchAll(/<h[23]\b[^>]*\sid=["']([^"']+)["']/gi), (match) => match[1]),
+  );
+  const nextSuffix = new Map<string, number>();
   const nextHtml = html.replace(
     /<(h[23])([^>]*)>([\s\S]*?)<\/\1>/gi,
     (full, tag: string, attrs: string, inner: string) => {
@@ -150,10 +154,19 @@ export function extractHeadingsAndInjectIds(html: string): {
       );
       if (!plainText) return full;
       const existingIdMatch = attrs.match(/\sid=["']([^"']+)["']/i);
-      index += 1;
-      const id = existingIdMatch?.[1] ?? `section-${index}`;
+      if (existingIdMatch?.[1]) {
+        headings.push({ id: existingIdMatch[1], text: plainText, level });
+        return full;
+      }
+      const semantic = plainText.normalize("NFKC").toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+      const base = `section-${semantic || "heading"}`;
+      let id = base;
+      let suffix = nextSuffix.get(base) ?? 2;
+      while (used.has(id)) id = `${base}-${suffix++}`;
+      used.add(id);
+      nextSuffix.set(base, suffix);
       headings.push({ id, text: plainText, level });
-      if (existingIdMatch) return full;
       return `<${tag}${attrs} id="${id}">${inner}</${tag}>`;
     },
   );

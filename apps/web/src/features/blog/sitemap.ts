@@ -45,7 +45,7 @@ export async function sitemapIndexResponse() {
       Array.from(
         { length: pages },
         (_, i) =>
-          `<sitemap><loc>${xml(new URL(`/sitemaps/${kind}/${i + 1}`, origin).href)}</loc></sitemap>`,
+          `<sitemap><loc>${xml(new URL(`/sitemap-${kind}-${i + 1}.xml`, origin).href)}</loc></sitemap>`,
       ),
     );
     return new Response(
@@ -83,22 +83,30 @@ export async function sitemapPageResponse(kind: string, rawPage: string) {
         status: 404,
         headers: { "Cache-Control": "no-store" },
       });
-    const entries = rows.items.map((item) => {
+    const entries = rows.items.flatMap((item) => {
+      if ("indexable" in item && !item.indexable) return [];
+      if ("post_count" in item && (!item.post_count || item.seo?.index_mode === "noindex")) return [];
       const loc = xml(new URL(kind === "pages" ? `/${item.slug}` : `/${kind}/${item.slug}`, origin).href);
+      if (kind === "tags" && "seo" in item && item.seo?.series) {
+        const series = xml(new URL(`/series/${item.slug}`, origin).href);
+        return [`<url><loc>${loc}</loc></url>`, `<url><loc>${series}</loc></url>`];
+      }
       if (kind !== "posts" && kind !== "pages") return `<url><loc>${loc}</loc></url>`;
       if (!("updated_at" in item) || !item.updated_at)
         throw new Error("公开内容缺少更新时间");
       const lastmod = new Date(item.updated_at).toISOString();
-      return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>`;
+      const image = "cover_url" in item && typeof item.cover_url === "string" && item.cover_url
+        ? `<image:image><image:loc>${xml(new URL(item.cover_url, origin).href)}</image:loc></image:image>` : "";
+      return `<url><loc>${loc}</loc><lastmod>${lastmod}</lastmod>${image}</url>`;
     });
     if (kind === "posts" && page === 1) {
       entries.unshift(
         `<url><loc>${xml(origin.href)}</loc></url>`,
-        `<url><loc>${xml(new URL("/tags", origin).href)}</loc></url>`,
+        ...(rows.total_pages ? ["/archives", "/tags"].map(path => `<url><loc>${xml(new URL(path, origin).href)}</loc></url>`) : []),
       );
     }
     return new Response(
-      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join("")}</urlset>`,
+      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${entries.join("")}</urlset>`,
       { headers: xmlHeaders },
     );
   } catch {

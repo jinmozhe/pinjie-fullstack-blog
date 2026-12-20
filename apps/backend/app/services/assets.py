@@ -214,6 +214,8 @@ class AssetService:
             original_name=safe_name,
             mime_type=staged.mime_type,
             file_size=staged.file_size,
+            width=staged.width,
+            height=staged.height,
             file_hash=staged.file_hash,
             url=url,
             thumb_file_key=thumb_file_key,

@@ -382,6 +382,10 @@ export async function BlogShell({
           <span>
             © {new Date().getFullYear()} {brandName} · {brandDomain}
           </span>
+          <nav aria-label="内容索引" className="flex gap-5 text-[var(--brand)]">
+            <ReadingLink className="inline-flex min-h-11 items-center hover:underline" href="/archives">文章归档</ReadingLink>
+            <ReadingLink className="inline-flex min-h-11 items-center hover:underline" href="/tags">全部标签</ReadingLink>
+          </nav>
           <span>近朱者赤，近墨者黑——愿与好内容同行。</span>
         </div>
       </footer>

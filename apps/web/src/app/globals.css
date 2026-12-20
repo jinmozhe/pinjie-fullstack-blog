@@ -336,6 +336,20 @@
     border-radius: 0.625rem;
   }
 
+  .article-prose figure {
+    margin-block: 1.5rem;
+  }
+
+  .article-prose figure img {
+    margin-block: 0 0.5rem;
+  }
+
+  .article-prose figcaption {
+    font-size: var(--text-summary);
+    color: var(--text-sub);
+    overflow-wrap: anywhere;
+  }
+
   .article-prose code {
     border-radius: 0.25rem;
     background: var(--chip-neutral);

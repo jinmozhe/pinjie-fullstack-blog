@@ -2,7 +2,7 @@ import type { PostCreate, PostRead } from "@pinjie/api-client";
 import { ArrowLeftOutlined, BoldOutlined, CodeOutlined, DeleteOutlined, EyeOutlined, FileImageOutlined, ItalicOutlined, LinkOutlined, OrderedListOutlined, SaveOutlined, ThunderboltOutlined, UploadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { history, useParams } from "@umijs/max";
-import { Alert, Button, Form, Input, Select, Space, Tabs, Typography, Upload, message } from "antd";
+import { Alert, Button, Form, Input, Modal, Select, Space, Tabs, Typography, Upload, message } from "antd";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 
@@ -14,6 +14,7 @@ import { blogApi } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
 import { CoverGeneratorModal } from "./CoverGeneratorModal";
+import { ArticleFields } from "./SearchFields";
 import { POST_TYPE_OPTIONS, resolvePostType } from "./postTypes";
 import { TaxonomySelect } from "./TaxonomySelect";
 import { formatBlogTime } from "./time";
@@ -44,14 +45,16 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
   const [uploading, setUploading] = useState(false);
   const [removeCover, setRemoveCover] = useState(false);
   const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [illustration, setIllustration] = useState<{ file: globalThis.File; alt: string; caption: string }>();
   const [coverUrl, setCoverUrl] = useState<string | null>(initial?.cover_url ?? null);
   const [tab, setTab] = useState("write");
-  const [preview, setPreview] = useState<{ source: string; html: string } | null>(null);
+  const [preview, setPreview] = useState<{ source: string; title: string; html: string } | null>(null);
   const submitting = useRef(false);
   const uploadLock = useRef(false);
   const slugLock = useRef(false);
   const textarea = useRef<ComponentRef<typeof Input.TextArea>>(null);
-  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id, post_type: resolvePostType(initial.post_type) } : EMPTY_POST;
+  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id, post_type: resolvePostType(initial.post_type), seo: initial.seo } : EMPTY_POST;
+  const title = Form.useWatch("title", form) ?? values.title;
   const markdown = Form.useWatch("markdown", form) ?? values.markdown;
   const save = useMutation({
     mutationFn: (input: PostCreate) => {
@@ -92,14 +95,21 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
     try {
       const asset = await adminApi.uploadAsset(file, "article");
       if (isCover) { form.setFieldValue("cover_asset_id", asset.id); setCoverUrl(asset.url); }
-      else { form.setFieldValue("markdown", `${form.getFieldValue("markdown") ?? ""}\n\n![图片说明](${asset.url})\n`); }
+      else {
+        const escapeText = (value: string) => value.replace(/[\\[\]"`*_<>]/g, "\\$&");
+        const alt = escapeText(illustration?.alt.trim() ?? "");
+        const caption = illustration?.caption.trim();
+        const titlePart = caption ? ` "${escapeText(caption)}"` : "";
+        form.setFieldValue("markdown", `${form.getFieldValue("markdown") ?? ""}\n\n![${alt}](${asset.url}${titlePart})\n`);
+        setIllustration(undefined);
+      }
       setDirty(true);
     } catch (error) { message.error(errorMessage(error)); }
     finally { uploadLock.current = false; setUploading(false); }
   };
   const refreshPreview = async () => {
     const source = form.getFieldValue("markdown") ?? "";
-    try { const result = await render.mutateAsync(source); setPreview({ source, html: result.html }); }
+    try { const result = await render.mutateAsync({ markdown: source, title, post_id: initial?.id }); setPreview({ source, title, html: result.html }); }
     catch (error) { message.error(errorMessage(error)); }
   };
   const generateSlug = async () => {
@@ -141,6 +151,10 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
           <Form.Item name="summary" label="摘要" extra="留空时，保存后自动从正文提取最多 200 字。填写后始终使用手写摘要。">
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
+          <ArticleFields onUpload={(value) => { uploadLock.current = value; setUploading(value); }} onChange={() => setDirty(true)}
+            preview={preview?.source === markdown && preview?.title === title ? render.data : undefined}
+            cover={coverUrl} check={() => void refreshPreview()} checking={render.isPending} />
+          {initial?.content_updated_at && <Typography.Paragraph type="secondary">内容最后修改于 {formatBlogTime(initial.content_updated_at)}</Typography.Paragraph>}
           <Tabs activeKey={tab} onChange={(value) => { setTab(value); if (value === "preview") void refreshPreview(); }} items={[
             { key: "write", label: "Markdown 编辑", forceRender: true, children: <>
               <div className="blog-editor-toolbar">
@@ -150,7 +164,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
                 <Button icon={<OrderedListOutlined />} onClick={() => insert("\n1. ", "\n", "列表内容")}>列表</Button>
                 <Button icon={<CodeOutlined />} onClick={() => insert("\n```text\n", "\n```\n", "代码")}>代码块</Button>
                 <Button icon={<LinkOutlined />} onClick={() => insert("[", "](https://example.com)", "链接文字")}>链接</Button>
-                <Upload accept="image/png,image/jpeg,image/webp,image/gif" showUploadList={false} disabled={busy} beforeUpload={(file) => { void upload(file, false); return false; }}><Button icon={<FileImageOutlined />} loading={uploading}>插入图片</Button></Upload>
+                <Upload accept="image/png,image/jpeg,image/webp,image/gif" showUploadList={false} disabled={busy} beforeUpload={(file) => { setIllustration({file,alt:"",caption:""}); return false; }}><Button icon={<FileImageOutlined />} loading={uploading}>插入图片</Button></Upload>
               </div>
               <Form.Item className="blog-editor-textarea" name="markdown" label="正文" rules={[{ required: true, whitespace: true, message: "请输入正文" }]}><Input.TextArea ref={textarea} rows={22} maxLength={200000} showCount /></Form.Item>
             </> },
@@ -198,6 +212,18 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
       </div>
     </Form>
     <StandardConfirmModal open={removeCover} title="移除文章封面" description="只解除当前文章的封面选择，保存文章后生效；图片资产会保留。" loading={false} onCancel={() => setRemoveCover(false)} onConfirm={async () => { form.setFieldValue("cover_asset_id", null); setCoverUrl(null); setDirty(true); setRemoveCover(false); }} />
+    <Modal open={!!illustration} title="插入正文图片" okText="上传并插入" cancelText="取消"
+      confirmLoading={uploading} closable={!uploading} keyboard={!uploading} maskClosable={!uploading}
+      cancelButtonProps={{disabled:uploading}} onCancel={() => setIllustration(undefined)}
+      onOk={() => { if (illustration) void upload(illustration.file,false); }}>
+      {illustration && <Space orientation="vertical" style={{width:"100%"}}>
+        <Typography.Text>{illustration.file.name}</Typography.Text>
+        <Input disabled={uploading} aria-label="图片替代文字" maxLength={300} placeholder="描述图片中的关键信息，装饰图可留空" value={illustration.alt}
+          onChange={event => setIllustration({...illustration,alt:event.target.value})} />
+        <Input disabled={uploading} aria-label="图片图注" maxLength={300} placeholder="图注或图片来源（可选）" value={illustration.caption}
+          onChange={event => setIllustration({...illustration,caption:event.target.value})} />
+      </Space>}
+    </Modal>
     <CoverGeneratorModal
       open={coverModalOpen}
       article={{

@@ -100,7 +100,9 @@ Web 使用 Next.js：
 
 - `BACKEND_INTERNAL_URL` 供 Next.js 服务端和同域 Route Handler 使用，不应暴露给浏览器。
 - `WEB_PUBLIC_ORIGIN` 是 Metadata、canonical 和服务端认证恢复使用的 Web 对外 Origin，必须与 Backend 的 `WEB_ORIGINS` 对应。
-- Web 浏览器只使用同域 `/api/v1`，上述两个变量都不使用 `NEXT_PUBLIC_` 前缀。
+- `WEB_INDEXING` 默认关闭，仅在生产模式、公开地址为 HTTPS 且值为 `true` 时开放索引。生产编排在 Web 容器中设置此值，预发布环境必须关闭。
+- `WEB_VITALS` 默认关闭。完成[同源性能采集配置](release-and-rollback.md#可选性能采集)后可为 Web 容器单独启用。不要给根部署 `.env` 增加字段。
+- 浏览器业务接口只使用同域 `/api/v1`，启用性能采集时额外使用同源 `/metrics/vitals`。上述变量都不使用 `NEXT_PUBLIC_` 前缀。
 
 Web 生产容器通过 Compose 的 `BACKEND_INTERNAL_URL=http://backend:8100` 连接 Backend，浏览器仍访问同域 `/api/v1`。
 

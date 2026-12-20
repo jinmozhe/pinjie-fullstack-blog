@@ -11,12 +11,14 @@ export function CoverImage({
   src,
   mobileSrc,
   title,
+  alt = "",
   priority = false,
   className,
 }: {
   src: string;
   mobileSrc?: string | null;
   title: string;
+  alt?: string;
   priority?: boolean;
   className?: string;
 }) {
@@ -26,7 +28,7 @@ export function CoverImage({
   const imageNode = (
     <Image
       src={src}
-      alt=""
+      alt={alt}
       fill
       unoptimized
       priority={hasMobileVariant ? false : priority}
@@ -72,6 +74,7 @@ export function ArticleCover({
   src,
   thumbSrc,
   title,
+  alt,
   category,
   variant = "card",
   priority = false,
@@ -80,6 +83,7 @@ export function ArticleCover({
   src?: string | null;
   thumbSrc?: string | null;
   title: string;
+  alt?: string;
   category?: { slug: string; name: string; color_theme?: string | null } | null;
   variant?: "featured" | "card" | "thumb" | "related";
   priority?: boolean;
@@ -103,6 +107,7 @@ export function ArticleCover({
         src={desktopSrc}
         mobileSrc={mobileVariant}
         title={title}
+        alt={alt}
         priority={priority}
         className={cn(sizeClass, className)}
       />

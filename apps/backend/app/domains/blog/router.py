@@ -196,7 +196,10 @@ async def create_post(payload: PostCreate, service: BlogServiceDependency) -> Re
 async def preview_markdown(
     payload: MarkdownPreviewInput, service: BlogServiceDependency
 ) -> ResponseModel[MarkdownPreview]:
-    return success_response(data=await service.preview(payload.markdown), request_id=current_request_id())
+    return success_response(
+        data=await service.preview(payload.markdown, title=payload.title, post_id=payload.post_id),
+        request_id=current_request_id(),
+    )
 
 
 @router.post(

@@ -14,7 +14,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -37,11 +39,33 @@ class CoverGeneration(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assets.id", ondelete="SET NULL"), comment="结果资产")
 
 
-class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+class TaxonomyAddress(Base):
+    __tablename__ = "taxonomy_addresses"
+    __table_args__ = (
+        CheckConstraint("kind IN ('categories', 'tags')", name="ck_taxonomy_addresses_kind"),
+        {"comment": "分类和标签永久地址登记，删除目标后继续保留原归属"},
+    )
+    kind: Mapped[str] = mapped_column(String(12), primary_key=True, comment="分类或标签")
+    slug: Mapped[str] = mapped_column(String(120), primary_key=True, comment="当前或历史标识")
+    owner_id: Mapped[uuid.UUID] = mapped_column(comment="原始对象编号，删除后不释放地址")
+
+
+class SearchFields:
+    seo: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, server_default="{}", comment="搜索与分享设置")
+
+
+class TopicFields(SearchFields):
+    share_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="RESTRICT"), comment="主题分享图片引用"
+    )
+
+
+class Category(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "categories"
     __table_args__ = (
         UniqueConstraint("name", name="uq_categories_name"),
         UniqueConstraint("slug", name="uq_categories_slug"),
+        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_categories_seo"),
         CheckConstraint("revision > 0", name="ck_categories_revision"),
         CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_categories_sort_order"),
         CheckConstraint(
@@ -68,11 +92,12 @@ class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
-class Tag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+class Tag(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "tags"
     __table_args__ = (
         UniqueConstraint("name", name="uq_tags_name"),
         UniqueConstraint("slug", name="uq_tags_slug"),
+        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_tags_seo"),
         CheckConstraint("revision > 0", name="ck_tags_revision"),
         CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_tags_sort_order"),
         Index("ix_tags_sort_order", "sort_order", "name", "id"),
@@ -96,10 +121,11 @@ class Tag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
-class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+class Post(SearchFields, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "posts"
     __table_args__ = (
         UniqueConstraint("slug", name="uq_posts_slug"),
+        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_posts_seo"),
         CheckConstraint("status IN ('public', 'hidden')", name="ck_posts_status"),
         CheckConstraint("post_type IN ('normal', 'pinned', 'recommended')", name="ck_posts_post_type"),
         CheckConstraint("revision > 0", name="ck_posts_revision"),
@@ -127,6 +153,9 @@ class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         ForeignKey("assets.id", ondelete="RESTRICT"), nullable=True, comment="可空封面资产，删除前必须解除引用"
     )
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment="服务端生成的首次发布时间，UTC")
+    content_updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), comment="文章内容最后实质修改时间，UTC"
+    )
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号，不代表历史版本")
 
 

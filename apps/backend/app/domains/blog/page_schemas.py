@@ -9,7 +9,8 @@ from app.core.pagination import PageResult
 from .schemas import BlogInput, PostStatus, PostTarget, RevisionInput, Slug
 
 RESERVED = set(
-    "posts categories tags search api static login register account sitemaps sitemap admin robots favicon assets".split()
+    "posts categories tags archives series search api static login register account "
+    "sitemaps sitemap admin robots favicon assets".split()
 )
 
 

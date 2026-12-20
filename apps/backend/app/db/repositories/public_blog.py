@@ -13,6 +13,7 @@ from sqlalchemy.orm import defer
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.models import Category, Post, PostTag, Tag
+from app.db.models.blog import TaxonomyAddress
 from app.db.repositories.blog import TaxonomyModel, TaxonomyName
 
 SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
@@ -32,6 +33,34 @@ def weekly_rotation_seed(category_slug: str, *, now: datetime | None = None) -> 
 class PublicBlogRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def old_address(self, kind: TaxonomyName, slug: str) -> str | None:
+        model = Category if kind == "categories" else Tag
+        rows = await self._session.scalars(
+            select(model.slug)
+            .join(TaxonomyAddress, TaxonomyAddress.owner_id == model.id)
+            .where(TaxonomyAddress.kind == kind, TaxonomyAddress.slug == slug, model.slug != slug)
+        )
+        return rows.one_or_none()
+
+    async def selected_titles(
+        self, kind: TaxonomyName, selections: dict[uuid.UUID, list[str]]
+    ) -> dict[tuple[uuid.UUID, str], str]:
+        slugs = {slug for items in selections.values() for slug in items}
+        if not slugs:
+            return {}
+        owner_ids = list(selections)
+        if kind == "tags":
+            tags = (
+                select(PostTag.tag_id, Post.slug, Post.title)
+                .join(Post, PostTag.post_id == Post.id)
+                .where(PostTag.tag_id.in_(owner_ids), *public_post_predicates(), Post.slug.in_(slugs))
+            )
+            return {(owner, slug): title for owner, slug, title in await self._session.execute(tags)}
+        categories = select(Post.category_id, Post.slug, Post.title).where(
+            Post.category_id.in_(owner_ids), *public_post_predicates(), Post.slug.in_(slugs)
+        )
+        return {(owner, slug): title for owner, slug, title in await self._session.execute(categories) if owner}
 
     async def list_posts(
         self, *, page: int, page_size: int, q: str, category: str | None, tag: str | None

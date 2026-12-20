@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Link2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { TocHeading } from "./theme";
@@ -15,6 +16,18 @@ export function TableOfContents({
   sticky?: boolean;
 }) {
   const [activeId, setActiveId] = useState<string>(headings[0]?.id ?? "");
+  const [notice, setNotice] = useState("");
+
+  async function copySection(id: string) {
+    const target = new URL(window.location.pathname, window.location.origin);
+    target.hash = id;
+    try {
+      await window.navigator.clipboard.writeText(target.href);
+      setNotice("已复制章节链接");
+    } catch {
+      setNotice("复制失败，请点击标题后从地址栏复制链接。");
+    }
+  }
 
   useEffect(() => {
     if (headings.length === 0) return;
@@ -80,13 +93,13 @@ export function TableOfContents({
         {headings.map((item) => {
           const active = activeId === item.id;
           return (
-            <li key={item.id}>
+            <li key={item.id} className="flex items-center">
               <a
                 href={`#${item.id}`}
                 aria-current={active ? "location" : undefined}
                 onClick={() => setActiveId(item.id)}
                 className={cn(
-                  "block border-l-2 py-1.5 text-[14px] leading-snug transition-colors duration-hover [overflow-wrap:anywhere]",
+                  "flex min-h-11 min-w-0 flex-1 items-center border-l-2 py-1.5 text-[14px] leading-snug transition-colors duration-hover [overflow-wrap:anywhere]",
                   item.level === 3 ? "pl-6" : "pl-3.5",
                   active
                     ? "border-[var(--brand)] font-bold text-[var(--brand)]"
@@ -95,10 +108,14 @@ export function TableOfContents({
               >
                 {item.text}
               </a>
+              <button type="button" aria-label={`复制章节链接：${item.text}`}
+                className="inline-flex h-11 w-10 shrink-0 items-center justify-center text-[var(--text-muted)] hover:text-[var(--brand)]"
+                onClick={() => void copySection(item.id)}><Link2 size={16} /></button>
             </li>
           );
         })}
       </ul>
+      <p role="status" className="text-meta text-[var(--text-sub)]">{notice}</p>
     </nav>
   );
 }

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.models import Category, CoverGeneration, Post, PostAsset, PostTag, Tag
+from app.db.models.blog import TaxonomyAddress
 
 TaxonomyModel = Category | Tag
 TaxonomyName = Literal["categories", "tags"]
@@ -178,6 +179,29 @@ class BlogRepository:
         model = Category if kind == "categories" else Tag
         await self.session.execute(delete(model).where(model.id.in_(ids)))
 
+    async def claim_address(self, kind: TaxonomyName, slug: str, owner: uuid.UUID) -> bool:
+        address = await self.session.get(TaxonomyAddress, (kind, slug))
+        if address is not None:
+            return address.owner_id == owner
+        self.session.add(TaxonomyAddress(kind=kind, slug=slug, owner_id=owner))
+        return True
+
+    async def publication_warnings(self, title: str, post_id: uuid.UUID | None, links: frozenset[str]) -> list[str]:
+        warnings = []
+        if title and await self.session.scalar(
+            select(Post.id).where(Post.title == title, Post.deleted_at.is_(None), Post.id != post_id).limit(1)
+        ):
+            warnings.append("已有同名文章，请核对标题。")
+        if links:
+            existing = set(
+                await self.session.scalars(
+                    select(Post.slug).where(Post.slug.in_(links), Post.status == "public", Post.deleted_at.is_(None))
+                )
+            )
+            if missing := links - existing:
+                warnings.append("找不到公开文章，请核对链接：" + "、".join(sorted(missing)[:10]))
+        return warnings
+
     async def existing_slugs(
         self,
         target: SlugTargetName,
@@ -186,7 +210,7 @@ class BlogRepository:
         prefix: str,
         exclude_id: uuid.UUID | None = None,
     ) -> set[str]:
-        """单次查询目标表中可能与候选或递增后缀冲突的网址标识，文章查询包含回收站记录。"""
+        """查找候选或递增后缀冲突，覆盖回收站文章及分类标签历史地址。"""
         model: type[Post] | type[Category] | type[Tag] = (
             Post if target == "posts" else Category if target == "categories" else Tag
         )
@@ -195,4 +219,13 @@ class BlogRepository:
         query = select(model.slug).where(condition)
         if exclude_id is not None:
             query = query.where(model.id != exclude_id)
-        return set(await self.session.scalars(query))
+        taken = set(await self.session.scalars(query))
+        if target != "posts":
+            history = select(TaxonomyAddress.slug).where(
+                TaxonomyAddress.kind == target,
+                or_(TaxonomyAddress.slug.in_(exact_candidates), TaxonomyAddress.slug.like(pattern, escape="\\")),
+            )
+            if exclude_id is not None:
+                history = history.where(TaxonomyAddress.owner_id != exclude_id)
+            taken.update(await self.session.scalars(history))
+        return taken
