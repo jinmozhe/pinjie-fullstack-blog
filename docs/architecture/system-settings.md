@@ -32,6 +32,8 @@ Admin 的 `Pinjie Console` 名称、登录页与控制台 LOGO 不读取站点�
 
 `byline` 仅保存迁移时的署名选择。未配置或与站点同名时跟随站点名称，独立笔名保持原值，空字符串保持不公开。公开 `site-profile` 返回生效的 `byline` 或 `null`，用于文章和 RSS。后台站点设置不再读写作者资料。关于页正文改由[单页面](blog-content.md)独立维护，修改页面不改变署名。
 
+按[单页面受控迁移计划](../../plans/2026-09-09_博客首版全栈实施计划.md#pr-18-站点接口受控迁移)，旧版站点和 LOGO 接口暂时返回已弃用的 `author`。姓名仅取生效署名的前 80 字，简介和专业领域为空，头像开关关闭。无署名时公开接口返回 `author: null`。旧表单与其他设置一起回传相同值时服务端只更新其他字段，试图修改旧资料时拒绝整次变更。过渡字段不入库，计划于 2027-01-03 删除。
+
 `registration` 值只包含严格布尔值 `enabled`。博客产品策略优先，公开能力与后台读取均报告有效状态 false，管理员请求启用返回 403 REGISTRATION_CLOSED；旧数据无需迁移。管理员仍可按 revision 保存关闭状态，保留事务和审计。策略与服务端入口详见 [认证边界](authentication-authorization.md)。
 
 `ai` 值包含 `enabled`、`base_url`、`api_key_ciphertext`、`api_key_hint`、`image_model`、`image_size`、`image_quality`、`crop_to_cover_ratio`、`content_max_chars`、`style_preset`、`custom_style_prompt` 与 `prompt_template`。API Key 通过后端独立环境变量 `SETTINGS_ENCRYPTION_KEY` 以 Fernet 对称加密后落库，读取接口只返回 `api_key_configured` 与脱敏尾号，永不回传明文；审计只记录密钥更新或清除状态，请求错误采集将 `/api/v1/admin/settings/ai` 前缀纳入敏感路由屏蔽。
