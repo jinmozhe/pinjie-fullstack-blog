@@ -9083,6 +9083,11 @@
             "title": "Description",
             "description": "Web 默认站点描述"
           },
+          "author": {
+            "$ref": "#/components/schemas/SiteAuthor",
+            "description": "旧版只读署名，2027-01-03 删除",
+            "deprecated": true
+          },
           "revision": {
             "type": "integer",
             "exclusiveMinimum": 0.0,
@@ -9115,6 +9120,7 @@
           "title",
           "keywords",
           "description",
+          "author",
           "revision",
           "updated_at",
           "updated_by"
@@ -14772,6 +14778,43 @@
         ],
         "title": "SessionRead"
       },
+      "SiteAuthor": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "description": "旧版署名，最多 80 字"
+          },
+          "bio": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Bio",
+            "description": "已停止提供，固定为空"
+          },
+          "expertise": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Expertise",
+            "description": "已停止提供，固定为空"
+          },
+          "use_site_logo": {
+            "type": "boolean",
+            "title": "Use Site Logo",
+            "description": "旧版头像开关，固定关闭"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "bio",
+          "expertise",
+          "use_site_logo"
+        ],
+        "title": "SiteAuthor",
+        "description": "仅供旧客户端读取署名，按 PR #18 迁移计划于 2027-01-03 删除。"
+      },
       "SiteLogoRead": {
         "properties": {
           "url": {
@@ -14847,6 +14890,18 @@
             ],
             "title": "Byline",
             "description": "文章与 RSS 使用的署名，空值表示不公开"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "请读取 byline，旧版署名于 2027-01-03 删除",
+            "deprecated": true
           }
         },
         "additionalProperties": false,
@@ -14857,7 +14912,8 @@
           "title",
           "keywords",
           "description",
-          "byline"
+          "byline",
+          "author"
         ],
         "title": "SiteProfileRead"
       },
@@ -14925,6 +14981,18 @@
             ],
             "title": "Description",
             "description": "Web 默认站点描述"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "仅允许旧版表单随其他字段原样回传，2027-01-03 删除",
+            "deprecated": true
           }
         },
         "additionalProperties": false,

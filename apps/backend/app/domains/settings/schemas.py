@@ -29,6 +29,17 @@ TrimmedSiteTitle = Annotated[str, AfterValidator(_trim), Field(min_length=1, max
 TrimmedDescription = Annotated[str, AfterValidator(_trim), Field(max_length=500)]
 
 
+class SiteAuthor(BaseModel):
+    """仅供旧客户端读取署名，按 PR #18 迁移计划于 2027-01-03 删除。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, AfterValidator(_trim)] = Field(max_length=80, description="旧版署名，最多 80 字")
+    bio: TrimmedDescription = Field(description="已停止提供，固定为空")
+    expertise: Annotated[str, AfterValidator(_trim)] = Field(max_length=120, description="已停止提供，固定为空")
+    use_site_logo: bool = Field(strict=True, description="旧版头像开关，固定关闭")
+
+
 class SiteLogoValue(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +60,13 @@ class SiteSettingValue(BaseModel):
     byline: str | None = Field(
         default=None, max_length=80, description="迁移保留的署名，空串表示不公开，空值使用站点名"
     )
+
+    @property
+    def public_byline(self) -> str | None:
+        return self.name if self.byline is None else (self.byline or None)
+
+    def legacy_author(self) -> SiteAuthor:
+        return SiteAuthor(name=(self.public_byline or "")[:80], bio="", expertise="", use_site_logo=False)
 
     @field_validator("keywords")
     @classmethod
@@ -98,6 +116,7 @@ class AdminSiteSettingRead(BaseModel):
     title: str = Field(description="Web 默认页面标题")
     keywords: list[str] = Field(description="Web Metadata 关键词")
     description: str = Field(description="Web 默认站点描述")
+    author: SiteAuthor = Field(deprecated=True, description="旧版只读署名，2027-01-03 删除")
     revision: int = Field(gt=0, description="当前设置修订号")
     updated_at: datetime = Field(description="最近更新时间")
     updated_by: AdminSummaryRead | None = Field(description="最后修改管理员摘要")
@@ -111,6 +130,9 @@ class SiteSettingPatchIn(BaseModel):
     title: TrimmedSiteTitle | None = Field(default=None, description="Web 默认页面标题")
     keywords: list[str] | None = Field(default=None, max_length=20, description="Web Metadata 关键词")
     description: TrimmedDescription | None = Field(default=None, description="Web 默认站点描述")
+    author: SiteAuthor | None = Field(
+        default=None, deprecated=True, description="仅允许旧版表单随其他字段原样回传，2027-01-03 删除"
+    )
 
     @field_validator("keywords")
     @classmethod
@@ -121,7 +143,7 @@ class SiteSettingPatchIn(BaseModel):
 
     @model_validator(mode="after")
     def require_update_field(self) -> SiteSettingPatchIn:
-        if not self.model_dump(exclude={"revision"}, exclude_none=True):
+        if not self.model_dump(exclude={"revision", "author"}, exclude_none=True):
             raise ValueError("at least one setting field is required")
         return self
 
@@ -151,6 +173,7 @@ class SiteProfileRead(BaseModel):
     keywords: list[str] = Field(description="Web Metadata 关键词")
     description: str = Field(description="Web 默认站点描述")
     byline: str | None = Field(description="文章与 RSS 使用的署名，空值表示不公开")
+    author: SiteAuthor | None = Field(deprecated=True, description="请读取 byline，旧版署名于 2027-01-03 删除")
 
 
 class AIStylePresetRead(BaseModel):
@@ -384,6 +407,7 @@ __all__ = [
     "BlogCoverAIOptionsRead",
     "RegistrationSettingPatchIn",
     "RegistrationSettingValue",
+    "SiteAuthor",
     "SiteLogoRead",
     "SiteLogoValue",
     "SiteProfileRead",

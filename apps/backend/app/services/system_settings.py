@@ -99,7 +99,8 @@ class SystemSettingsService:
         await self._require_valid_media(value.logo)
         return SiteProfileRead(
             name=value.name,
-            byline=value.name if value.byline is None else (value.byline or None),
+            byline=value.public_byline,
+            author=value.legacy_author() if value.public_byline else None,
             logo_url=self._logo_url(value.logo, setting.revision) if value.logo is not None else None,
             title=value.title,
             keywords=value.keywords,
@@ -118,6 +119,19 @@ class SystemSettingsService:
             setting, current = await self._read("site", SiteSettingValue, for_update=True)
             self._check_revision(setting, payload.revision)
             updates = payload.model_dump(exclude_unset=True, exclude_none=True, exclude={"revision"})
+            # 旧版 Admin 提交完整表单。仅接受未修改的派生值，绝不写回作者资料。
+            legacy = updates.pop("author", None)
+            if legacy is not None:
+                unchanged = legacy == current.legacy_author().model_dump()
+                logger.bind(event="site_author_compatibility", unchanged=unchanged).info(
+                    "deprecated site author field submitted"
+                )
+                if not unchanged:
+                    raise AppException(
+                        status_code=409,
+                        code=ErrorCode.STATE_CONFLICT,
+                        message="作者资料已停止编辑，请刷新后台并在单页面中维护关于页",
+                    )
             previous = current.model_dump(mode="python")
             merged = SiteSettingValue.model_validate({**previous, **updates})
             for field, new_value in updates.items():
@@ -324,6 +338,7 @@ class SystemSettingsService:
     async def _admin_site(self, setting: SystemSetting, value: SiteSettingValue) -> AdminSiteSettingRead:
         return AdminSiteSettingRead(
             name=value.name,
+            author=value.legacy_author(),
             logo=(
                 SiteLogoRead(
                     url=self._logo_url(value.logo, setting.revision),

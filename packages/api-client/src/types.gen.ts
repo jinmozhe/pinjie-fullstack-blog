@@ -621,6 +621,12 @@ export type AdminSiteSettingRead = {
      */
     description: string;
     /**
+     * 旧版只读署名，2027-01-03 删除
+     *
+     * @deprecated
+     */
+    author: SiteAuthor;
+    /**
      * Revision
      *
      * 当前设置修订号
@@ -4775,6 +4781,38 @@ export type SessionRead = {
 };
 
 /**
+ * SiteAuthor
+ *
+ * 仅供旧客户端读取署名，按 PR #18 迁移计划于 2027-01-03 删除。
+ */
+export type SiteAuthor = {
+    /**
+     * Name
+     *
+     * 旧版署名，最多 80 字
+     */
+    name: string;
+    /**
+     * Bio
+     *
+     * 已停止提供，固定为空
+     */
+    bio: string;
+    /**
+     * Expertise
+     *
+     * 已停止提供，固定为空
+     */
+    expertise: string;
+    /**
+     * Use Site Logo
+     *
+     * 旧版头像开关，固定关闭
+     */
+    use_site_logo: boolean;
+};
+
+/**
  * SiteLogoRead
  */
 export type SiteLogoRead = {
@@ -4838,6 +4876,12 @@ export type SiteProfileRead = {
      * 文章与 RSS 使用的署名，空值表示不公开
      */
     byline: string | null;
+    /**
+     * 请读取 byline，旧版署名于 2027-01-03 删除
+     *
+     * @deprecated
+     */
+    author: SiteAuthor | null;
 };
 
 /**
@@ -4874,6 +4918,12 @@ export type SiteSettingPatchIn = {
      * Web 默认站点描述
      */
     description?: string | null;
+    /**
+     * 仅允许旧版表单随其他字段原样回传，2027-01-03 删除
+     *
+     * @deprecated
+     */
+    author?: SiteAuthor | null;
 };
 
 /**

@@ -171,7 +171,17 @@ async def test_system_settings_reads_public_and_admin_views(tmp_path: Path) -> N
     assert profile.logo_url == admin_site.logo.url
     assert profile.name == "Pinjie"
     assert profile.byline == profile.name
-    assert "author" not in admin_site.model_dump()
+    assert (
+        admin_site.model_dump()["author"]
+        == profile.model_dump()["author"]
+        == {
+            "name": "Pinjie",
+            "bio": "",
+            "expertise": "",
+            "use_site_logo": False,
+        }
+    )
+    assert "author" not in site.setting_value
     assert "Settings Admin" not in profile.model_dump_json()
     assert admin_registration.enabled is False
     assert registration_enabled is False
@@ -188,8 +198,34 @@ async def test_author_is_public_only_with_a_nonblank_byline(tmp_path: Path, monk
     await service.update_site(SiteSettingPatchIn(revision=3, name="新站名"))
     assert (await service.site_profile()).byline == "笔名"
     site.setting_value["byline"] = ""
-    assert (await service.site_profile()).byline is None
+    hidden = await service.site_profile()
+    assert hidden.byline is None and hidden.model_dump()["author"] is None
     assert "byline" not in (await service.site_for_admin()).model_dump()
+
+
+@pytest.mark.asyncio
+async def test_legacy_author_echo_is_accepted_but_never_writable(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(AuditCoordinator, "execute", _execute_audit_operation)
+    site = _setting("site", _site_value())
+    site.setting_value["byline"] = "笔名"
+    repository = SimpleNamespace(get=AsyncMock(return_value=site), get_admin_summary=AsyncMock(return_value=None))
+    service = _service(tmp_path, repository=repository, actor_id=uuid.uuid7())
+    old = (await service.site_for_admin()).model_dump()["author"]
+    assert old["name"] == "笔名"
+    with pytest.raises(ValidationError):
+        SiteSettingPatchIn.model_validate({"revision": 3, "author": old})
+    payload = {"revision": 3, "name": "新站点", "author": old}
+    await service.update_site(SiteSettingPatchIn.model_validate(payload))
+    assert site.revision == 4 and site.setting_value["name"] == "新站点"
+    assert site.setting_value["byline"] == "笔名" and "author" not in site.setting_value
+    for change in ({"name": "其他署名"}, {"bio": "简介"}, {"expertise": "领域"}, {"use_site_logo": True}):
+        with pytest.raises(AppException) as rejected:
+            await service.update_site(
+                SiteSettingPatchIn.model_validate({"revision": 4, "name": "禁止覆盖", "author": {**old, **change}})
+            )
+        assert rejected.value.status_code == 409
+        assert site.revision == 4 and site.setting_value["name"] == "新站点"
+        assert site.setting_value["byline"] == "笔名" and "author" not in site.setting_value
 
 
 @pytest.mark.asyncio

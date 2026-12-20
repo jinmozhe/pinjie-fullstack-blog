@@ -950,7 +950,7 @@ export async function articleMetadata(slug: string): Promise<Metadata> {
   };
 }
 
-export function publicAuthor(site: SiteProfileRead, aboutSlug: string | null) {
+export function publicAuthor(site: Pick<SiteProfileRead, "byline">, aboutSlug: string | null) {
   if (!site.byline) return null;
   const url = aboutSlug ? new URL(`/${aboutSlug}`, publicOrigin()).href : undefined;
   return {

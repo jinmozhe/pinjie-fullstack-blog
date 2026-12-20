@@ -36,6 +36,7 @@ const admin: AdminRead = {
 };
 const siteSetting: AdminSiteSettingRead = {
   name: "品界",
+  author: { name: "品界", bio: "", expertise: "", use_site_logo: false },
   logo: {
     url: "/static/settings/site/logo.png?v=1",
     mime_type: "image/png",
