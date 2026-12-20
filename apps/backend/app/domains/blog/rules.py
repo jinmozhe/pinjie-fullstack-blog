@@ -35,6 +35,18 @@ class RenderedMarkdown:
     html: str
     image_paths: frozenset[str]
     summary: str = ""
+    post_links: frozenset[str] = frozenset()
+
+    def with_dimensions(self, sizes: dict[str, tuple[int, int]]) -> str:
+        """只为渲染器生成且与受控资产精确匹配的图片补充尺寸。"""
+
+        def sized(match: re.Match[str]) -> str:
+            size = sizes.get(match[1])
+            if not size:
+                return match[0]
+            return f'{match[0]} width="{size[0]}" height="{size[1]}"'
+
+        return re.sub(r'<img src="([^"]+)"', sized, self.html)
 
 
 def markdown_parser() -> BlogMarkdown:
@@ -71,15 +83,46 @@ def extract_summary(tokens: list[Token]) -> str:
     return excerpt[:end] if end else excerpt[:199].rstrip() + "…"
 
 
+def _fixed_anchors(tokens: list[Token]) -> None:
+    """只识别章节末尾的纯文本标记，保留代码、链接和图片中的字面内容。"""
+    used: set[str] = set()
+    counters: dict[str, int] = {}
+    for index, heading in enumerate(tokens):
+        if heading.type != "heading_open" or heading.tag not in {"h2", "h3"}:
+            continue
+        children = tokens[index + 1].children
+        if not children or children[-1].type != "text":
+            continue
+        tail = children[-1]
+        marker = re.search(r"\s+\{#([a-z][a-z0-9-]{0,79})\}\s*$", tail.content)
+        if not marker:
+            continue
+        base = f"section-{marker[1]}"
+        anchor = base
+        suffix = counters.get(base, 2)
+        while anchor in used:
+            anchor = f"{base}-{suffix}"
+            suffix += 1
+        counters[base] = suffix
+        used.add(anchor)
+        heading.attrSet("id", anchor)
+        tail.content = tail.content[: marker.start()]
+
+
 def render_markdown(markdown: str, *, upload_base_url: str, include_summary: bool = False) -> RenderedMarkdown:
     parser = markdown_parser()
     tokens = parser.parse(markdown)
     paths: set[str] = set()
+    links: set[str] = set()
     pending: list[Token] = list(tokens)
     prefix = upload_base_url.rstrip("/") + "/article/"
     while pending:
         token = pending.pop()
         pending.extend(token.children or [])
+        if token.type == "link_open":
+            link = re.fullmatch(r"/posts/([a-z0-9-]{1,120})(?:[?#].*)?", str(token.attrGet("href")))
+            if link:
+                links.add(link[1])
         if token.type in {"heading_open", "heading_close"} and token.tag == "h1":
             token.tag = "h2"
         if token.type == "image":
@@ -106,10 +149,37 @@ def render_markdown(markdown: str, *, upload_base_url: str, include_summary: boo
         raise AppException(
             status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="每篇文章最多引用 100 张正文图片"
         )
+    _fixed_anchors(tokens)
+    summary = extract_summary(tokens) if include_summary else ""
+    # 仅将独占段落的图片标题显示为图注，交给文本令牌转义，不拼接原始 HTML。
+    for index, block in enumerate(tokens):
+        if (
+            block.type != "inline"
+            or not block.children
+            or len(block.children) != 1
+            or block.children[0].type != "image"
+            or not index
+            or tokens[index - 1].type != "paragraph_open"
+            or tokens[index - 1].hidden
+            or index + 1 >= len(tokens)
+            or tokens[index + 1].type != "paragraph_close"
+        ):
+            continue
+        caption = block.children[0].attrGet("title")
+        if isinstance(caption, str) and caption.strip():
+            tokens[index - 1].tag = tokens[index + 1].tag = "figure"
+            block.children.extend(
+                [
+                    Token("figcaption_open", "figcaption", 1),
+                    Token("text", "", 0, content=caption),
+                    Token("figcaption_close", "figcaption", -1),
+                ]
+            )
     return RenderedMarkdown(
         parser.renderer.render(tokens, parser.options, {}),
         frozenset(paths),
-        extract_summary(tokens) if include_summary else "",
+        summary,
+        frozenset(links),
     )
 
 

@@ -31,6 +31,7 @@ import {
 } from "./data";
 import { ReadingLink } from "./ReadingLink";
 import { SearchForm } from "./SearchForm";
+import { CollectionGraph, JsonLd, OrderedReading, SiteGraph, TopicIntro, sharing } from "./SearchPresentation";
 import { TableOfContents } from "./TableOfContents";
 import {
   estimateReadingMinutes,
@@ -67,12 +68,7 @@ export async function homeMetadata(
     },
     description: site.description,
     alternates: blogAlternates(listUrl("/", page)),
-    openGraph: {
-      title: site.title,
-      description: site.description,
-      url: listUrl("/", page),
-      type: "website",
-    },
+    ...sharing(site, page === 1 ? site.title : `文章列表 · 第 ${page} 页`, site.description, listUrl("/", page), page === 1 ? home.pinned?.cover_url : undefined),
   };
 }
 
@@ -393,6 +389,10 @@ export function HomeReadingContent({
   if (pinned) {
     return (
       <>
+        <header className="mb-8 [overflow-wrap:anywhere]">
+          <h1 className="font-serif text-section font-bold text-[var(--text)]">{site.title}</h1>
+          {site.description && <p className="mt-2 max-w-[720px] leading-relaxed text-[var(--text-sub)]">{site.description}</p>}
+        </header>
         <section
           aria-label="置顶与推荐"
           className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
@@ -437,14 +437,14 @@ export function HomeReadingContent({
                 {formatDateShort(pinned.published_at)}
               </time>
             </div>
-            <h1 className="mt-3 font-serif text-home-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+            <h2 className="mt-3 font-serif text-home-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
               <ReadingLink
                 href={`/posts/${pinned.slug}`}
                 className="transition-colors duration-hover hover:text-[var(--brand)]"
               >
                 {pinned.title}
               </ReadingLink>
-            </h1>
+            </h2>
             {pinned.summary && (
               <p className="mt-3 text-[15px] leading-[1.7] text-[var(--text-sub)] [overflow-wrap:anywhere] md:text-[16px]">
                 {pinned.summary}
@@ -557,6 +557,7 @@ export async function HomeReadingPage({
 
   return (
     <BlogShell activeRoute="home">
+      {page === 1 && <SiteGraph site={site} />}
       <HomeReadingContent
         page={page}
         site={site}
@@ -572,22 +573,22 @@ export async function taxonomyMetadata(
   slug: string,
   params: ReadingSearchParams,
 ): Promise<Metadata> {
-  const taxonomy = await getPublicTaxonomy(kind, slug);
   const page = requirePage(params);
   const label = kind === "categories" ? "分类" : "标签";
-  const data = await getPublicPosts({
+  const [taxonomy, site, data] = await Promise.all([getPublicTaxonomy(kind, slug),getBlogSite(),getPublicPosts({
     page,
     ...(kind === "categories" ? { category: slug } : { tag: slug }),
-  });
+  })]);
   if (page > 1 && page > data.total_pages) notFound();
-  const title = `${taxonomy.name} · ${label}${page > 1 ? ` · 第 ${page} 页` : ""}`;
-  const description = `浏览${label}“${taxonomy.name}”下的公开文章。`;
+  const title = `${taxonomy.seo?.title || `${taxonomy.name} · ${label}`}${page > 1 ? ` · 第 ${page} 页` : ""}`;
+  const description = taxonomy.seo?.description || taxonomy.seo?.introduction?.slice(0,200) || `浏览${label}“${taxonomy.name}”下的公开文章。`;
   const url = listUrl(`/${kind}/${taxonomy.slug}`, page);
   return {
     title,
     description,
     alternates: blogAlternates(url),
-    openGraph: { title, description, url, type: "website" },
+    ...sharing(site,title,description,url,taxonomy.seo?.share_image),
+    ...(!taxonomy.post_count || taxonomy.seo?.index_mode === "noindex" ? {robots:{index:false, follow:true}} : {}),
   };
 }
 
@@ -618,6 +619,7 @@ export async function TaxonomyReadingPage({
     ]);
   if (page > 1 && page > data.total_pages) notFound();
 
+  const graph = <CollectionGraph name={taxonomy.name} path={listUrl(`/${kind}/${slug}`,page)} posts={data.items} />;
   if (kind === "categories") {
     const categoryTheme = getCategoryTheme(taxonomy);
     const hasSidebar =
@@ -627,6 +629,7 @@ export async function TaxonomyReadingPage({
 
     return (
       <BlogShell category={slug}>
+        {graph}
         <div
           className={
             hasSidebar
@@ -649,6 +652,7 @@ export async function TaxonomyReadingPage({
                   : "共 0 篇公开文章，暂未发布内容。"}
               </p>
             </header>
+            {page === 1 && <TopicIntro topic={taxonomy} />}
             <ArticleList
               data={data}
               path={`/categories/${slug}`}
@@ -674,9 +678,10 @@ export async function TaxonomyReadingPage({
   // 标签页：标签云 + 当前标签归档行
   return (
     <BlogShell tag={slug}>
+      {graph}
       <header className="mb-10">
-        <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
-          标签归档
+        <h1 className="font-serif text-article-title font-bold text-[var(--text)] [overflow-wrap:anywhere]">
+          {taxonomy.name} · 标签归档
         </h1>
         <div className="mt-2.5 h-[3px] w-9 rounded-sm bg-[var(--brand)]" />
         {navigation.tags.length > 0 && (
@@ -708,13 +713,14 @@ export async function TaxonomyReadingPage({
       <section aria-label="标签文章归档">
         <div className="flex items-baseline gap-3.5 border-b border-[var(--line)] pb-4">
           <h2 className="font-serif text-[26px] font-bold text-[var(--text)] [overflow-wrap:anywhere]">
-            # {taxonomy.name}
+            文章列表
           </h2>
           <span className="text-[14px] text-[var(--text-muted)]">
             {data.total} 篇文章
           </span>
         </div>
 
+        {page === 1 && <TopicIntro topic={taxonomy} />}
         {data.items.length > 0 ? (
           <div>
             {data.items.map((post) => {
@@ -771,7 +777,7 @@ export async function tagsIndexMetadata(
   params: ReadingSearchParams,
 ): Promise<Metadata> {
   const page = requirePage(params);
-  const latest = await getPublicPosts({ page, page_size: 12 });
+  const [site, latest] = await Promise.all([getBlogSite(),getPublicPosts({ page, page_size: 12 })]);
   if (page > 1 && page > latest.total_pages) notFound();
   const title = page > 1 ? `全部标签 · 第 ${page} 页` : "全部标签";
   const description = "按主题标签浏览公开文章。";
@@ -780,7 +786,8 @@ export async function tagsIndexMetadata(
     title,
     description,
     alternates: blogAlternates(url),
-    openGraph: { title, description, url, type: "website" },
+    ...sharing(site,title,description,url),
+    ...(!latest.total ? {robots:{index:false,follow:true}} : {}),
   };
 }
 
@@ -797,7 +804,8 @@ export async function TagsIndexReadingPage({
   if (page > 1 && page > latest.total_pages) notFound();
 
   return (
-    <BlogShell>
+    <BlogShell activeRoute="page">
+      <CollectionGraph name="全部标签" path={listUrl("/tags",page)} posts={latest.items} />
       <header className="mb-10">
         <h1 className="font-serif text-article-title font-bold text-[var(--text)]">
           全部标签
@@ -906,10 +914,14 @@ export async function SearchReadingPage({
 }
 
 export async function StandaloneReadingPage({ slug }: { slug: string }) {
-  const [page, aboutSlug] = await Promise.all([getStandalonePage(slug), getAboutSlug()]);
+  const [page, aboutSlug, site] = await Promise.all([getStandalonePage(slug), getAboutSlug(),getBlogSite()]);
+  const profile = aboutSlug === page.slug ? publicAuthor(site, aboutSlug) : null;
   const metadata = {
     "@context": "https://schema.org",
-    "@type": "WebPage",
+    "@type": profile ? "ProfilePage" : "WebPage",
+    ...(profile ? { mainEntity: profile } : {}),
+    inLanguage: "zh-CN",
+    isPartOf: { "@id": `${publicOrigin().href}#website` },
     name: page.title,
     description: page.description,
     url: new URL(`/${page.slug}`, publicOrigin()).href,
@@ -930,22 +942,24 @@ export async function StandaloneReadingPage({ slug }: { slug: string }) {
 export async function articleMetadata(slug: string): Promise<Metadata> {
   const [post, site, aboutSlug] = await Promise.all([getPublicPost(slug), getBlogSite(), getAboutSlug()]);
   const author = publicAuthor(site, aboutSlug);
+  const title = post.seo?.title || post.title;
+  const description = post.seo?.description || post.summary;
+  const share = sharing(site,title,description,`/posts/${post.slug}`,post.seo?.share_image || post.cover_url);
   return {
-    title: post.title,
-    description: post.summary,
+    title,
+    description,
+    ...(post.indexable === false ? {robots:{index:false,follow:true}} : {}),
+    twitter: share.twitter,
     ...(author ? { authors: [{ name: author.name, url: author.url }] } : {}),
     alternates: blogAlternates(`/posts/${post.slug}`),
     openGraph: {
+      ...share.openGraph,
       type: "article",
-      title: post.title,
-      description: post.summary,
-      url: `/posts/${post.slug}`,
       publishedTime: post.published_at,
       modifiedTime: post.updated_at,
       ...(author?.url ? { authors: [author.url] } : {}),
       ...(post.category ? { section: post.category.name } : {}),
       tags: post.tags.map((tag) => tag.name),
-      ...(post.cover_url ? { images: [{ url: post.cover_url }] } : {}),
     },
   };
 }
@@ -955,7 +969,7 @@ export function publicAuthor(site: Pick<SiteProfileRead, "byline">, aboutSlug: s
   const url = aboutSlug ? new URL(`/${aboutSlug}`, publicOrigin()).href : undefined;
   return {
     "@type": "Person",
-    "@id": `${url ?? publicOrigin().href}#author`,
+    "@id": `${publicOrigin().href}#author`,
     name: site.byline,
     url,
   };
@@ -1156,23 +1170,36 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
+    "@id": `${url}#article`,
+    inLanguage: "zh-CN",
+    timeRequired: `PT${readingMinutes}M`,
+    wordCount: post.html.replace(/<[^>]+>/g," ").match(/\p{Script=Han}|[a-zA-Z0-9]+/gu)?.length ?? 0,
+    ...(post.seo?.references?.length ? {citation: post.seo.references.map(ref => ({ "@type": "CreativeWork", name: ref.label, url:ref.url }))} : {}),
     headline: post.title,
     description: post.summary,
     datePublished: post.published_at,
     dateModified: post.updated_at,
     mainEntityOfPage: url,
     url,
-    isPartOf: { "@type": "Blog", name: site.name, url: publicOrigin().origin },
+    isPartOf: { "@type": "Blog", "@id": `${publicOrigin().href}#blog`, name: site.name, url: publicOrigin().href },
     ...(author ? { author, publisher: { "@id": author["@id"] } } : {}),
     ...(post.category ? { articleSection: post.category.name } : {}),
     ...(post.tags.length ? { keywords: post.tags.map((tag) => tag.name) } : {}),
-    ...(post.cover_url
-      ? { image: new URL(post.cover_url, publicOrigin()).href }
+    ...(post.cover_url || post.seo?.share_image
+      ? { image: [...new Set([post.cover_url,post.seo?.share_image])].flatMap(src => src ? [new URL(src,publicOrigin()).href] : []) }
       : {}),
   };
 
   return (
     <BlogShell category={post.category?.slug}>
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "BreadcrumbList",
+        itemListElement: [
+          {name:"首页",item:publicOrigin().href},
+          ...(post.category ? [{name:post.category.name,item:new URL(`/categories/${post.category.slug}`,publicOrigin()).href}] : []),
+          {name:post.title,item:url},
+        ].map((crumb,i) => ({"@type":"ListItem",position:i+1,...crumb})),
+      }} />
       <div className="mx-auto grid max-w-[1032px] grid-cols-1 items-start gap-12 xl:grid-cols-[minmax(0,720px)_240px] xl:gap-[72px]">
         <article className="min-w-0">
           {/* 面包屑 */}
@@ -1226,6 +1253,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
                 src={post.cover_url}
                 thumbSrc={post.cover_thumb_url}
                 title={post.title}
+                alt={post.seo?.cover_alt}
                 category={post.category}
                 variant="featured"
                 priority
@@ -1233,7 +1261,25 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             </div>
           )}
 
+          {post.seo?.takeaway && <section className="mb-8 rounded-[10px] bg-[var(--brand-tint)] p-5 text-[var(--brand-deep)]">
+            <h2 className="font-bold">核心结论</h2>
+            <p className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{post.seo.takeaway}</p>
+          </section>}
           <ArticleBody html={processedHtml} />
+          {Boolean(post.seo?.references?.length) && <section className="mt-10">
+            <h2 className="mb-3 font-serif text-section font-bold">参考资料</h2>
+            <ol className="list-decimal pl-6">
+              {post.seo?.references?.map((ref,index) => <li key={`${ref.url}-${index}`}>
+                <a href={ref.url} className="inline-flex min-h-11 items-center text-[var(--brand)] underline [overflow-wrap:anywhere]">{ref.label}</a>
+              </li>)}
+            </ol>
+          </section>}
+          {post.series?.map(topic => <nav key={topic.slug} aria-label={`${topic.name}专题章节`} className="mt-10 border-t border-[var(--line)] pt-6">
+            <h2 className="font-serif text-section font-bold [overflow-wrap:anywhere]">
+              <ReadingLink href={`/series/${topic.slug}`} className="inline-flex min-h-11 items-center text-[var(--brand)]">专题 · {topic.name}</ReadingLink>
+            </h2>
+            <OrderedReading posts={topic.chapters} current={post.slug} />
+          </nav>)}
 
           {post.tags.length > 0 && (
             <ul aria-label="文章标签" className="mt-10 flex flex-wrap gap-2">

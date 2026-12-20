@@ -3,7 +3,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 from app.core.identifiers import new_uuid7
 from app.core.pagination import PageResult
@@ -47,7 +47,47 @@ class BlogInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class SearchSettings(BlogInput):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    title: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=500)
+    index_mode: Literal["auto", "index", "noindex"] = "auto"
+    share_image: str = Field(default="", max_length=500, pattern=r"^(?:/static/uploads/article/[a-zA-Z0-9._/-]+)?$")
+
+
+class Citation(BlogInput):
+    label: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    url: HttpUrl
+
+    @field_validator("url")
+    @classmethod
+    def public_reference(cls, url: HttpUrl) -> HttpUrl:
+        if url.username or url.password:
+            raise ValueError("参考链接不能包含凭据")
+        return url
+
+
+class ArticleSearch(SearchSettings):
+    takeaway: str = Field(default="", max_length=2000)
+    references: list[Citation] = Field(default_factory=list, max_length=30)
+    cover_alt: str = Field(default="", max_length=300)
+
+
+class TopicSearch(SearchSettings):
+    introduction: str = Field(default="", max_length=3000)
+    series: bool = False
+    selections: list[Slug] = Field(default_factory=list, max_length=100)
+
+    @field_validator("selections")
+    @classmethod
+    def unique_selections(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("选文不能重复")
+        return value
+
+
 class TaxonomyCreate(BlogInput):
+    seo: TopicSearch = Field(default_factory=TopicSearch)
     name: str = Field(min_length=1, max_length=80)
     slug: Slug
     color_theme: CategoryColorTheme | None = Field(
@@ -87,6 +127,7 @@ TaxonomyPage = PageResult[TaxonomyRead]
 
 
 class PostContent(BlogInput):
+    seo: ArticleSearch = Field(default_factory=ArticleSearch)
     title: str = Field(min_length=1, max_length=200)
     summary: str = Field(default="", max_length=500)
     markdown: str = Field(min_length=1, max_length=200000)
@@ -137,6 +178,8 @@ class PostSummary(BlogInput):
 
 class PostRead(PostSummary):
     markdown: str
+    seo: ArticleSearch = Field(default_factory=ArticleSearch)
+    content_updated_at: datetime | None = None
 
 
 PostPage = PageResult[PostSummary]
@@ -229,10 +272,14 @@ class BlogBatchResult(BlogInput):
 
 class MarkdownPreviewInput(BlogInput):
     markdown: str = Field(max_length=200000)
+    title: str = Field(default="", max_length=200)
+    post_id: uuid.UUID | None = None
 
 
 class MarkdownPreview(BlogInput):
     html: str
+    summary: str = ""
+    warnings: list[str] = Field(default_factory=list)
 
 
 class PostSlugSuggestInput(BlogInput):

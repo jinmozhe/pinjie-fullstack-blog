@@ -52,6 +52,7 @@ services:
     environment:
       BACKEND_INTERNAL_URL: http://backend:8100
       WEB_PUBLIC_ORIGIN: ${WEB_PUBLIC_ORIGIN:?WEB_PUBLIC_ORIGIN must be set}
+      WEB_INDEXING: "true"
     depends_on:
       backend:
         condition: service_healthy

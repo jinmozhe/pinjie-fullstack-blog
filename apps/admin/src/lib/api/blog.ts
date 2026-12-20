@@ -1,6 +1,6 @@
 import type {
   BlogBatchResult, BlogCoverAiOptionsRead, CoverGenerateInput, CoverGenerateResult, CoverGenerationStatus,
-  ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview,
+  ListPostsApiV1AdminBlogPostsGetData, MarkdownPreview, MarkdownPreviewInput,
   ListPagesApiV1AdminBlogPagesGetData, PageChange, PageCreate, PageUpdate, PageRead,
   PageSummary, PagePreview, PagePreviewInput, PageResultPageSummary,
   PageResultPostSummary, PageResultTaxonomyRead, PostBatch, PostCreate, PostRead,
@@ -46,7 +46,7 @@ export const blogApi = {
   updateStatus: (id: string, input: PostStatusUpdate) => apiRequest<PostRead>(`${root}/posts/${id}/status`, { method: "PATCH", body: jsonBody(input) }),
   updatePostType: (id: string, input: PostTypeUpdate) => apiRequest<PostRead>(`${root}/posts/${id}/type`, { method: "PATCH", body: jsonBody(input) }),
   lifecycle: (action: "delete" | "restore", input: PostBatch) => apiRequest<BlogBatchResult>(`${root}/posts/${action}-batch`, { method: "POST", body: jsonBody(input) }),
-  preview: (markdown: string) => apiRequest<MarkdownPreview>(`${root}/preview`, { method: "POST", body: jsonBody({ markdown }) }),
+  preview: (input: MarkdownPreviewInput) => apiRequest<MarkdownPreview>(`${root}/preview`, { method: "POST", body: jsonBody(input) }),
   suggestPostSlug: (input: PostSlugSuggestInput) => apiRequest<SlugSuggestion>(`${root}/posts/slug-suggest`, { method: "POST", body: jsonBody(input) }),
   suggestTaxonomySlug: (kind: TaxonomyKind, input: TaxonomySlugSuggestInput) => apiRequest<SlugSuggestion>(`${root}/${kind}/slug-suggest`, { method: "POST", body: jsonBody(input) }),
   taxonomy: (kind: TaxonomyKind, page = 1, pageSize = 20, options?: { is_featured?: boolean }) => {

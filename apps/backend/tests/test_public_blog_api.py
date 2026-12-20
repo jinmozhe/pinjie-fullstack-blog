@@ -55,6 +55,18 @@ async def test_single_page_is_public_only_at_current_address(public_app):
         assert (await client.get("/api/v1/blog/pages/hidden")).status_code == 404
 
 
+async def test_taxonomy_location_only_exposes_current_slug_and_forwards_series_flag(public_app):
+    app, service = public_app
+    service.taxonomy_location.return_value = PageLocation(slug="current")
+    root = "/api/v1/blog/taxonomy-location"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        result = await client.get(f"{root}/tags/previous?series=true")
+        assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+        assert result.json()["data"] == {"slug": "current"}
+        service.taxonomy_location.assert_awaited_once_with("tags", "previous", True)
+        assert (await client.get(f"{root}/posts/previous")).status_code == 422
+
+
 async def test_public_post_is_anonymous_and_excludes_management_fields(public_app):
     app, service = public_app
     now = datetime.now(UTC)

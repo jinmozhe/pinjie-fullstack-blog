@@ -2,7 +2,7 @@
 
 > 文档归属：`docs/architecture/project-structure.md`
 > 适用仓库：`pinjie-fullstack-blog`
-> 最后更新：2026-12-19
+> 最后更新：2026-12-20
 
 ---
 
@@ -30,7 +30,7 @@ apps/admin/src/features/account :: AccountSettingsPage.test.tsx, AccountSettings
 apps/admin/src/features/admins :: AdminsPage.tsx
 apps/admin/src/features/assets :: AssetsPage.tsx
 apps/admin/src/features/auth :: LoginPage.tsx, auth-context.ts, index.ts
-apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PageEditorPage.tsx, PageImageModal.tsx, PagesPage.tsx, PostEditorPage.tsx, PostsPage.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, page-editor.css, postTypes.ts, time.ts, useUnsavedChanges.ts
+apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PageEditorPage.tsx, PageImageModal.tsx, PagesPage.tsx, PostEditorPage.tsx, PostsPage.tsx, SearchFields.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, page-editor.css, postTypes.ts, time.ts, useUnsavedChanges.ts
 apps/admin/src/features/roles :: RolesPage.tsx
 apps/admin/src/features/security :: SecurityPage.tsx
 apps/admin/src/features/settings :: SettingsPage.test.tsx, SettingsPage.tsx
@@ -42,7 +42,7 @@ apps/admin/src/lib/api :: admin.test.ts, admin.ts, blog.ts, http.test.ts, http.t
 apps/admin/src/test :: matchers.d.ts, server.ts, setup.ts
 apps/backend :: .env.example, .importlinter, .python-version, AGENTS.md, Dockerfile, README.md, alembic.ini, pyproject.toml, uv.lock
 apps/backend/alembic :: env.py, script.py.mako
-apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, 20261220_01_pages.py, README.md
+apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, 20261220_01_pages.py, 20261220_02_blog_search.py, README.md
 apps/backend/app :: __init__.py, api_router.py, main.py
 apps/backend/app/api :: __init__.py, dependencies.py
 apps/backend/app/core :: __init__.py, cache_keys.py, client_identity.py, config.py, context.py, cookies.py, csrf.py, error_codes.py, exceptions.py, health.py, identifiers.py, logging.py, middleware.py, openapi.py, pagination.py, password_policy.py, payload_sanitizer.py, privacy.py, product.py, rate_limit.py, redis.py, request_metadata.py, resources.py, response.py, security.py
@@ -70,12 +70,14 @@ apps/web/src/app/[slug] :: page.tsx
 apps/web/src/app/account :: page.tsx
 apps/web/src/app/api/v1/[...path] :: route.test.ts, route.ts
 apps/web/src/app/api/v1/system/status :: route.ts
+apps/web/src/app/archives :: page.tsx
 apps/web/src/app/categories/[slug] :: page.tsx
 apps/web/src/app/login :: page.tsx
 apps/web/src/app/posts/[slug] :: page.tsx
 apps/web/src/app/register :: page.tsx
 apps/web/src/app/rss.xml :: route.test.ts, route.ts
 apps/web/src/app/search :: page.tsx
+apps/web/src/app/series/[slug] :: page.tsx
 apps/web/src/app/sitemap.xml :: route.ts
 apps/web/src/app/sitemaps/[kind]/[page] :: route.ts
 apps/web/src/app/static/settings/[...path] :: route.test.ts, route.ts
@@ -87,7 +89,7 @@ apps/web/src/components/uploader :: ImageUploader.test.tsx, ImageUploader.tsx, i
 apps/web/src/features :: StageC.test.tsx
 apps/web/src/features/account :: AccountCenter.tsx, AccountSessionRecovery.tsx
 apps/web/src/features/auth :: AuthForm.tsx, api.ts, index.ts
-apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, SearchDialog.tsx, SearchForm.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.test.ts, sitemap.ts, theme.ts, urls.ts
+apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, Collections.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, ReadingVitals.tsx, SearchDialog.tsx, SearchForm.tsx, SearchPresentation.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.test.ts, sitemap.ts, theme.ts, urls.ts
 apps/web/src/features/site :: SiteBrand.tsx, index.ts, profile.ts
 apps/web/src/features/system :: SystemStatusCard.test.tsx, SystemStatusCard.tsx
 apps/web/src/lib :: public-client.ts, public-origin.ts, utils.ts
@@ -111,7 +113,7 @@ scripts :: start-local.mjs, start-local.ps1
 scripts/ci :: check-blog-documents.mjs, check-cnb-release-evidence.mjs, check-document-governance.ps1, check-full-validation-evidence.ps1, check-module-boundaries.ps1, check-production-compose.ps1, check-text-files.ps1, check-typescript-boundaries.mjs, check-umi-vite-security.mjs, check-workspace-state.ps1, cnb-check-scan-evidence.mjs, cnb-publish-images.sh, cnb-scan-images.sh, create-cnb-release-evidence.mjs, run-timed.mjs, test-cnb-change-routing.mjs, test-cnb-handoff-validation-mode.mjs, test-cnb-publish-images.mjs, test-cnb-release-evidence.mjs, test-cnb-scan-images.mjs, test-document-governance-guard.ps1, test-full-validation-evidence.ps1, test-governance-guards.ps1, test-production-compose-guard.ps1, test-release-pipeline.mjs, test-typescript-boundary-guard.mjs
 scripts/ci/fixtures :: candidate-processes.mjs
 scripts/e2e :: admin-preview.mjs, run-e2e.mjs, summary-reporter.mjs
-scripts/operations :: test-postgres-backup-restore.ps1
+scripts/operations :: indexnow.mjs, test-postgres-backup-restore.ps1
 scripts/release :: candidate-images.mjs, composition.mjs, github-evidence.mjs, release-tools.mjs
 ```
 
@@ -170,7 +172,7 @@ scripts/release :: candidate-images.mjs, composition.mjs, github-evidence.mjs, r
 | --- | --- | --- | --- |
 | 部署层 | 根目录 `.env.example` | 三端 TCR 完整 digest 引用和 Web 公开 Origin | `compose.prod.yml`、生产部署工作流 |
 | 后端层 | `apps/backend/.env.example` | 数据库、Redis、运行环境和 Web/Admin Origin | uvicorn 进程 |
-| Web 层 | `apps/web/.env.example` | `BACKEND_INTERNAL_URL`、`WEB_PUBLIC_ORIGIN` | Next.js 服务端运行时 |
+| Web 层 | `apps/web/.env.example` | `BACKEND_INTERNAL_URL`、`WEB_PUBLIC_ORIGIN`、`WEB_INDEXING`、`WEB_VITALS` | Next.js 服务端运行时 |
 | Admin 层 | `apps/admin/.env.example` | 可选 `VITE_API_URL`，默认同域 `/api/v1` | Umi Max 开发代理或生产 Nginx |
 
 各层只声明自己负责的变量。生产 Compose 从根 `.env` 读取镜像引用和 Web 公开 Origin，从 `apps/backend/.env` 向 Backend 容器注入共享 PostgreSQL、Redis 连接及运行配置；Web 使用 `BACKEND_INTERNAL_URL`，Admin 使用同域代理。根模板不保存 GitHub Environment 变量和 Secret，`DEPLOY_PATH`、部署开关与 SSH 凭据只在受保护的 `production` Environment 中配置。详细操作见[环境变量分层与 Backend 本地运行手册](../operations/environment-variables-and-backend-local-run.md)。分层原因：

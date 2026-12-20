@@ -18,6 +18,8 @@ class StagedFile:
     mime_type: str
     extension: str
     thumbnail: StagedThumbnail | None = None
+    width: int | None = None
+    height: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

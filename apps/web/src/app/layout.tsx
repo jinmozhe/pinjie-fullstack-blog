@@ -7,8 +7,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import "./globals.css";
-import { getBlogSite } from "@/features/blog";
-import { blogAlternates, publicOrigin } from "@/lib/public-origin";
+import { getBlogSite, ReadingVitals } from "@/features/blog";
+import { blogAlternates, indexingEnabled, publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const site = await getBlogSite();
   return {
     metadataBase: publicOrigin(),
+    ...(!indexingEnabled() ? { robots: { index: false, follow: true } } : {}),
     title: { default: site.title, template: `%s | ${site.name}` },
     description: site.description,
     alternates: blogAlternates(),
@@ -28,7 +29,10 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="zh-CN">
-      <body>{children}</body>
+      <body>
+        {children}
+        {process.env.WEB_VITALS === "true" && <ReadingVitals />}
+      </body>
     </html>
   );
 }

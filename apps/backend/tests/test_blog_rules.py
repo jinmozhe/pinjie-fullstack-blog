@@ -8,6 +8,7 @@ from app.core.identifiers import new_uuid7
 from app.core.payload_sanitizer import is_sensitive_route
 from app.domains.blog.rules import publication_range, render_markdown, require_revision
 from app.domains.blog.schemas import (
+    ArticleSearch,
     CategoryColorTheme,
     PostBatch,
     PostCreate,
@@ -23,6 +24,21 @@ from app.domains.blog.schemas import (
     TaxonomySortUpdate,
 )
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
+
+
+def test_public_search_settings_and_image_dimensions() -> None:
+    for url in ("javascript:alert(1)", "https://user:secret@example.org"):
+        with pytest.raises(ValidationError):
+            ArticleSearch.model_validate({"references": [{"label": "文档", "url": url}]})
+    with pytest.raises(ValidationError):
+        ArticleSearch(share_image="https://example.org/image.webp")
+    path = "/static/uploads/article/example.webp"
+    result = render_markdown(f"![说明]({path}) [章节](/posts/chapter#part)", upload_base_url="/static/uploads")
+    assert result.post_links == {"chapter"}
+    assert 'width="800" height="400"' in result.with_dimensions({path: (800, 400)})
+    assert result.with_dimensions({}) == result.html
+    caption = render_markdown(f'![说明]({path} "<标注>")', upload_base_url="/static/uploads")
+    assert "<figcaption>&lt;标注&gt;</figcaption>" in caption.html
 
 
 def test_generated_summary_keeps_prose_and_discards_non_body_content() -> None:
@@ -57,6 +73,16 @@ def test_body_headings_preserve_one_page_title() -> None:
     assert "<h1" not in html
     assert html.count("<h2>") == html.count("</h2>") == 2
     assert "<h3>小节</h3>" in html
+
+
+def test_fixed_anchor_preserves_inline_formatting_and_literal_examples() -> None:
+    html = render_markdown(
+        "## **部署** {#deploy}\n\n### 更新 {#deploy}\n\n## `示例 {#deploy}`",
+        upload_base_url="/static/uploads",
+    ).html
+    assert '<h2 id="section-deploy"><strong>部署</strong></h2>' in html
+    assert '<h3 id="section-deploy-2">更新</h3>' in html
+    assert "<code>示例 {#deploy}</code>" in html
 
 
 def test_markdown_escapes_html_and_rejects_executable_links() -> None:

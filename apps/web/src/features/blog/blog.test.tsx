@@ -13,6 +13,7 @@ import {
 } from "./BlogShell";
 import { ArticleCover } from "./CoverImage";
 import { MobileNavigation } from "./MobileNavigation";
+import { extractHeadingsAndInjectIds } from "./theme";
 import { Navigation } from "./Navigation";
 import {
   ArticleAdjacentNav,
@@ -391,7 +392,7 @@ describe("阅读地址与安全元信息", () => {
         byline: "近墨者",
       };
       expect(publicAuthor(site, "intro")).toEqual({
-        "@type": "Person", "@id": "https://blog.example/intro#author", name: "近墨者",
+        "@type": "Person", "@id": "https://blog.example/#author", name: "近墨者",
         url: "https://blog.example/intro",
       });
       expect(publicAuthor(site, null)?.url).toBeUndefined();
@@ -399,6 +400,16 @@ describe("阅读地址与安全元信息", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("keeps section links stable when another chapter is inserted", () => {
+    const result = extractHeadingsAndInjectIds(
+      '<h2>Deploy</h2><h2>安装指南</h2><h3>安装指南</h3><h2 id="section-deploy">修订标题</h2>',
+    );
+    expect(result.headings.map(item => item.id)).toEqual([
+      "section-deploy-2", "section-安装指南", "section-安装指南-2", "section-deploy",
+    ]);
+    expect(result.html.match(/id="section-deploy"/g)).toHaveLength(1);
   });
 
   it("rejects invalid pages instead of silently changing the requested page", () => {
@@ -458,7 +469,8 @@ describe("首页按文章类型分栏展示", () => {
         }}
       />,
     );
-    expect(screen.getByRole("heading", { level: 1, name: "置顶头条" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "近墨者" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "置顶头条" })).toBeVisible();
     expect(screen.getByText("置顶 · AI 与技术")).toBeVisible();
     expect(screen.getByRole("link", { name: "推荐一" })).toBeVisible();
     expect(screen.getByRole("link", { name: "推荐二" })).toBeVisible();

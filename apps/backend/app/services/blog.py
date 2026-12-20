@@ -19,6 +19,7 @@ from app.db.models import Category, Page, Post, Tag
 from app.db.repositories.asset import AssetRepository
 from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
 from app.db.repositories.pages import PageRepository
+from app.db.repositories.public_blog import PublicBlogRepository
 from app.domains.blog.page_html import PageFragment, render_page
 from app.domains.blog.page_schemas import (
     PageChange,
@@ -40,6 +41,7 @@ from app.domains.blog.rules import (
     require_revision,
 )
 from app.domains.blog.schemas import (
+    ArticleSearch,
     BlogBatchResult,
     CategoryColorTheme,
     MarkdownPreview,
@@ -67,6 +69,7 @@ from app.domains.blog.schemas import (
     TaxonomySlugSuggestInput,
     TaxonomySortUpdate,
     TaxonomyUpdate,
+    TopicSearch,
 )
 from app.domains.blog.slug import SlugTarget, build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 from app.services.security_events import AuditCoordinator
@@ -79,6 +82,7 @@ def _to_taxonomy_read(row: TaxonomyModel) -> TaxonomyRead:
     color_theme = CategoryColorTheme(row.color_theme) if isinstance(row, Category) and row.color_theme else None
     is_featured = row.is_featured if isinstance(row, Tag) else None
     return TaxonomyRead(
+        seo=TopicSearch.model_validate(row.seo),
         id=row.id,
         name=row.name,
         slug=row.slug,
@@ -102,6 +106,7 @@ class BlogService:
         actor_id: uuid.UUID,
     ) -> None:
         self._repository = BlogRepository(session)
+        self._public = PublicBlogRepository(session)
         self._pages = PageRepository(session)
         self._assets = AssetRepository(session)
         self._settings = settings
@@ -125,6 +130,7 @@ class BlogService:
                 "uq_categories_slug",
                 "uq_tags_name",
                 "uq_tags_slug",
+                "taxonomy_addresses_pkey",
             }:
                 raise AppException(
                     status_code=409,
@@ -300,9 +306,13 @@ class BlogService:
             operation,
         )
 
-    async def preview(self, markdown: str) -> MarkdownPreview:
-        rendered = await self._render(markdown)
-        return MarkdownPreview(html=rendered.html)
+    async def preview(self, markdown: str, *, title: str = "", post_id: uuid.UUID | None = None) -> MarkdownPreview:
+        rendered = await self._render(markdown, include_summary=True)
+        sizes = await self._database(lambda: self._assets.image_sizes(rendered.image_paths))
+        warnings = await self._database(
+            lambda: self._repository.publication_warnings(title, post_id, rendered.post_links)
+        )
+        return MarkdownPreview(html=rendered.with_dimensions(sizes), summary=rendered.summary, warnings=warnings)
 
     async def suggest_post_slug(self, payload: PostSlugSuggestInput) -> SlugSuggestion:
         return await self._resolve_slug(payload.title, target="posts")
@@ -353,7 +363,10 @@ class BlogService:
             )
             details = await self._present(rows)
             return PostPage.create(
-                items=[PostSummary(**item.model_dump(exclude={"markdown"})) for item in details],
+                items=[
+                    PostSummary(**item.model_dump(exclude={"markdown", "seo", "content_updated_at"}))
+                    for item in details
+                ],
                 page=query.page,
                 page_size=query.page_size,
                 total=total,
@@ -383,6 +396,8 @@ class BlogService:
         cover_map = {asset.id: asset.url for asset in covers}
         return [
             PostRead(
+                seo=ArticleSearch.model_validate(post.seo),
+                content_updated_at=post.content_updated_at,
                 id=post.id,
                 title=post.title,
                 slug=post.slug,
@@ -412,10 +427,13 @@ class BlogService:
             raise AppException(
                 status_code=404, code=ErrorCode.BLOG_NOT_FOUND, message="一个或多个标签已不存在，请重新选择"
             )
-        images = await self._assets.get_by_urls(list(rendered.image_paths))
-        if {image.url for image in images} != rendered.image_paths:
+        paths = set(rendered.image_paths)
+        if payload.seo.share_image:
+            paths.add(payload.seo.share_image)
+        images = await self._assets.get_by_urls(sorted(paths))
+        if {image.url for image in images} != paths:
             raise AppException(
-                status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="正文引用了不存在或已删除的图片"
+                status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="正文或分享图引用了不存在或已删除的图片"
             )
         current = {image.id for image in images}
         if payload.cover_asset_id:
@@ -444,6 +462,8 @@ class BlogService:
             now = datetime.now(UTC)
             post = Post(
                 id=post_id,
+                seo=payload.seo.model_dump(mode="json"),
+                content_updated_at=now,
                 slug=payload.slug,
                 title=payload.title,
                 summary=payload.summary,
@@ -480,7 +500,19 @@ class BlogService:
             post = await self._require_post(post_id, lock=True)
             require_lifecycle(is_deleted=post.deleted_at is not None, expect_deleted=False)
             require_revision(post.revision, payload.revision)
+            previous = ArticleSearch.model_validate(post.seo)
+            if "seo" not in payload.model_fields_set:
+                payload.seo = previous
             assets = await self._validate_content(payload, rendered, post_id=post.id)
+            changed = any(
+                getattr(post, key) != getattr(payload, key)
+                for key in ("title", "summary", "markdown", "cover_asset_id")
+            )
+            if changed or any(
+                getattr(previous, key) != getattr(payload.seo, key) for key in ("takeaway", "references", "cover_alt")
+            ):
+                post.content_updated_at = datetime.now(UTC)
+            post.seo = payload.seo.model_dump(mode="json")
             for field in ("title", "summary", "markdown", "category_id", "cover_asset_id"):
                 setattr(post, field, getattr(payload, field))
             post.generated_summary = rendered.summary or None
@@ -496,7 +528,18 @@ class BlogService:
             "posts:update",
             "post",
             post_id,
-            {"fields": ["title", "summary", "markdown", "category_id", "tag_ids", "cover_asset_id", "post_type"]},
+            {
+                "fields": [
+                    "title",
+                    "summary",
+                    "markdown",
+                    "category_id",
+                    "tag_ids",
+                    "cover_asset_id",
+                    "post_type",
+                    "seo",
+                ]
+            },
             operation,
         )
 
@@ -579,6 +622,46 @@ class BlogService:
 
         return await self._database(operation)
 
+    async def _save_topic(self, kind: TaxonomyName, row: TaxonomyModel, payload: TaxonomyCreate) -> None:
+        if not await self._repository.claim_address(kind, payload.slug, row.id):
+            raise AppException(
+                status_code=409, code=ErrorCode.BLOG_IDENTITY_CONFLICT, message="该网址或历史地址已被占用"
+            )
+        if "seo" not in payload.model_fields_set:
+            return
+        seo = payload.seo
+        if seo.series and (kind != "tags" or not seo.selections):
+            raise AppException(
+                status_code=422, code=ErrorCode.VALIDATION_ERROR, message="专题仅支持设置了有序选文的标签"
+            )
+        previous = TopicSearch.model_validate(row.seo or {})
+        # 旧章节被隐藏后保留编排，重新公开时可恢复。只检查新增选文和首次启用专题。
+        added = set(seo.selections) - set(previous.selections)
+        if added or (seo.series and not previous.series):
+            titles = await self._public.selected_titles(kind, {row.id: seo.selections})
+            invalid = [slug for slug in seo.selections if slug in added and (row.id, slug) not in titles]
+            if invalid or not titles:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="请先公开文章并关联此主题，再添加选文：" + "、".join((invalid or seo.selections)[:5]),
+                )
+        row.share_asset_id = None
+        if seo.share_image:
+            assets = await self._assets.get_by_urls([seo.share_image])
+            locked = await self._assets.get_many([asset.id for asset in assets], for_update=True)
+            if (
+                len(locked) != 1
+                or locked[0].scene != "article"
+                or locked[0].uploader_type != "admin"
+                or not locked[0].mime_type.startswith("image/")
+            ):
+                raise AppException(
+                    status_code=422, code=ErrorCode.BLOG_MEDIA_INVALID, message="请选择有效的本站文章分享图片"
+                )
+            row.share_asset_id = locked[0].id
+        row.seo = seo.model_dump(mode="json")
+
     async def create_taxonomy(self, kind: TaxonomyName, payload: TaxonomyCreate) -> TaxonomyRead:
         if kind == "tags" and payload.color_theme is not None:
             raise AppException(
@@ -613,6 +696,7 @@ class BlogService:
                     is_featured=bool(payload.is_featured),
                     revision=1,
                 )
+            await self._save_topic(kind, row, payload)
             self._repository.add(row)
             await self._repository.flush()
             return _to_taxonomy_read(row)
@@ -637,6 +721,7 @@ class BlogService:
             rows = await self._require_taxonomy(kind, [id_], lock=True)
             row = rows[0]
             require_revision(row.revision, payload.revision)
+            await self._save_topic(kind, row, payload)
             row.name, row.slug, row.sort_order = payload.name, payload.slug, payload.sort_order
             if isinstance(row, Category):
                 row.color_theme = payload.color_theme.value if payload.color_theme else None
@@ -652,7 +737,7 @@ class BlogService:
             if kind == "categories"
             else ["name", "slug", "sort_order", "is_featured"]
         )
-        return await self._write(f"{kind}:update", kind, id_, {"fields": fields}, operation)
+        return await self._write(f"{kind}:update", kind, id_, {"fields": [*fields, "seo"]}, operation)
 
     async def update_taxonomy_sort(
         self, kind: TaxonomyName, id_: uuid.UUID, payload: TaxonomySortUpdate
