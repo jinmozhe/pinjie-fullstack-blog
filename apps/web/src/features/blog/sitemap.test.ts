@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sitemapPageResponse } from "./sitemap";
 
-const { posts, taxonomy } = vi.hoisted(() => ({ posts: vi.fn(), taxonomy: vi.fn() }));
-vi.mock("./data", () => ({ getPublicPosts: posts, getTaxonomyPage: taxonomy }));
+const { posts, taxonomy, pages } = vi.hoisted(() => ({ posts: vi.fn(), taxonomy: vi.fn(), pages: vi.fn() }));
+vi.mock("./data", () => ({ getPublicPosts: posts, getTaxonomyPage: taxonomy, getPageDirectory: pages }));
 
 describe("公开站点地图", () => {
   afterEach(() => {
@@ -21,7 +21,11 @@ describe("公开站点地图", () => {
     const xml = await response.text();
     expect(xml).toContain("<loc>https://blog.example/posts/entry</loc><lastmod>2026-12-19T00:00:00.000Z</lastmod>");
     expect(xml.match(/<lastmod>/g)).toHaveLength(1);
-    expect(xml).toContain("<loc>https://blog.example/about</loc>");
+    expect(xml).not.toContain("<loc>https://blog.example/about</loc>");
+    pages.mockResolvedValue({ items: [{ slug: "new-about", updated_at: "2026-12-20T00:00:00Z" }], total_pages: 1 });
+    const pageXml = await (await sitemapPageResponse("pages", "1")).text();
+    expect(pageXml).toContain("<loc>https://blog.example/new-about</loc>");
+    expect(pageXml).not.toContain("/pages/");
     taxonomy.mockResolvedValue({ items: [{ slug: "topic" }], total_pages: 1 });
     for (const kind of ["tags", "categories"]) {
       const page = await (await sitemapPageResponse(kind, "1")).text();

@@ -44,7 +44,6 @@ const siteSetting: AdminSiteSettingRead = {
   title: "品界网络科技",
   keywords: ["品界", "网络科技"],
   description: "可靠的数字产品与服务",
-  author: { name: "近墨者", bio: "", expertise: "", use_site_logo: false },
   revision: 1,
   updated_at: now,
   updated_by: { id: admin.id, display_name: admin.display_name },
@@ -199,9 +198,7 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/设置管理员/)).toBeInTheDocument();
     await user.clear(name);
     await user.type(name, "新站点");
-    expect(screen.getByLabelText("作者署名")).toHaveValue("近墨者");
-    await user.type(screen.getByLabelText("作者简介"), "公开介绍");
-    await user.click(screen.getByLabelText("使用站点 LOGO 作为作者头像"));
+    expect(screen.queryByText("公开作者资料")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /保存设置/ }));
 
     await waitFor(() =>
@@ -210,7 +207,6 @@ describe("SettingsPage", () => {
         title: siteSetting.title,
         keywords: siteSetting.keywords,
         description: siteSetting.description,
-        author: { ...siteSetting.author, bio: "公开介绍", use_site_logo: true },
         revision: 1,
       }),
     );
@@ -402,7 +398,7 @@ describe("SettingsPage", () => {
 
     expect(await screen.findByText("当前账号只有查看权限，设置内容不可修改。")).toBeInTheDocument();
     expect(screen.getByLabelText("站点名称")).toBeDisabled();
-    expect(screen.getByLabelText("作者署名")).toBeDisabled();
+    expect(screen.queryByLabelText("作者署名")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /上传 LOGO/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /移除/ })).toBeDisabled();
   });

@@ -21,7 +21,6 @@ from app.domains.settings.schemas import (
     AISettingValue,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
-    SiteAuthor,
     SiteLogoValue,
     SiteSettingPatchIn,
     SiteSettingValue,
@@ -148,7 +147,7 @@ def _prepared(*, old_revision: int = 3, new_revision: int = 4) -> PreparedMediaO
 async def test_system_settings_reads_public_and_admin_views(tmp_path: Path) -> None:
     logo = _logo()
     site = _setting("site", _site_value(logo=logo), revision=7)
-    site.setting_value.pop("author")
+    site.setting_value.pop("byline")
     registration = _setting("registration", RegistrationSettingValue(enabled=True), revision=4)
     updater_id = uuid.uuid7()
     site.updated_by_id = updater_id
@@ -171,8 +170,8 @@ async def test_system_settings_reads_public_and_admin_views(tmp_path: Path) -> N
     assert admin_site.updated_by.display_name == "Settings Admin"
     assert profile.logo_url == admin_site.logo.url
     assert profile.name == "Pinjie"
-    assert profile.author == admin_site.author
-    assert profile.author.name == "近墨者"
+    assert profile.byline == profile.name
+    assert "author" not in admin_site.model_dump()
     assert "Settings Admin" not in profile.model_dump_json()
     assert admin_registration.enabled is False
     assert registration_enabled is False
@@ -185,14 +184,12 @@ async def test_author_is_public_only_with_a_nonblank_byline(tmp_path: Path, monk
     site = _setting("site", _site_value())
     repository = SimpleNamespace(get=AsyncMock(return_value=site), get_admin_summary=AsyncMock(return_value=None))
     service = _service(tmp_path, repository=repository, actor_id=uuid.uuid7())
-    author = SiteAuthor(name=" 笔名 ", bio=" 个人介绍 ", expertise="工程实践", use_site_logo=True)
-    updated = await service.update_site(SiteSettingPatchIn(revision=3, author=author))
-    assert updated.author.name == "笔名"
-    assert (await service.site_profile()).author == updated.author
-    hidden = SiteAuthor(name="  ", bio="未公开的介绍", expertise="", use_site_logo=False)
-    await service.update_site(SiteSettingPatchIn(revision=updated.revision, author=hidden))
-    assert (await service.site_profile()).author is None
-    assert (await service.site_for_admin()).author.bio == hidden.bio
+    site.setting_value["byline"] = "笔名"
+    await service.update_site(SiteSettingPatchIn(revision=3, name="新站名"))
+    assert (await service.site_profile()).byline == "笔名"
+    site.setting_value["byline"] = ""
+    assert (await service.site_profile()).byline is None
+    assert "byline" not in (await service.site_for_admin()).model_dump()
 
 
 @pytest.mark.asyncio

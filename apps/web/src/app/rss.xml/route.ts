@@ -47,8 +47,8 @@ export async function GET(request: Request) {
           `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
           `      <pubDate>${escapeXml(pubDate)}</pubDate>`,
           `      <atom:updated>${new Date(post.updated_at).toISOString()}</atom:updated>`,
-          ...(site.author
-            ? [`      <dc:creator>${escapeXml(site.author.name)}</dc:creator>`]
+          ...(site.byline
+            ? [`      <dc:creator>${escapeXml(site.byline)}</dc:creator>`]
             : []),
           ...Array.from(categories, (name) => `      <category>${escapeXml(name)}</category>`),
           `      <description>${escapeXml(description)}</description>`,

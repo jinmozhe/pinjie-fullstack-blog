@@ -1,0 +1,16 @@
+.page-editor { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.page-editor-full { position: fixed; inset: 0; z-index: 990; background: #fff; padding: 20px; overflow: auto; }
+.page-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; height: max(480px, 64vh); }
+.page-editor-full .page-editor-layout { flex: 1; min-height: 0; }
+.page-editor-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.page-editor-code, .page-editor-result { min-height: 0; border: 1px solid #d9d9d9; border-radius: 6px; overflow: hidden; }
+.page-editor-code .cm-editor { height: 100%; font-size: 14px; }
+.page-editor-code .cm-scroller { overflow: auto; }
+.page-editor-result { display: flex; flex-direction: column; background: #f5f5f5; overflow: auto; }
+.page-editor-result iframe { margin: 0 auto; border: 0; width: 100%; flex: 1; background: #fff; }
+.page-picture-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(96px,1fr)); gap: 10px; margin: 16px 0; }
+.page-picture-grid button { padding: 0; border: 0; cursor: pointer; background: none; }
+.page-picture-grid img { display: block; width: 100%; height: 84px; object-fit: cover; border-radius: 6px; }
+@media (max-width: 760px) {
+  .page-editor-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; height: 90vh; }
+}

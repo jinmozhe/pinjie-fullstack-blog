@@ -8,6 +8,7 @@ from app.api.dependencies import get_public_blog_service
 from app.core.config import Settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
+from app.domains.blog.page_schemas import PageLocation, PublicPage
 from app.domains.blog.public_schemas import (
     PublicHomePage,
     PublicPostNeighbor,
@@ -29,6 +30,29 @@ def public_app():
     service = AsyncMock(spec=PublicBlogService)
     app.dependency_overrides[get_public_blog_service] = lambda: service
     return app, service
+
+
+async def test_single_page_is_public_only_at_current_address(public_app):
+    app, service = public_app
+    service.public_page.return_value = PublicPage(
+        slug="new-about",
+        title="关于",
+        keywords=[],
+        description="简介",
+        show_title=False,
+        rendered_html="<p>简介</p>",
+        updated_at=datetime.now(UTC),
+    )
+    service.page_location.return_value = PageLocation(slug="new-about")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        response = await client.get("/api/v1/blog/pages/new-about")
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        assert "html_content" not in response.json()["data"]
+        assert (await client.get("/api/v1/blog/page-location?slug=about")).json()["data"] == {"slug": "new-about"}
+        service.public_page.side_effect = AppException(
+            status_code=404, code=ErrorCode.BLOG_NOT_FOUND, message="页面不存在"
+        )
+        assert (await client.get("/api/v1/blog/pages/hidden")).status_code == 404
 
 
 async def test_public_post_is_anonymous_and_excludes_management_fields(public_app):

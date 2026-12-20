@@ -11,7 +11,9 @@ from app.core.exceptions import AppException
 from app.db.models import Category, Post, Tag
 from app.db.repositories.asset import AssetRepository
 from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
+from app.db.repositories.pages import PageRepository
 from app.db.repositories.public_blog import PublicBlogRepository
+from app.domains.blog.page_schemas import PageDirectory, PageEntry, PageLocation, PublicPage
 from app.domains.blog.public_schemas import (
     PublicHomePage,
     PublicHomeQuery,
@@ -47,6 +49,7 @@ def _taxonomy_is_featured(row: TaxonomyModel) -> bool | None:
 class PublicBlogService:
     def __init__(self, *, session: AsyncSession, settings: Settings) -> None:
         self._repository = PublicBlogRepository(session)
+        self._pages = PageRepository(session)
         self._content = BlogRepository(session)
         self._assets = AssetRepository(session)
         self._settings = settings
@@ -58,6 +61,23 @@ class PublicBlogService:
             raise AppException(
                 status_code=503, code=ErrorCode.SERVICE_UNAVAILABLE, message="文章服务暂时不可用，请稍后重试"
             ) from exc
+
+    async def page_location(self, slug: str | None) -> PageLocation:
+        return PageLocation(slug=await self._database(lambda: self._pages.location(slug)))
+
+    async def page_directory(self, page: int) -> PageDirectory:
+        rows, total = await self._database(lambda: self._pages.list_pages(page=page, page_size=100, status="public"))
+        return PageDirectory.create(
+            items=[PageEntry.model_validate(row) for row in rows], total=total, page=page, page_size=100
+        )
+
+    async def public_page(self, slug: str) -> PublicPage:
+        row = await self._database(lambda: self._pages.public_page(slug))
+        if row is None:
+            raise AppException(status_code=404, code=ErrorCode.BLOG_NOT_FOUND, message="页面不存在")
+        return PublicPage.model_validate(row).model_copy(
+            update={"description": row.description or row.generated_summary or row.title}
+        )
 
     async def _present(self, posts: list[Post]) -> list[PublicPostSummary]:
         if not posts:

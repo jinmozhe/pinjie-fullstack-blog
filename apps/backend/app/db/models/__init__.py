@@ -18,6 +18,7 @@ from .identity import (
     admin_roles,
     role_permissions,
 )
+from .page import Page, PageAddress, PageAsset
 from .system_setting import SystemSetting
 
 __all__ = [
@@ -29,6 +30,9 @@ __all__ = [
     "Base",
     "Category",
     "CoverGeneration",
+    "Page",
+    "PageAddress",
+    "PageAsset",
     "Post",
     "PostAsset",
     "PostTag",

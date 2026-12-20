@@ -333,7 +333,7 @@ class AssetService:
                     raise AppException(
                         status_code=409,
                         code=ErrorCode.STATE_CONFLICT,
-                        message="图片被文章正文或封面引用，隐藏和回收站文章也会保留引用，无法删除",
+                        message="图片被文章或单页面引用，隐藏和回收站内容也会保留引用，无法删除",
                     )
                 if await self._assets.is_referenced_by_avatar(asset.url):
                     raise AppException(

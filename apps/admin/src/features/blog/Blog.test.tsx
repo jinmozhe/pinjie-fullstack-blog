@@ -12,8 +12,10 @@ import { server } from "@/test/setup";
 
 import CategoriesPage from "./CategoriesPage";
 import { CoverGeneratorModal } from "./CoverGeneratorModal";
+import PageEditorPage from "./PageEditorPage";
 import PostEditorPage from "./PostEditorPage";
 import PostsPage from "./PostsPage";
+import PagesPage from "./PagesPage";
 import TagsPage from "./TagsPage";
 import { TaxonomyPage } from "./TaxonomyPage";
 import { formatBlogTime } from "./time";
@@ -21,7 +23,7 @@ import { formatBlogTime } from "./time";
 const { push, block, params } = vi.hoisted(() => ({
   push: vi.fn(),
   block: vi.fn<(listener: (transition: { retry: () => void }) => void) => () => void>(() => vi.fn()),
-  params: vi.fn<() => { postId?: string }>(() => ({})),
+  params: vi.fn<() => { postId?: string; pageId?: string }>(() => ({})),
 }));
 vi.mock("@umijs/max", () => ({ history: { push, block }, useParams: params }));
 const base = "http://127.0.0.1:3101/api/v1/admin/blog";
@@ -45,6 +47,43 @@ afterEach(() => {
   push.mockClear();
   block.mockClear();
   vi.restoreAllMocks();
+});
+
+describe("单页面管理", () => {
+  it("编辑时只提交页面内容和打开时的修订号", async () => {
+    params.mockReturnValue({ pageId: category.id });
+    const content = {
+      title: "关于", slug: "about", status: "public", keywords: ["随笔"], description: "介绍",
+      show_title: false, html_content: "<h1>个人介绍</h1>",
+    };
+    const page = { ...content, id: category.id, revision: 3, deleted_at: null, created_at: principal.created_at, updated_at: principal.updated_at };
+    const writes: unknown[] = [];
+    server.use(
+      http.get(`${base}/pages/${page.id}`, () => envelope(page)),
+      http.put(`${base}/pages/${page.id}`, async ({ request }) => {
+        writes.push(await request.json());
+        return envelope({ ...page, slug: "intro", revision: 4 });
+      }),
+    );
+    mount(<PageEditorPage />);
+    fireEvent.change(await screen.findByDisplayValue("about"), { target: { value: "intro" } });
+    expect(screen.getByText(/原地址 \/about 将跳转到新地址/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /保\s*存/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/blog/pages"));
+    expect(writes).toEqual([{ ...content, slug: "intro", revision: 3 }]);
+  });
+
+  it("只读权限可以访问公开页面，不能新建、修改或回收", async () => {
+    server.use(http.get(`${base}/pages`, () => envelope({
+      items: [{ id: category.id, title: "关于", slug: "intro", status: "public", revision: 1, created_at: principal.created_at, updated_at: principal.updated_at, deleted_at: null }],
+      page: 1, page_size: 20, total: 1, total_pages: 1,
+    })));
+    mount(<PagesPage />, { ...principal, is_superuser: false, permissions: ["pages:read"] });
+    expect(await screen.findByText("关于")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /访问/ })).toHaveAttribute("href", "http://127.0.0.1:3000/intro");
+    expect(screen.queryByRole("button", { name: /新建单页面|编辑|删除/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
 });
 
 describe("封面生成确认", () => {

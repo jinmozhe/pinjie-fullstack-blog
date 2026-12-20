@@ -16,6 +16,17 @@ from app.core.response import ResponseModel, success_response
 from app.domains.admin.permissions import PermissionCode
 from app.domains.settings.schemas import BlogCoverAIOptionsRead
 
+from .page_schemas import (
+    PageChange,
+    PageCreate,
+    PageList,
+    PagePreview,
+    PagePreviewInput,
+    PageQuery,
+    PageRead,
+    PageSummary,
+    PageUpdate,
+)
 from .schemas import (
     BlogBatchResult,
     CoverGenerateInput,
@@ -64,6 +75,91 @@ router = APIRouter(
         503: {"description": "内容服务暂时不可用"},
     },
 )
+
+
+@router.get(
+    "/pages",
+    response_model=ResponseModel[PageList],
+    summary="单页面列表与回收站",
+    dependencies=[Depends(require_permission(PermissionCode.PAGES_READ))],
+)
+async def list_pages(service: BlogServiceDependency, query: Annotated[PageQuery, Query()]) -> ResponseModel[PageList]:
+    return success_response(data=await service.list_pages(query), request_id=current_request_id())
+
+
+@router.post(
+    "/pages",
+    response_model=ResponseModel[PageRead],
+    status_code=201,
+    summary="新建单页面",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_CREATE))],
+)
+async def create_page(service: BlogServiceDependency, payload: PageCreate) -> ResponseModel[PageRead]:
+    return success_response(data=await service.save_page(payload), request_id=current_request_id())
+
+
+@router.post(
+    "/pages/preview",
+    response_model=ResponseModel[PagePreview],
+    summary="预览单页面正文",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_READ))],
+)
+async def preview_page(service: BlogServiceDependency, payload: PagePreviewInput) -> ResponseModel[PagePreview]:
+    return success_response(data=await service.preview_page(payload), request_id=current_request_id())
+
+
+@router.post(
+    "/pages/delete-batch",
+    response_model=ResponseModel[BlogBatchResult],
+    summary="移入单页面回收站",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_DELETE))],
+)
+async def delete_pages(service: BlogServiceDependency, payload: PageChange) -> ResponseModel[BlogBatchResult]:
+    return success_response(data=await service.page_lifecycle(payload, restore=False), request_id=current_request_id())
+
+
+@router.post(
+    "/pages/restore-batch",
+    response_model=ResponseModel[BlogBatchResult],
+    summary="恢复单页面并保持隐藏",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_RESTORE))],
+)
+async def restore_pages(service: BlogServiceDependency, payload: PageChange) -> ResponseModel[BlogBatchResult]:
+    return success_response(data=await service.page_lifecycle(payload, restore=True), request_id=current_request_id())
+
+
+@router.get(
+    "/pages/{page_id}",
+    response_model=ResponseModel[PageRead],
+    summary="读取单页面源码",
+    dependencies=[Depends(require_permission(PermissionCode.PAGES_READ))],
+)
+async def get_page(service: BlogServiceDependency, page_id: uuid.UUID) -> ResponseModel[PageRead]:
+    return success_response(data=await service.get_page(page_id), request_id=current_request_id())
+
+
+@router.put(
+    "/pages/{page_id}",
+    response_model=ResponseModel[PageRead],
+    summary="保存单页面及图片引用",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_UPDATE))],
+)
+async def update_page(
+    service: BlogServiceDependency, page_id: uuid.UUID, payload: PageUpdate
+) -> ResponseModel[PageRead]:
+    return success_response(data=await service.save_page(payload, page_id), request_id=current_request_id())
+
+
+@router.patch(
+    "/pages/{page_id}/status",
+    response_model=ResponseModel[PageSummary],
+    summary="切换单页面公开状态",
+    dependencies=[Depends(require_admin_csrf), Depends(require_permission(PermissionCode.PAGES_UPDATE))],
+)
+async def change_page_status(
+    service: BlogServiceDependency, page_id: uuid.UUID, payload: PostStatusUpdate
+) -> ResponseModel[PageSummary]:
+    return success_response(data=await service.change_page_status(page_id, payload), request_id=current_request_id())
 
 
 @router.get(

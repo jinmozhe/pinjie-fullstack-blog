@@ -22,6 +22,7 @@ import defaultSettings from "../config/defaultSettings";
 import { AdminAvatar } from "./components/AdminAvatar";
 import { AdminContext } from "./features/auth/auth-context";
 import { adminApi } from "./lib/api/admin";
+import { resolveWebSiteUrl } from "./lib/web-url";
 import {
   ApiError,
   errorMessage,
@@ -86,22 +87,6 @@ export async function getInitialState(): Promise<AdminInitialState> {
     }
     return { settings, bootstrapError: errorMessage(error) };
   }
-}
-
-/** 解析管理端右上角“访问前台”的目标链接，优先使用显式环境变量配置。 */
-function resolveWebSiteUrl(): string {
-  const configured = (process.env.VITE_WEB_URL ?? "").trim();
-  if (/^https?:\/\//i.test(configured)) return configured;
-  if (typeof window !== "undefined") {
-    const { protocol, hostname } = window.location;
-    if (hostname === "127.0.0.1" || hostname === "localhost") {
-      return `${protocol}//${hostname}:3000/`;
-    }
-    if (hostname.startsWith("admin.")) {
-      return `${protocol}//${hostname.slice("admin.".length)}/`;
-    }
-  }
-  return "/";
 }
 
 function AccountMenu({ admin }: { admin: AdminRead }) {

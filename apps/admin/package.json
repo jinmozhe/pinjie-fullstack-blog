@@ -13,11 +13,16 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
     "@ant-design/pro-components": "^3.1.14-2",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@pinjie/api-client": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
     "@umijs/max": "^4.7.3",
     "antd": "^6.6.0",
     "antd-style": "^4.1.0",
+    "codemirror": "^6.0.2",
+    "prettier": "3.9.6",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

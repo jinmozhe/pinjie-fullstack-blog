@@ -22,9 +22,23 @@ from app.core.exceptions import AppException
 from app.core.identifiers import new_uuid7
 from app.core.request_metadata import RequestMetadata
 from app.core.security import encrypt_secret
-from app.db.models import Admin, Asset, AuditEvent, Category, CoverGeneration, Post, PostAsset, PostTag, Tag
+from app.db.models import (
+    Admin,
+    Asset,
+    AuditEvent,
+    Category,
+    CoverGeneration,
+    Page,
+    PageAddress,
+    PageAsset,
+    Post,
+    PostAsset,
+    PostTag,
+    Tag,
+)
 from app.db.repositories import SystemSettingRepository
 from app.db.repositories.asset import AssetRepository
+from app.domains.blog.page_schemas import PageChange, PageCreate, PageUpdate
 from app.domains.blog.public_schemas import PublicPostQuery
 from app.domains.blog.schemas import (
     CoverGenerateInput,
@@ -90,6 +104,10 @@ async def blog_database(tmp_path):
     finally:
         async with factory() as session:
             post_ids = select(Post.id).where(Post.slug.like(f"test-{suffix}-%"))
+            page_ids = select(Page.id).where(Page.slug.like(f"test-{suffix}-%"))
+            await session.execute(delete(PageAsset).where(PageAsset.page_id.in_(page_ids)))
+            await session.execute(delete(PageAddress).where(PageAddress.page_id.in_(page_ids)))
+            await session.execute(delete(Page).where(Page.id.in_(page_ids)))
             await session.execute(delete(PostTag).where(PostTag.post_id.in_(post_ids)))
             await session.execute(delete(PostAsset).where(PostAsset.post_id.in_(post_ids)))
             await session.execute(delete(Post).where(Post.id.in_(post_ids)))
@@ -101,6 +119,78 @@ async def blog_database(tmp_path):
             await session.execute(delete(Admin).where(Admin.id == actor))
             await session.commit()
         await engine.dispose()
+
+
+@pytest.mark.integration
+async def test_independent_page_history_visibility_and_image_lifecycle(blog_database):
+    db = blog_database
+    first = f"test-{db.suffix}-about"
+    second = f"test-{db.suffix}-profile"
+    key = f"article/{db.suffix}.webp"
+    image_id = new_uuid7()
+    async with db.factory() as session:
+        session.add(
+            Asset(
+                id=image_id,
+                uploader_type="admin",
+                uploader_id=db.actor,
+                storage_driver="local",
+                file_key=key,
+                original_name="photo.webp",
+                mime_type="image/webp",
+                file_size=10,
+                file_hash=db.suffix * 2,
+                url=f"/static/uploads/{key}",
+                scene="article",
+            )
+        )
+        await session.commit()
+    data = PageCreate(
+        title="页面",
+        slug=first,
+        status="public",
+        html_content=f'<h1>自定义</h1><img src="/static/uploads/{key}" alt="">',
+    )
+    async with db.service() as service:
+        original = await service.save_page(data)
+        update = PageUpdate(**{**data.model_dump(), "slug": second}, revision=original.revision)
+        current = await service.save_page(update, original.id)
+        with pytest.raises(AppException) as stale:
+            await service.save_page(update, original.id)
+        assert stale.value.status_code == 412
+        with pytest.raises(AppException) as occupied:
+            await service.save_page(data)
+        assert occupied.value.status_code == 409
+    async with db.factory() as session:
+        public = PublicBlogService(session=session, settings=db.settings)
+        assert (await public.page_location(first)).slug == second
+        assert (await public.public_page(second)).description == "自定义"
+        assert await AssetRepository(session).is_referenced_by_article(image_id)
+    async with db.service() as service:
+        await service.page_lifecycle(
+            PageChange(targets=[PostTarget(id=current.id, revision=current.revision)]), restore=False
+        )
+    async with db.factory() as session:
+        public = PublicBlogService(session=session, settings=db.settings)
+        assert (await public.page_location(first)).slug is None
+        with pytest.raises(AppException) as missing:
+            await public.public_page(second)
+        assert missing.value.status_code == 404
+        assert await AssetRepository(session).is_referenced_by_article(image_id)
+    async with db.service() as service:
+        await service.page_lifecycle(
+            PageChange(targets=[PostTarget(id=current.id, revision=current.revision + 1)]), restore=True
+        )
+        restored = await service.get_page(current.id)
+        assert restored.status == "hidden"
+        await service.save_page(
+            PageUpdate(
+                title="新标题", slug=second, status="hidden", html_content="<p>新内容</p>", revision=restored.revision
+            ),
+            current.id,
+        )
+    async with db.factory() as session:
+        assert not await AssetRepository(session).is_referenced_by_article(image_id)
 
 
 @pytest.mark.integration

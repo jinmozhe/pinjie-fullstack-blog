@@ -1,5 +1,7 @@
 import {
   getSiteProfileApiV1SystemSiteProfileGet,
+  pageDirectoryApiV1BlogPagesGet,
+  publicPageApiV1BlogPagesSlugGet,
   publicCategoryRecommendationsApiV1BlogTaxonomyCategoriesSlugRecommendationsGet,
   publicHomeApiV1BlogHomeGet,
   publicPostsApiV1BlogPostsGet,
@@ -13,22 +15,25 @@ import type {
   PublicTaxonomyCount,
   TaxonomyKind,
 } from "@pinjie/api-client";
-import { createClient } from "@pinjie/api-client/client";
+import { pageLocation, serverClient } from "@/lib/public-client";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-function serverClient() {
-  if (typeof window !== "undefined")
-    throw new Error("公开内容只能从服务端读取");
-  const baseURL = process.env.BACKEND_INTERNAL_URL;
-  if (!baseURL) throw new Error("后端服务尚未配置");
-  return createClient({
-    baseURL,
-    timeout: 10000,
-    maxRedirects: 0,
-    headers: { "Cache-Control": "no-store" },
+export const getAboutSlug = cache(() => pageLocation());
+
+export const getPageDirectory = cache(async (page: number) => {
+  const result = await pageDirectoryApiV1BlogPagesGet({
+    client: serverClient(), query: { page }, throwOnError: true,
   });
-}
+  return result.data.data;
+});
+
+export const getStandalonePage = cache(async (slug: string) => {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 120) notFound();
+  const result = await publicPageApiV1BlogPagesSlugGet({ client: serverClient(), path: { slug } });
+  if (!result.data) missingOrFailure(result.response?.status ?? 503);
+  return result.data.data;
+});
 
 function missingOrFailure(status: number): never {
   if (status === 404) notFound();

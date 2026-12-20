@@ -4,10 +4,10 @@ import { GET } from "./route";
 
 const { posts, site } = vi.hoisted(() => ({
   posts: vi.fn(),
-  site: vi.fn(async (): Promise<Pick<SiteProfileRead, "title" | "description" | "author">> => ({
+  site: vi.fn(async (): Promise<Pick<SiteProfileRead, "title" | "description" | "byline">> => ({
     title: "博客",
     description: "阅读",
-    author: null,
+    byline: null,
   })),
 }));
 vi.mock("@/features/blog", async (importOriginal) => ({
@@ -28,7 +28,7 @@ describe("RSS pagination", () => {
     site.mockResolvedValueOnce({
       title: "博客",
       description: "阅读",
-      author: { name: "近墨者 & Co.", bio: "", expertise: "", use_site_logo: false },
+      byline: "近墨者 & Co.",
     });
     posts.mockResolvedValue({
       items: [{

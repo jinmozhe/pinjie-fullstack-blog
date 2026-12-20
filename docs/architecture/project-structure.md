@@ -30,42 +30,43 @@ apps/admin/src/features/account :: AccountSettingsPage.test.tsx, AccountSettings
 apps/admin/src/features/admins :: AdminsPage.tsx
 apps/admin/src/features/assets :: AssetsPage.tsx
 apps/admin/src/features/auth :: LoginPage.tsx, auth-context.ts, index.ts
-apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PostEditorPage.tsx, PostsPage.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, postTypes.ts, time.ts, useUnsavedChanges.ts
+apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PageEditorPage.tsx, PageImageModal.tsx, PagesPage.tsx, PostEditorPage.tsx, PostsPage.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, page-editor.css, postTypes.ts, time.ts, useUnsavedChanges.ts
 apps/admin/src/features/roles :: RolesPage.tsx
 apps/admin/src/features/security :: SecurityPage.tsx
 apps/admin/src/features/settings :: SettingsPage.test.tsx, SettingsPage.tsx
 apps/admin/src/features/system :: SystemStatusPage.test.tsx, SystemStatusPage.tsx, api.ts
 apps/admin/src/features/users :: UsersPage.tsx
 apps/admin/src/features/welcome :: WelcomePage.test.tsx, WelcomePage.tsx
-apps/admin/src/lib :: navigation.ts
+apps/admin/src/lib :: navigation.ts, web-url.ts
 apps/admin/src/lib/api :: admin.test.ts, admin.ts, blog.ts, http.test.ts, http.ts
 apps/admin/src/test :: matchers.d.ts, server.ts, setup.ts
 apps/backend :: .env.example, .importlinter, .python-version, AGENTS.md, Dockerfile, README.md, alembic.ini, pyproject.toml, uv.lock
 apps/backend/alembic :: env.py, script.py.mako
-apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, README.md
+apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, 20261220_01_pages.py, README.md
 apps/backend/app :: __init__.py, api_router.py, main.py
 apps/backend/app/api :: __init__.py, dependencies.py
 apps/backend/app/core :: __init__.py, cache_keys.py, client_identity.py, config.py, context.py, cookies.py, csrf.py, error_codes.py, exceptions.py, health.py, identifiers.py, logging.py, middleware.py, openapi.py, pagination.py, password_policy.py, payload_sanitizer.py, privacy.py, product.py, rate_limit.py, redis.py, request_metadata.py, resources.py, response.py, security.py
 apps/backend/app/db :: __init__.py, session.py, transaction.py
-apps/backend/app/db/models :: __init__.py, asset.py, base.py, blog.py, identity.py, system_setting.py
-apps/backend/app/db/repositories :: __init__.py, asset.py, blog.py, identity.py, public_blog.py, system_setting.py
+apps/backend/app/db/models :: __init__.py, asset.py, base.py, blog.py, identity.py, page.py, system_setting.py
+apps/backend/app/db/repositories :: __init__.py, asset.py, blog.py, identity.py, pages.py, public_blog.py, system_setting.py
 apps/backend/app/domains :: __init__.py
 apps/backend/app/domains/admin :: __init__.py, auth_router.py, management_router.py, permissions.py, presenters.py, schemas.py
 apps/backend/app/domains/assets :: __init__.py, router.py, schemas.py
 apps/backend/app/domains/auth :: __init__.py, router.py, schemas.py
-apps/backend/app/domains/blog :: __init__.py, public_router.py, public_schemas.py, router.py, rules.py, schemas.py, slug.py
+apps/backend/app/domains/blog :: __init__.py, page_html.py, page_schemas.py, public_router.py, public_schemas.py, router.py, rules.py, schemas.py, slug.py
 apps/backend/app/domains/settings :: __init__.py, ai_defaults.py, router.py, schemas.py
 apps/backend/app/domains/system :: __init__.py, router.py, schemas.py
 apps/backend/app/domains/users :: __init__.py, router.py, schemas.py
 apps/backend/app/services :: __init__.py, accounts.py, admin_management.py, ai_images.py, assets.py, authentication.py, blog.py, public_blog.py, security_events.py, settings_media.py, system_settings.py
 apps/backend/app/services/storage :: __init__.py, base.py, images.py, local.py
 apps/backend/scripts :: __init__.py, _database_target.py, backfill_session_device_names.py, cleanup_security_logs.py, consume_request_logs.py, create_initial_admin.py, export_openapi.py, set_test_registration.py, sync_permissions.py, verify_local_database_recovery.py
-apps/backend/tests :: __init__.py, conftest.py, test_admin_user_creation.py, test_admin_write_consistency.py, test_api.py, test_assets.py, test_authentication_service.py, test_blog_api.py, test_blog_integration.py, test_blog_rules.py, test_client_identity.py, test_config.py, test_core_coverage.py, test_database_recovery_script.py, test_identifiers.py, test_image_processing.py, test_openapi_export.py, test_openapi_localization.py, test_password_policy.py, test_payload_sanitizer.py, test_postgres_integration.py, test_public_blog_api.py, test_stage_b_coverage.py, test_stage_c_auth_api.py, test_stage_c_cookies.py, test_stage_c_integrations.py, test_stage_c_request_metadata.py, test_stage_c_security.py, test_system_overview.py, test_system_settings.py, test_system_settings_service.py, test_transaction.py, test_user_avatar.py
+apps/backend/tests :: __init__.py, conftest.py, test_admin_user_creation.py, test_admin_write_consistency.py, test_api.py, test_assets.py, test_authentication_service.py, test_blog_api.py, test_blog_integration.py, test_blog_rules.py, test_client_identity.py, test_config.py, test_core_coverage.py, test_database_recovery_script.py, test_identifiers.py, test_image_processing.py, test_openapi_export.py, test_openapi_localization.py, test_page_html.py, test_password_policy.py, test_payload_sanitizer.py, test_postgres_integration.py, test_public_blog_api.py, test_stage_b_coverage.py, test_stage_c_auth_api.py, test_stage_c_cookies.py, test_stage_c_integrations.py, test_stage_c_request_metadata.py, test_stage_c_security.py, test_system_overview.py, test_system_settings.py, test_system_settings_service.py, test_transaction.py, test_user_avatar.py
 apps/web :: .env.example, AGENTS.md, Dockerfile, README.md, components.json, eslint.config.mjs, next.config.ts, package.json, postcss.config.mjs, tailwind.config.ts, tsconfig.json, vitest.config.ts
 apps/web/public/images :: brand-logo.png
 apps/web/scripts :: prepare-standalone.mjs
+apps/web/src :: proxy.test.ts, proxy.ts
 apps/web/src/app :: error.tsx, global-error.tsx, globals.css, icon.png, layout.tsx, loading.tsx, not-found.tsx, page.tsx, providers.tsx, robots.ts
-apps/web/src/app/about :: page.tsx
+apps/web/src/app/[slug] :: page.tsx
 apps/web/src/app/account :: page.tsx
 apps/web/src/app/api/v1/[...path] :: route.test.ts, route.ts
 apps/web/src/app/api/v1/system/status :: route.ts
@@ -89,7 +90,7 @@ apps/web/src/features/auth :: AuthForm.tsx, api.ts, index.ts
 apps/web/src/features/blog :: ArticleBody.tsx, ArticleCard.tsx, ArticleList.tsx, ArticleListRow.tsx, ArticlePagination.tsx, BlogShell.tsx, CoverImage.tsx, MobileNavigation.tsx, Navigation.tsx, ReadingLink.tsx, SearchDialog.tsx, SearchForm.tsx, TableOfContents.tsx, blog.test.tsx, data.ts, index.ts, pages.tsx, sitemap.test.ts, sitemap.ts, theme.ts, urls.ts
 apps/web/src/features/site :: SiteBrand.tsx, index.ts, profile.ts
 apps/web/src/features/system :: SystemStatusCard.test.tsx, SystemStatusCard.tsx
-apps/web/src/lib :: public-origin.ts, utils.ts
+apps/web/src/lib :: public-client.ts, public-origin.ts, utils.ts
 apps/web/src/lib/api :: assets.ts, client.ts, http.test.ts, http.ts, server.test.ts, server.ts
 apps/web/src/test :: server.ts, setup.ts
 docs :: PROJECT_REQUIREMENTS.md, README.md
@@ -249,7 +250,7 @@ Next.js 有三种输出模式：
 | 应用范围 | 基础能力 | 已实现的博客源码 |
 | --- | --- | --- |
 | `apps/backend/app/domains/` | `system`、`auth`、`users`、`admin`、`assets`、`settings` | `blog` 领域提供文章与分类标签、资产引用保护、搜索、公开读取和 AI 封面生成 |
-| `apps/web/src/features/` | 站点设置、导航与阅读组件 | 公开文章列表、详情、分类标签筛选、搜索、关于页、RSS 和 SEO |
+| `apps/web/src/features/` | 站点设置、导航与阅读组件 | 公开文章列表、详情、分类标签筛选、搜索、独立单页面、RSS 和 SEO |
 | `apps/admin/src/features/` | 管理身份、账户、权限、资产、站点设置、系统和安全日志 | 写作编辑器、文章列表与回收站、分类标签管理、AI 接口与封面 |
 
 源码状态与迁移、验收、发布状态分别核对。后续范围以博客产品需求和首版全栈计划为准，读者注册固定关闭。

@@ -6,6 +6,7 @@ from app.api.dependencies import PublicBlogServiceDependency
 from app.core.context import current_request_id
 from app.core.response import ResponseModel, success_response
 
+from .page_schemas import PageDirectory, PageLocation, PublicPage
 from .public_schemas import (
     PublicHomePage,
     PublicHomeQuery,
@@ -34,6 +35,25 @@ router = APIRouter(
     },
 )
 PublicSlug = Annotated[str, Path(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+
+
+@router.get("/pages", response_model=ResponseModel[PageDirectory], summary="公开单页面站点地图分片")
+async def page_directory(
+    service: PublicBlogServiceDependency, page: Annotated[int, Query(ge=1, le=1000000)] = 1
+) -> ResponseModel[PageDirectory]:
+    return success_response(data=await service.page_directory(page), request_id=current_request_id())
+
+
+@router.get(
+    "/page-location", response_model=ResponseModel[PageLocation], summary="解析公开历史网址，省略标识时定位关于页"
+)
+async def page_location(service: PublicBlogServiceDependency, slug: Slug | None = None) -> ResponseModel[PageLocation]:
+    return success_response(data=await service.page_location(slug), request_id=current_request_id())
+
+
+@router.get("/pages/{slug}", response_model=ResponseModel[PublicPage], summary="读取公开单页面")
+async def public_page(service: PublicBlogServiceDependency, slug: PublicSlug) -> ResponseModel[PublicPage]:
+    return success_response(data=await service.public_page(slug), request_id=current_request_id())
 
 
 @router.get("/home", response_model=ResponseModel[PublicHomePage], summary="读取首页置顶大图、推荐文章与普通最新文章")
