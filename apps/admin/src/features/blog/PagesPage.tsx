@@ -62,6 +62,7 @@ export default function PagesPage() {
     ? <Button type="link" disabled={busy} icon={<UndoOutlined />} onClick={() => void run(() => lifecycle.mutateAsync({ restore: true, input: batch(rows) }))}>{bulk ? "批量恢复" : "恢复"}</Button>
     : <Button type="link" danger disabled={busy} icon={<DeleteOutlined />} onClick={() => setConfirmation(batch(rows))}>{bulk ? "批量删除" : "删除"}</Button>;
   const open = (row: PageSummary) => history.push(`/blog/pages/${row.id}/edit`);
+  const hasRows = Boolean(query.data?.items.length);
   if (!read) return <Alert type="warning" title="没有查看单页面的权限" />;
   return <PageFrame title="单页面" description="独立管理页面内容和访问地址。新建页面不会自动加入顶部导航。">
     <Tabs activeKey={filters.deleted ? "trash" : "active"} onChange={(key) => update({ deleted: key === "trash" })}
@@ -76,7 +77,7 @@ export default function PagesPage() {
     </Space>
     <QueryState loading={query.isLoading} error={query.isError ? errorMessage(query.error) : undefined} onRetry={() => void query.refetch()} />
     {query.data && <ProTable<PageSummary>
-      rowKey="id" search={false} cardProps={false} className="responsive-data-table" scroll={{ x: 980 }}
+      rowKey="id" search={false} cardProps={false} className="responsive-data-table" tableLayout="auto"
       headerTitle={filters.deleted ? "回收站单页面列表" : "单页面列表"}
       dataSource={query.data.items} loading={query.isFetching}
       options={{ reload: () => { setSelected([]); void query.refetch(); }, density: true, setting: true, fullScreen: true }}
@@ -86,19 +87,54 @@ export default function PagesPage() {
       toolBarRender={() => [!filters.deleted && canAccess(admin, "pages:create") &&
         <Button key="new" type="primary" icon={<PlusOutlined />} onClick={() => history.push("/blog/pages/new")}>新建单页面</Button>]}
       columns={[
-        { title: "页面标题", dataIndex: "title", ellipsis: true, render: (_, row) => edit
-          ? <Typography.Link onClick={() => open(row)}>{row.title}</Typography.Link> : row.title },
-        { title: "页面 URL", width: "21%", render: (_, row) => <Typography.Text style={{ maxWidth: 200 }} ellipsis={{ tooltip: pageUrl(row.slug) }} copyable={{ text: pageUrl(row.slug) }}>/{row.slug}</Typography.Text> },
-        { title: "状态", width: "1%", render: (_, row) => edit
-          ? <Switch aria-label={`切换公开状态 ${row.title}`} checked={row.status === "public"} checkedChildren="公开" unCheckedChildren="隐藏" disabled={busy} loading={status.isPending && status.variables?.id === row.id} onChange={() => void run(() => status.mutateAsync(row))} />
-          : <Tag>{filters.deleted ? "已回收" : row.status === "public" ? "公开" : "隐藏"}</Tag> },
-        { title: "创建时间", width: "1%", render: (_, row) => formatBlogTime(row.created_at) },
-        { title: "更新时间", width: "1%", render: (_, row) => formatBlogTime(row.updated_at) },
-        { title: "操作", width: "1%", render: (_, row) => <Space className="table-actions" wrap={false}>
-          {edit && <Button type="link" icon={<EditOutlined />} onClick={() => open(row)}>编辑</Button>}
-          {!filters.deleted && row.status === "public" && <Button type="link" icon={<ExportOutlined />} href={pageUrl(row.slug)} target="_blank" rel="noopener noreferrer">访问</Button>}
-          {change && action([row])}
-        </Space> },
+        {
+          title: "页面标题",
+          dataIndex: "title",
+          ellipsis: true,
+          onCell: () => ({ style: { minWidth: 120, maxWidth: 0 } }),
+          render: (_, row) => edit
+            ? <Typography.Link style={{ display: "block", maxWidth: "100%" }} ellipsis title={row.title} onClick={() => open(row)}>{row.title}</Typography.Link>
+            : <Typography.Text style={{ display: "block", maxWidth: "100%" }} ellipsis={{ tooltip: row.title }}>{row.title}</Typography.Text>,
+        },
+        {
+          title: "页面 URL",
+          width: hasRows ? 168 : undefined,
+          onCell: () => (hasRows ? { style: { width: 168, maxWidth: 168 } } : {}),
+          render: (_, row) => (
+            <Typography.Text style={{ maxWidth: 136 }} ellipsis={{ tooltip: pageUrl(row.slug) }} copyable={{ text: pageUrl(row.slug) }}>
+              /{row.slug}
+            </Typography.Text>
+          ),
+        },
+        {
+          title: "状态",
+          width: hasRows ? 88 : undefined,
+          onCell: () => (hasRows ? { style: { width: 88 } } : {}),
+          render: (_, row) => edit
+            ? <Switch aria-label={`切换公开状态 ${row.title}`} checked={row.status === "public"} checkedChildren="公开" unCheckedChildren="隐藏" disabled={busy} loading={status.isPending && status.variables?.id === row.id} onChange={() => void run(() => status.mutateAsync(row))} />
+            : <Tag>{filters.deleted ? "已回收" : row.status === "public" ? "公开" : "隐藏"}</Tag>,
+        },
+        {
+          title: "创建时间",
+          width: hasRows ? 164 : undefined,
+          onCell: () => (hasRows ? { style: { width: 164 } } : {}),
+          render: (_, row) => formatBlogTime(row.created_at),
+        },
+        {
+          title: "更新时间",
+          width: hasRows ? 164 : undefined,
+          onCell: () => (hasRows ? { style: { width: 164 } } : {}),
+          render: (_, row) => formatBlogTime(row.updated_at),
+        },
+        {
+          title: "操作",
+          width: "1%",
+          render: (_, row) => <Space className="table-actions" size={4} wrap={false}>
+            {edit && <Button type="link" icon={<EditOutlined />} onClick={() => open(row)}>编辑</Button>}
+            {!filters.deleted && row.status === "public" && <Button type="link" icon={<ExportOutlined />} href={pageUrl(row.slug)} target="_blank" rel="noopener noreferrer">访问</Button>}
+            {change && action([row])}
+          </Space>,
+        },
       ]}
     />}
     <StandardConfirmModal open={Boolean(confirmation)} title="将单页面移入回收站" loading={lifecycle.isPending}
