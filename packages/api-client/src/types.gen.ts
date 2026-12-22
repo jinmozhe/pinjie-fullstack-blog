@@ -813,42 +813,6 @@ export type AdminUserRead = {
 };
 
 /**
- * ArticleSearch
- */
-export type ArticleSearch = {
-    /**
-     * Title
-     */
-    title?: string;
-    /**
-     * Description
-     *
-     * 资源说明文本
-     */
-    description?: string;
-    /**
-     * Index Mode
-     */
-    index_mode?: 'auto' | 'index' | 'noindex';
-    /**
-     * Share Image
-     */
-    share_image?: string;
-    /**
-     * Takeaway
-     */
-    takeaway?: string;
-    /**
-     * References
-     */
-    references?: Array<Citation>;
-    /**
-     * Cover Alt
-     */
-    cover_alt?: string;
-};
-
-/**
  * AssetBulkDeleteIn
  */
 export type AssetBulkDeleteIn = {
@@ -1182,22 +1146,6 @@ export type BodyUploadAssetApiV1AssetsUploadPost = {
  * 近墨者 6 套预设分类配色主题标识。
  */
 export type CategoryColorTheme = 'ink_blue' | 'terracotta' | 'jade_teal' | 'amber_ochre' | 'moss_olive' | 'rose_clay';
-
-/**
- * Citation
- */
-export type Citation = {
-    /**
-     * Label
-     */
-    label: string;
-    /**
-     * Url
-     *
-     * 文件的公开访问 URL 或站内路径
-     */
-    url: string;
-};
 
 /**
  * ConfirmationAction
@@ -2365,7 +2313,6 @@ export type PostBatch = {
  * PostCreate
  */
 export type PostCreate = {
-    seo?: ArticleSearch;
     /**
      * Title
      */
@@ -2459,7 +2406,6 @@ export type PostRead = {
      * Markdown
      */
     markdown: string;
-    seo?: ArticleSearch;
     /**
      * Content Updated At
      */
@@ -2593,7 +2539,6 @@ export type PostTypeUpdate = {
  * PostUpdate
  */
 export type PostUpdate = {
-    seo?: ArticleSearch;
     /**
      * Title
      */
@@ -2696,10 +2641,6 @@ export type PublicPostNeighbor = {
  */
 export type PublicPostRead = {
     /**
-     * Indexable
-     */
-    indexable?: boolean;
-    /**
      * Title
      */
     title: string;
@@ -2735,11 +2676,6 @@ export type PublicPostRead = {
      * 最近更新时间
      */
     updated_at: string;
-    seo?: ArticleSearch;
-    /**
-     * Series
-     */
-    series?: Array<SeriesNavigation>;
     /**
      * Html
      *
@@ -2772,10 +2708,6 @@ export type PublicPostRead = {
  * PublicPostSummary
  */
 export type PublicPostSummary = {
-    /**
-     * Indexable
-     */
-    indexable?: boolean;
     /**
      * Title
      */
@@ -2880,43 +2812,6 @@ export type PublicTaxonomyCount = {
      * Post Count
      */
     post_count: number;
-    seo?: PublicTopic;
-};
-
-/**
- * PublicTopic
- */
-export type PublicTopic = {
-    /**
-     * Title
-     */
-    title?: string;
-    /**
-     * Description
-     *
-     * 资源说明文本
-     */
-    description?: string;
-    /**
-     * Index Mode
-     */
-    index_mode?: 'auto' | 'index' | 'noindex';
-    /**
-     * Share Image
-     */
-    share_image?: string;
-    /**
-     * Introduction
-     */
-    introduction?: string;
-    /**
-     * Series
-     */
-    series?: boolean;
-    /**
-     * Selections
-     */
-    selections?: Array<PublicPostNeighbor>;
 };
 
 /**
@@ -4840,26 +4735,6 @@ export type SecurityConfigurationRead = {
 };
 
 /**
- * SeriesNavigation
- */
-export type SeriesNavigation = {
-    /**
-     * Name
-     *
-     * 资源名称
-     */
-    name: string;
-    /**
-     * Slug
-     */
-    slug: string;
-    /**
-     * Chapters
-     */
-    chapters: Array<PublicPostNeighbor>;
-};
-
-/**
  * SessionRead
  */
 export type SessionRead = {
@@ -5289,7 +5164,6 @@ export type TagFeaturedUpdate = {
  * TaxonomyCreate
  */
 export type TaxonomyCreate = {
-    seo?: TopicSearch;
     /**
      * Name
      *
@@ -5361,7 +5235,6 @@ export type TaxonomyKind = 'categories' | 'tags';
  * TaxonomyRead
  */
 export type TaxonomyRead = {
-    seo?: TopicSearch;
     /**
      * Name
      *
@@ -5460,7 +5333,6 @@ export type TaxonomyTargets = {
  * TaxonomyUpdate
  */
 export type TaxonomyUpdate = {
-    seo?: TopicSearch;
     /**
      * Name
      *
@@ -5491,42 +5363,6 @@ export type TaxonomyUpdate = {
      * Revision
      */
     revision: number;
-};
-
-/**
- * TopicSearch
- */
-export type TopicSearch = {
-    /**
-     * Title
-     */
-    title?: string;
-    /**
-     * Description
-     *
-     * 资源说明文本
-     */
-    description?: string;
-    /**
-     * Index Mode
-     */
-    index_mode?: 'auto' | 'index' | 'noindex';
-    /**
-     * Share Image
-     */
-    share_image?: string;
-    /**
-     * Introduction
-     */
-    introduction?: string;
-    /**
-     * Series
-     */
-    series?: boolean;
-    /**
-     * Selections
-     */
-    selections?: Array<string>;
 };
 
 /**
@@ -9900,12 +9736,7 @@ export type TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetData = {
          */
         slug: string;
     };
-    query?: {
-        /**
-         * Series
-         */
-        series?: boolean;
-    };
+    query?: never;
     url: '/api/v1/blog/taxonomy-location/{kind}/{slug}';
 };
 

@@ -14,7 +14,6 @@ import { blogApi } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
 import { CoverGeneratorModal } from "./CoverGeneratorModal";
-import { ArticleFields } from "./SearchFields";
 import { POST_TYPE_OPTIONS, resolvePostType } from "./postTypes";
 import { TaxonomySelect } from "./TaxonomySelect";
 import { formatBlogTime } from "./time";
@@ -53,7 +52,7 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
   const uploadLock = useRef(false);
   const slugLock = useRef(false);
   const textarea = useRef<ComponentRef<typeof Input.TextArea>>(null);
-  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id, post_type: resolvePostType(initial.post_type), seo: initial.seo } : EMPTY_POST;
+  const values = initial ? { title: initial.title, slug: initial.slug, summary: initial.summary, markdown: initial.markdown, category_id: initial.category?.id ?? null, tag_ids: initial.tags.map((tag) => tag.id), cover_asset_id: initial.cover_asset_id, post_type: resolvePostType(initial.post_type) } : EMPTY_POST;
   const title = Form.useWatch("title", form) ?? values.title;
   const markdown = Form.useWatch("markdown", form) ?? values.markdown;
   const save = useMutation({
@@ -151,9 +150,6 @@ function PostEditor({ initial: loaded }: { initial?: PostRead }) {
           <Form.Item name="summary" label="摘要" extra="留空时，保存后自动从正文提取最多 200 字。填写后始终使用手写摘要。">
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
-          <ArticleFields onUpload={(value) => { uploadLock.current = value; setUploading(value); }} onChange={() => setDirty(true)}
-            preview={preview?.source === markdown && preview?.title === title ? render.data : undefined}
-            cover={coverUrl} check={() => void refreshPreview()} checking={render.isPending} />
           {initial?.content_updated_at && <Typography.Paragraph type="secondary">内容最后修改于 {formatBlogTime(initial.content_updated_at)}</Typography.Paragraph>}
           <Tabs activeKey={tab} onChange={(value) => { setTab(value); if (value === "preview") void refreshPreview(); }} items={[
             { key: "write", label: "Markdown 编辑", forceRender: true, children: <>

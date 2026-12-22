@@ -8,7 +8,6 @@ from app.core.identifiers import new_uuid7
 from app.core.payload_sanitizer import is_sensitive_route
 from app.domains.blog.rules import publication_range, render_markdown, require_revision
 from app.domains.blog.schemas import (
-    ArticleSearch,
     CategoryColorTheme,
     PostBatch,
     PostCreate,
@@ -26,12 +25,7 @@ from app.domains.blog.schemas import (
 from app.domains.blog.slug import build_slug_candidates, pick_unique_slug, slug_lookup_prefix
 
 
-def test_public_search_settings_and_image_dimensions() -> None:
-    for url in ("javascript:alert(1)", "https://user:secret@example.org"):
-        with pytest.raises(ValidationError):
-            ArticleSearch.model_validate({"references": [{"label": "文档", "url": url}]})
-    with pytest.raises(ValidationError):
-        ArticleSearch(share_image="https://example.org/image.webp")
+def test_markdown_image_dimensions_and_captions() -> None:
     path = "/static/uploads/article/example.webp"
     result = render_markdown(f"![说明]({path}) [章节](/posts/chapter#part)", upload_base_url="/static/uploads")
     assert result.post_links == {"chapter"}

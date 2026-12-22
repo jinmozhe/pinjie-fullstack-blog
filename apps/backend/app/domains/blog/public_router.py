@@ -59,14 +59,12 @@ async def public_page(service: PublicBlogServiceDependency, slug: PublicSlug) ->
 @router.get(
     "/taxonomy-location/{kind}/{slug}",
     response_model=ResponseModel[PageLocation],
-    summary="解析分类、标签与专题的历史地址",
+    summary="解析分类与标签的历史地址",
 )
 async def taxonomy_location(
-    kind: TaxonomyKind, slug: PublicSlug, service: PublicBlogServiceDependency, series: bool = False
+    kind: TaxonomyKind, slug: PublicSlug, service: PublicBlogServiceDependency
 ) -> ResponseModel[PageLocation]:
-    return success_response(
-        data=await service.taxonomy_location(kind.value, slug, series), request_id=current_request_id()
-    )
+    return success_response(data=await service.taxonomy_location(kind.value, slug), request_id=current_request_id())
 
 
 @router.get("/home", response_model=ResponseModel[PublicHomePage], summary="读取首页置顶大图、推荐文章与普通最新文章")

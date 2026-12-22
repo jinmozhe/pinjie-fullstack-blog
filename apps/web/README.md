@@ -26,7 +26,7 @@ pnpm --filter @pinjie/web dev   # http://127.0.0.1:3000
 
 ## 当前范围
 
-已实现首页 `/`、文章 `/posts/{slug}`、全部文章归档 `/archives`、分类 `/categories/{slug}`、标签总览 `/tags`、标签归档 `/tags/{slug}`、专题 `/series/{slug}`、独立单页面 `/{slug}`（初始 `/about`）、标题摘要搜索 `/search?q=...` 与 RSS `/rss.xml`，分页保存在 URL。文章与单页面仅公开 public 且未删除的记录。单页面、分类、标签和专题历史地址通过 `src/proxy.ts` 跳转至当前公开地址。`/login`、`/register` 和 `/account` 返回 404，后台管理员登录不受影响。
+已实现首页 `/`、文章 `/posts/{slug}`、全部文章归档 `/archives`、分类 `/categories/{slug}`、标签总览 `/tags`、标签归档 `/tags/{slug}`、独立单页面 `/{slug}`（初始 `/about`）、标题摘要搜索 `/search?q=...` 与 RSS `/rss.xml`，分页保存在 URL。文章与单页面仅公开 public 且未删除的记录。单页面、分类和标签历史地址通过 `src/proxy.ts` 跳转至当前公开地址。`/login`、`/register` 和 `/account` 返回 404，后台管理员登录不受影响。
 
 本地默认关闭搜索收录和性能采集。正式站启用 `WEB_INDEXING`、配置可选的 `WEB_VITALS` 和执行手动通知前，按[搜索与引用上线检查](../../docs/operations/release-and-rollback.md#搜索与引用上线检查)核对环境。
 

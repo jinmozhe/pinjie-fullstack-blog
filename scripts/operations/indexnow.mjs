@@ -13,10 +13,10 @@ async function main() {
   }
   const paths = [...new Set(positionals)];
   if (!paths.length || paths.length > 10000) throw new Error("每次提供 1 至 10000 个变更路径");
-  const allowed = /^\/(?:(?:posts|categories|tags|series)\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  const allowed = /^\/(?:(?:posts|categories|tags)\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
   for (const path of paths) {
     if (path === "/") continue;
-    if (!allowed.test(path) || /^\/(search|login|register|account|admin|api|static|posts|categories|series|metrics)$/.test(path)) {
+    if (!allowed.test(path) || /^\/(search|login|register|account|admin|api|static|posts|categories|metrics)$/.test(path)) {
       throw new Error("只支持公开规范路径和需移除的原公开路径，禁止参数、搜索及管理路径");
     }
   }

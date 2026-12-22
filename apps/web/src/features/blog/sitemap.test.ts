@@ -53,21 +53,27 @@ describe("公开站点地图", () => {
     }
   });
 
-  it("uses root-level shards, omits excluded URLs and includes visible series", async () => {
-    vi.stubEnv("WEB_PUBLIC_ORIGIN","https://blog.example");
-    posts.mockResolvedValue({items:[{slug:"skip",indexable:false}],total_pages:1});
-    pages.mockResolvedValue({items:[],total_pages:0});
-    taxonomy.mockResolvedValue({items:[
-      {slug:"empty",post_count:0}, {slug:"private-index",post_count:1,seo:{index_mode:"noindex"}},
-      {slug:"course",post_count:2,seo:{series:true}},
-    ],total_pages:1});
+  it("uses root-level shards and omits empty taxonomy URLs", async () => {
+    vi.stubEnv("WEB_PUBLIC_ORIGIN", "https://blog.example");
+    posts.mockResolvedValue({
+      items: [{ slug: "entry", updated_at: "2026-12-20T00:00:00Z" }],
+      total_pages: 1,
+    });
+    pages.mockResolvedValue({ items: [], total_pages: 0 });
+    taxonomy.mockResolvedValue({
+      items: [
+        { slug: "empty", post_count: 0 },
+        { slug: "course", post_count: 2 },
+      ],
+      total_pages: 1,
+    });
     expect(await (await sitemapIndexResponse()).text()).toContain("https://blog.example/sitemap-posts-1.xml");
-    const articles = await (await sitemapPageResponse("posts","1")).text();
-    expect(articles).not.toContain("/posts/skip");
+    const articles = await (await sitemapPageResponse("posts", "1")).text();
+    expect(articles).toContain("/posts/entry");
     expect(articles).toContain("/archives");
-    const tags = await (await sitemapPageResponse("tags","1")).text();
-    expect(tags).toContain("/series/course");
-    expect(tags).not.toMatch(/empty|private-index/);
+    const tags = await (await sitemapPageResponse("tags", "1")).text();
+    expect(tags).toContain("/tags/course");
+    expect(tags).not.toContain("/tags/empty");
   });
 
   it("does not publish a misleading article sitemap when a timestamp is missing", async () => {

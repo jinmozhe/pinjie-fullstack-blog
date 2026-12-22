@@ -1293,7 +1293,7 @@ export const publicPageApiV1BlogPagesSlugGet = <ThrowOnError extends boolean = f
 });
 
 /**
- * 解析分类、标签与专题的历史地址
+ * 解析分类与标签的历史地址
  */
 export const taxonomyLocationApiV1BlogTaxonomyLocationKindSlugGet = <ThrowOnError extends boolean = false>(options: Options<TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetData, ThrowOnError>): RequestResult<TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetResponses, TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetErrors, ThrowOnError> => (options.client ?? client).get<TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetResponses, TaxonomyLocationApiV1BlogTaxonomyLocationKindSlugGetErrors, ThrowOnError>({
     responseType: 'json',
