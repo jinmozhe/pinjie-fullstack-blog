@@ -4,18 +4,12 @@ from pydantic import Field, field_validator
 
 from app.core.pagination import PageResult
 
-from .schemas import ArticleSearch, BlogInput, CategoryColorTheme, PostType, SearchSettings, Slug
+from .schemas import BlogInput, CategoryColorTheme, PostType, Slug
 
 
 class PublicPostNeighbor(BlogInput):
     title: str
     slug: str
-
-
-class PublicTopic(SearchSettings):
-    introduction: str = ""
-    series: bool = False
-    selections: list[PublicPostNeighbor] = Field(default_factory=list)
 
 
 class PublicTaxonomy(BlogInput):
@@ -28,11 +22,9 @@ class PublicTaxonomy(BlogInput):
 
 class PublicTaxonomyCount(PublicTaxonomy):
     post_count: int = Field(ge=0)
-    seo: PublicTopic = Field(default_factory=PublicTopic)
 
 
 class PublicPostSummary(BlogInput):
-    indexable: bool = True
     title: str
     slug: str
     summary: str
@@ -45,15 +37,7 @@ class PublicPostSummary(BlogInput):
     updated_at: datetime
 
 
-class SeriesNavigation(BlogInput):
-    name: str
-    slug: str
-    chapters: list[PublicPostNeighbor]
-
-
 class PublicPostRead(PublicPostSummary):
-    seo: ArticleSearch = Field(default_factory=ArticleSearch)
-    series: list[SeriesNavigation] = Field(default_factory=list)
     html: str = Field(description="与后台预览共用安全规则生成的正文 HTML")
     prev_post: PublicPostNeighbor | None = Field(
         default=None,

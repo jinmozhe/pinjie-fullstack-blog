@@ -13,7 +13,6 @@ import { blogApi, type TaxonomyKind } from "@/lib/api/blog";
 import { errorMessage } from "@/lib/api/http";
 
 import { CategoryThemePicker, CategoryThemePill, DEFAULT_CATEGORY_COLOR_THEME } from "./categoryThemes";
-import { TopicFields } from "./SearchFields";
 import "./blog.css";
 
 const SORT_ORDER_MIN = -9999;
@@ -85,7 +84,6 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
   const [editing, setEditing] = useState<TaxonomyRead | "new" | null>(null);
   const [impact, setImpact] = useState<TaxonomyImpact | null>(null);
   const [form] = Form.useForm<TaxonomyCreate>();
-  const [imageBusy, setImageBusy] = useState(false);
   const submitting = useRef(false);
   const slugLock = useRef(false);
   const inlineLock = useRef(false);
@@ -103,9 +101,6 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
       const payload: TaxonomyCreate = isCategory
         ? { name: values.name, slug: values.slug, color_theme: values.color_theme ?? null, sort_order: sortOrder }
         : { name: values.name, slug: values.slug, sort_order: sortOrder, is_featured: Boolean(values.is_featured) };
-      if (values.seo && Object.values(values.seo).some((value) => value !== undefined)) {
-        payload.seo = { ...values.seo, selections: values.seo.selections?.map(item => item.trim()).filter(Boolean) };
-      }
       if (editing === "new") return blogApi.createTaxonomy(kind, payload);
       if (!editing) throw new Error("编辑目标不存在");
       return blogApi.updateTaxonomy(kind, editing.id, { ...payload, revision: editing.revision });
@@ -130,10 +125,10 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
   const suggestSlug = useMutation({
     mutationFn: (input: { name: string; exclude_id?: string | null }) => blogApi.suggestTaxonomySlug(kind, input),
   });
-  const modalBusy = save.isPending || suggestSlug.isPending || imageBusy;
+  const modalBusy = save.isPending || suggestSlug.isPending;
   const busy = modalBusy || preview.isPending || remove.isPending || updateSort.isPending || toggleFeatured.isPending || Boolean(impact) || Boolean(editing);
   const submit = async () => {
-    if (submitting.current || slugLock.current || imageBusy) return;
+    if (submitting.current || slugLock.current) return;
     submitting.current = true;
     try { await save.mutateAsync(await form.validateFields()); }
     catch (error) { if (error instanceof Error) message.error(errorMessage(error)); }
@@ -240,7 +235,6 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
           suggestSlug.reset();
           setEditing(row);
           form.resetFields();
-          form.setFieldsValue({ seo: row.seo });
           form.setFieldsValue(isCategory
             ? { name: row.name, slug: row.slug, color_theme: row.color_theme ?? undefined, sort_order: row.sort_order ?? 0 }
             : { name: row.name, slug: row.slug, sort_order: row.sort_order ?? 0, is_featured: Boolean(row.is_featured) });
@@ -335,7 +329,6 @@ export function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
             <Switch checkedChildren="推荐" unCheckedChildren="普通" />
           </Form.Item>
         )}
-        <TopicFields category={isCategory} creating={editing === "new"} onUpload={setImageBusy} />
       </Form>
     </Modal>
     <StandardConfirmModal open={Boolean(impact)} title={`删除${label}`} loading={remove.isPending} onCancel={() => setImpact(null)}

@@ -16,7 +16,6 @@ from sqlalchemy import (
     false,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -50,22 +49,11 @@ class TaxonomyAddress(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(comment="原始对象编号，删除后不释放地址")
 
 
-class SearchFields:
-    seo: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, server_default="{}", comment="搜索与分享设置")
-
-
-class TopicFields(SearchFields):
-    share_asset_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("assets.id", ondelete="RESTRICT"), comment="主题分享图片引用"
-    )
-
-
-class Category(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
+class Category(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "categories"
     __table_args__ = (
         UniqueConstraint("name", name="uq_categories_name"),
         UniqueConstraint("slug", name="uq_categories_slug"),
-        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_categories_seo"),
         CheckConstraint("revision > 0", name="ck_categories_revision"),
         CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_categories_sort_order"),
         CheckConstraint(
@@ -92,12 +80,11 @@ class Category(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
-class Tag(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
+class Tag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "tags"
     __table_args__ = (
         UniqueConstraint("name", name="uq_tags_name"),
         UniqueConstraint("slug", name="uq_tags_slug"),
-        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_tags_seo"),
         CheckConstraint("revision > 0", name="ck_tags_revision"),
         CheckConstraint("sort_order >= -9999 AND sort_order <= 9999", name="ck_tags_sort_order"),
         Index("ix_tags_sort_order", "sort_order", "name", "id"),
@@ -121,11 +108,10 @@ class Tag(TopicFields, UUIDPrimaryKeyMixin, TimestampMixin, Base):
     revision: Mapped[int] = mapped_column(Integer, default=1, comment="并发修改校验号")
 
 
-class Post(SearchFields, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+class Post(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "posts"
     __table_args__ = (
         UniqueConstraint("slug", name="uq_posts_slug"),
-        CheckConstraint("jsonb_typeof(seo) = 'object'", name="ck_posts_seo"),
         CheckConstraint("status IN ('public', 'hidden')", name="ck_posts_status"),
         CheckConstraint("post_type IN ('normal', 'pinned', 'recommended')", name="ck_posts_post_type"),
         CheckConstraint("revision > 0", name="ck_posts_revision"),

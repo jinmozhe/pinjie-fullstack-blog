@@ -15,14 +15,14 @@ export async function proxy(request: NextRequest) {
   if (oldShard) {
     return NextResponse.redirect(new URL(`/sitemap-${oldShard[1]}-${oldShard[2]}.xml`, publicOrigin()), 301);
   }
-  const [, kind, value] = /^\/(tags|categories|series)\/([^/]+)$/.exec(path) ?? [];
+  const [, kind, value] = /^\/(tags|categories)\/([^/]+)$/.exec(path) ?? [];
   const slug = value ?? path.slice(1);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 120 ||
-      (!kind && ["posts","categories","tags","archives","series","search","api","static","login","register","account","sitemaps"].includes(slug))) {
+      (!kind && ["posts","categories","tags","archives","search","api","static","login","register","account","sitemaps"].includes(slug))) {
     return NextResponse.next();
   }
   try {
-    const current = kind === "categories" || kind === "tags" || kind === "series"
+    const current = kind === "categories" || kind === "tags"
       ? await taxonomyLocation(kind, slug)
       : await pageLocation(slug);
     if (current && current !== slug) {
@@ -38,4 +38,4 @@ export async function proxy(request: NextRequest) {
   }
 }
 
-export const config = { matcher: ["/:slug", "/sitemaps/:kind/:page", "/tags/:slug", "/categories/:slug", "/series/:slug"] };
+export const config = { matcher: ["/:slug", "/sitemaps/:kind/:page", "/tags/:slug", "/categories/:slug"] };

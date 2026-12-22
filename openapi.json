@@ -7641,7 +7641,7 @@
         "tags": [
           "公开博客"
         ],
-        "summary": "解析分类、标签与专题的历史地址",
+        "summary": "解析分类与标签的历史地址",
         "operationId": "taxonomy_location_api_v1_blog_taxonomy_location__kind___slug__get",
         "parameters": [
           {
@@ -7662,16 +7662,6 @@
               "maxLength": 120,
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "title": "Slug"
-            }
-          },
-          {
-            "name": "series",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Series"
             }
           }
         ],
@@ -9461,63 +9451,6 @@
         ],
         "title": "AdminUserRead"
       },
-      "ArticleSearch": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Title",
-            "default": ""
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "default": "",
-            "description": "资源说明文本"
-          },
-          "index_mode": {
-            "type": "string",
-            "enum": [
-              "auto",
-              "index",
-              "noindex"
-            ],
-            "title": "Index Mode",
-            "default": "auto"
-          },
-          "share_image": {
-            "type": "string",
-            "maxLength": 500,
-            "pattern": "^(?:/static/uploads/article/[a-zA-Z0-9._/-]+)?$",
-            "title": "Share Image",
-            "default": ""
-          },
-          "takeaway": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Takeaway",
-            "default": ""
-          },
-          "references": {
-            "items": {
-              "$ref": "#/components/schemas/Citation"
-            },
-            "type": "array",
-            "maxItems": 30,
-            "title": "References"
-          },
-          "cover_alt": {
-            "type": "string",
-            "maxLength": 300,
-            "title": "Cover Alt",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "ArticleSearch"
-      },
       "AssetBulkDeleteIn": {
         "properties": {
           "asset_ids": {
@@ -9977,32 +9910,6 @@
         ],
         "title": "CategoryColorTheme",
         "description": "近墨者 6 套预设分类配色主题标识。"
-      },
-      "Citation": {
-        "properties": {
-          "label": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Label"
-          },
-          "url": {
-            "type": "string",
-            "maxLength": 2083,
-            "minLength": 1,
-            "format": "uri",
-            "title": "Url",
-            "description": "文件的公开访问 URL 或站内路径"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "label",
-          "url"
-        ],
-        "title": "Citation"
       },
       "ConfirmationAction": {
         "type": "string",
@@ -11673,9 +11580,6 @@
       },
       "PostCreate": {
         "properties": {
-          "seo": {
-            "$ref": "#/components/schemas/ArticleSearch"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -11846,9 +11750,6 @@
           "markdown": {
             "type": "string",
             "title": "Markdown"
-          },
-          "seo": {
-            "$ref": "#/components/schemas/ArticleSearch"
           },
           "content_updated_at": {
             "anyOf": [
@@ -12095,9 +11996,6 @@
       },
       "PostUpdate": {
         "properties": {
-          "seo": {
-            "$ref": "#/components/schemas/ArticleSearch"
-          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -12270,11 +12168,6 @@
       },
       "PublicPostRead": {
         "properties": {
-          "indexable": {
-            "type": "boolean",
-            "title": "Indexable",
-            "default": true
-          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -12341,16 +12234,6 @@
             "title": "Updated At",
             "description": "最近更新时间"
           },
-          "seo": {
-            "$ref": "#/components/schemas/ArticleSearch"
-          },
-          "series": {
-            "items": {
-              "$ref": "#/components/schemas/SeriesNavigation"
-            },
-            "type": "array",
-            "title": "Series"
-          },
           "html": {
             "type": "string",
             "title": "Html",
@@ -12412,11 +12295,6 @@
       },
       "PublicPostSummary": {
         "properties": {
-          "indexable": {
-            "type": "boolean",
-            "title": "Indexable",
-            "default": true
-          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -12591,9 +12469,6 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Post Count"
-          },
-          "seo": {
-            "$ref": "#/components/schemas/PublicTopic"
           }
         },
         "additionalProperties": false,
@@ -12604,60 +12479,6 @@
           "post_count"
         ],
         "title": "PublicTaxonomyCount"
-      },
-      "PublicTopic": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Title",
-            "default": ""
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "default": "",
-            "description": "资源说明文本"
-          },
-          "index_mode": {
-            "type": "string",
-            "enum": [
-              "auto",
-              "index",
-              "noindex"
-            ],
-            "title": "Index Mode",
-            "default": "auto"
-          },
-          "share_image": {
-            "type": "string",
-            "maxLength": 500,
-            "pattern": "^(?:/static/uploads/article/[a-zA-Z0-9._/-]+)?$",
-            "title": "Share Image",
-            "default": ""
-          },
-          "introduction": {
-            "type": "string",
-            "title": "Introduction",
-            "default": ""
-          },
-          "series": {
-            "type": "boolean",
-            "title": "Series",
-            "default": false
-          },
-          "selections": {
-            "items": {
-              "$ref": "#/components/schemas/PublicPostNeighbor"
-            },
-            "type": "array",
-            "title": "Selections"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "PublicTopic"
       },
       "ReadinessStatus": {
         "properties": {
@@ -14948,34 +14769,6 @@
         ],
         "title": "SecurityConfigurationRead"
       },
-      "SeriesNavigation": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "description": "资源名称"
-          },
-          "slug": {
-            "type": "string",
-            "title": "Slug"
-          },
-          "chapters": {
-            "items": {
-              "$ref": "#/components/schemas/PublicPostNeighbor"
-            },
-            "type": "array",
-            "title": "Chapters"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "name",
-          "slug",
-          "chapters"
-        ],
-        "title": "SeriesNavigation"
-      },
       "SessionRead": {
         "properties": {
           "id": {
@@ -15612,9 +15405,6 @@
       },
       "TaxonomyCreate": {
         "properties": {
-          "seo": {
-            "$ref": "#/components/schemas/TopicSearch"
-          },
           "name": {
             "type": "string",
             "maxLength": 80,
@@ -15733,9 +15523,6 @@
       },
       "TaxonomyRead": {
         "properties": {
-          "seo": {
-            "$ref": "#/components/schemas/TopicSearch"
-          },
           "name": {
             "type": "string",
             "maxLength": 80,
@@ -15892,9 +15679,6 @@
       },
       "TaxonomyUpdate": {
         "properties": {
-          "seo": {
-            "$ref": "#/components/schemas/TopicSearch"
-          },
           "name": {
             "type": "string",
             "maxLength": 80,
@@ -15954,65 +15738,6 @@
           "revision"
         ],
         "title": "TaxonomyUpdate"
-      },
-      "TopicSearch": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Title",
-            "default": ""
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Description",
-            "default": "",
-            "description": "资源说明文本"
-          },
-          "index_mode": {
-            "type": "string",
-            "enum": [
-              "auto",
-              "index",
-              "noindex"
-            ],
-            "title": "Index Mode",
-            "default": "auto"
-          },
-          "share_image": {
-            "type": "string",
-            "maxLength": 500,
-            "pattern": "^(?:/static/uploads/article/[a-zA-Z0-9._/-]+)?$",
-            "title": "Share Image",
-            "default": ""
-          },
-          "introduction": {
-            "type": "string",
-            "maxLength": 3000,
-            "title": "Introduction",
-            "default": ""
-          },
-          "series": {
-            "type": "boolean",
-            "title": "Series",
-            "default": false
-          },
-          "selections": {
-            "items": {
-              "type": "string",
-              "maxLength": 120,
-              "minLength": 1,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-            },
-            "type": "array",
-            "maxItems": 100,
-            "title": "Selections"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "TopicSearch"
       },
       "UploadScene": {
         "type": "string",

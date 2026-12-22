@@ -1,7 +1,6 @@
-import type { PublicPostNeighbor, PublicTaxonomyCount, SiteProfileRead } from "@pinjie/api-client";
+import type { PublicPostNeighbor, SiteProfileRead } from "@pinjie/api-client";
 import type { Metadata } from "next";
 import { publicOrigin } from "@/lib/public-origin";
-import { ReadingLink } from "./ReadingLink";
 import { serializeJsonLd } from "./urls";
 
 export function sharing(
@@ -89,52 +88,5 @@ export function CollectionGraph({
         },
       }}
     />
-  );
-}
-
-export function OrderedReading({ posts, current }: { posts: PublicPostNeighbor[]; current?: string }) {
-  return (
-    <ol className="list-decimal pl-6 text-[var(--text-sub)]">
-      {posts.map((post) => (
-        <li key={post.slug}>
-          <ReadingLink
-            href={`/posts/${post.slug}`}
-            aria-current={current === post.slug ? "page" : undefined}
-            className="inline-flex min-h-11 items-center py-2 font-medium text-[var(--brand)] [overflow-wrap:anywhere] hover:underline aria-[current=page]:font-bold"
-          >
-            {post.title}
-          </ReadingLink>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function TopicIntro({ topic }: { topic: PublicTaxonomyCount }) {
-  const { seo } = topic;
-  if (!seo) return null;
-  return (
-    <>
-      {seo.introduction && (
-        <p className="my-4 max-w-[720px] whitespace-pre-line leading-relaxed text-[var(--text-sub)] [overflow-wrap:anywhere]">
-          {seo.introduction}
-        </p>
-      )}
-      {seo.series ? (
-        <ReadingLink
-          className="inline-flex min-h-11 items-center font-bold text-[var(--brand)] hover:underline"
-          href={`/series/${topic.slug}`}
-        >
-          按专题顺序阅读 · {seo.selections?.length} 篇
-        </ReadingLink>
-      ) : (
-        Boolean(seo.selections?.length) && (
-          <section className="my-6">
-            <h2 className="font-serif text-section font-bold">精选文章</h2>
-            <OrderedReading posts={seo.selections ?? []} />
-          </section>
-        )
-      )}
-    </>
   );
 }

@@ -42,7 +42,6 @@ from app.db.repositories.asset import AssetRepository
 from app.domains.blog.page_schemas import PageChange, PageCreate, PageUpdate
 from app.domains.blog.public_schemas import PublicPostQuery
 from app.domains.blog.schemas import (
-    ArticleSearch,
     CoverGenerateInput,
     PostBatch,
     PostCreate,
@@ -53,7 +52,6 @@ from app.domains.blog.schemas import (
     TaxonomyCreate,
     TaxonomyDelete,
     TaxonomyUpdate,
-    TopicSearch,
 )
 from app.domains.settings.schemas import AISettingValue
 from app.services.ai_images import AIImageService
@@ -436,7 +434,7 @@ async def test_batch_revision_conflict_rolls_back_every_target(blog_database):
 
 
 @pytest.mark.integration
-async def test_content_dates_series_visibility_and_permanent_addresses(blog_database):
+async def test_content_dates_and_permanent_addresses(blog_database):
     db = blog_database
     base = f"test-{db.suffix}-"
     async with db.service() as service:
@@ -448,29 +446,17 @@ async def test_content_dates_series_visibility_and_permanent_addresses(blog_data
             post.id, PostUpdate(revision=pinned.revision, title="章节", markdown="新正文", tag_ids=[tag.id])
         )
         assert edited.content_updated_at > post.published_at
-        metadata = await service.update_post(
+        same_content = await service.update_post(
             post.id,
             PostUpdate(
                 revision=edited.revision,
                 title="章节",
                 markdown="新正文",
                 tag_ids=[tag.id],
-                seo=ArticleSearch(title="不同的搜索标题", index_mode="noindex"),
+                post_type="recommended",
             ),
         )
-        assert metadata.content_updated_at == edited.content_updated_at
-    async with db.service() as service, pytest.raises(AppException) as bad_selection:
-        await service.update_taxonomy(
-            "tags",
-            tag.id,
-            TaxonomyUpdate(
-                revision=tag.revision,
-                name=tag.name,
-                slug=tag.slug,
-                seo=TopicSearch(series=True, selections=[base + "missing"]),
-            ),
-        )
-    assert bad_selection.value.status_code == 422
+        assert same_content.content_updated_at == edited.content_updated_at
     async with db.service() as service:
         for slug in ("second", "third"):
             tag = await service.update_taxonomy(
@@ -480,21 +466,18 @@ async def test_content_dates_series_visibility_and_permanent_addresses(blog_data
                     revision=tag.revision,
                     name=tag.name,
                     slug=base + slug,
-                    seo=TopicSearch(series=True, selections=[post.slug]),
                 ),
             )
     async with db.factory() as session:
         public = PublicBlogService(session=session, settings=db.settings)
-        assert (await public.taxonomy_location("tags", base + "old", True)).slug == tag.slug
+        assert (await public.taxonomy_location("tags", base + "old")).slug == tag.slug
         chapter = await public.get_post(post.slug)
-        assert not chapter.indexable
-        assert chapter.series[0].chapters[0].slug == post.slug
         assert chapter.updated_at == edited.content_updated_at
     async with db.service() as service:
-        await service.update_status(post.id, PostStatusUpdate(revision=metadata.revision, status="hidden"))
+        await service.update_status(post.id, PostStatusUpdate(revision=same_content.revision, status="hidden"))
     async with db.factory() as session:
         public = PublicBlogService(session=session, settings=db.settings)
-        assert (await public.taxonomy_location("tags", base + "old", False)).slug is None
+        assert (await public.taxonomy_location("tags", base + "old")).slug is None
     async with db.service() as service, pytest.raises(AppException) as caught:
         await service.create_taxonomy("tags", TaxonomyCreate(name=base + "conflict", slug=base + "old"))
     assert caught.value.status_code == 409

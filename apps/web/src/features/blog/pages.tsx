@@ -31,7 +31,7 @@ import {
 } from "./data";
 import { ReadingLink } from "./ReadingLink";
 import { SearchForm } from "./SearchForm";
-import { CollectionGraph, JsonLd, OrderedReading, SiteGraph, TopicIntro, sharing } from "./SearchPresentation";
+import { CollectionGraph, JsonLd, SiteGraph, sharing } from "./SearchPresentation";
 import { TableOfContents } from "./TableOfContents";
 import {
   estimateReadingMinutes,
@@ -580,15 +580,15 @@ export async function taxonomyMetadata(
     ...(kind === "categories" ? { category: slug } : { tag: slug }),
   })]);
   if (page > 1 && page > data.total_pages) notFound();
-  const title = `${taxonomy.seo?.title || `${taxonomy.name} · ${label}`}${page > 1 ? ` · 第 ${page} 页` : ""}`;
-  const description = taxonomy.seo?.description || taxonomy.seo?.introduction?.slice(0,200) || `浏览${label}“${taxonomy.name}”下的公开文章。`;
+  const title = `${taxonomy.name} · ${label}${page > 1 ? ` · 第 ${page} 页` : ""}`;
+  const description = `浏览${label}“${taxonomy.name}”下的公开文章。`;
   const url = listUrl(`/${kind}/${taxonomy.slug}`, page);
   return {
     title,
     description,
     alternates: blogAlternates(url),
-    ...sharing(site,title,description,url,taxonomy.seo?.share_image),
-    ...(!taxonomy.post_count || taxonomy.seo?.index_mode === "noindex" ? {robots:{index:false, follow:true}} : {}),
+    ...sharing(site, title, description, url),
+    ...(!taxonomy.post_count ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -652,7 +652,6 @@ export async function TaxonomyReadingPage({
                   : "共 0 篇公开文章，暂未发布内容。"}
               </p>
             </header>
-            {page === 1 && <TopicIntro topic={taxonomy} />}
             <ArticleList
               data={data}
               path={`/categories/${slug}`}
@@ -720,7 +719,6 @@ export async function TaxonomyReadingPage({
           </span>
         </div>
 
-        {page === 1 && <TopicIntro topic={taxonomy} />}
         {data.items.length > 0 ? (
           <div>
             {data.items.map((post) => {
@@ -942,13 +940,12 @@ export async function StandaloneReadingPage({ slug }: { slug: string }) {
 export async function articleMetadata(slug: string): Promise<Metadata> {
   const [post, site, aboutSlug] = await Promise.all([getPublicPost(slug), getBlogSite(), getAboutSlug()]);
   const author = publicAuthor(site, aboutSlug);
-  const title = post.seo?.title || post.title;
-  const description = post.seo?.description || post.summary;
-  const share = sharing(site,title,description,`/posts/${post.slug}`,post.seo?.share_image || post.cover_url);
+  const title = post.title;
+  const description = post.summary;
+  const share = sharing(site, title, description, `/posts/${post.slug}`, post.cover_url);
   return {
     title,
     description,
-    ...(post.indexable === false ? {robots:{index:false,follow:true}} : {}),
     twitter: share.twitter,
     ...(author ? { authors: [{ name: author.name, url: author.url }] } : {}),
     alternates: blogAlternates(`/posts/${post.slug}`),
@@ -1174,7 +1171,6 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
     inLanguage: "zh-CN",
     timeRequired: `PT${readingMinutes}M`,
     wordCount: post.html.replace(/<[^>]+>/g," ").match(/\p{Script=Han}|[a-zA-Z0-9]+/gu)?.length ?? 0,
-    ...(post.seo?.references?.length ? {citation: post.seo.references.map(ref => ({ "@type": "CreativeWork", name: ref.label, url:ref.url }))} : {}),
     headline: post.title,
     description: post.summary,
     datePublished: post.published_at,
@@ -1185,9 +1181,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
     ...(author ? { author, publisher: { "@id": author["@id"] } } : {}),
     ...(post.category ? { articleSection: post.category.name } : {}),
     ...(post.tags.length ? { keywords: post.tags.map((tag) => tag.name) } : {}),
-    ...(post.cover_url || post.seo?.share_image
-      ? { image: [...new Set([post.cover_url,post.seo?.share_image])].flatMap(src => src ? [new URL(src,publicOrigin()).href] : []) }
-      : {}),
+    ...(post.cover_url ? { image: [new URL(post.cover_url, publicOrigin()).href] } : {}),
   };
 
   return (
@@ -1253,7 +1247,6 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
                 src={post.cover_url}
                 thumbSrc={post.cover_thumb_url}
                 title={post.title}
-                alt={post.seo?.cover_alt}
                 category={post.category}
                 variant="featured"
                 priority
@@ -1261,25 +1254,7 @@ export async function ArticleReadingPage({ slug }: { slug: string }) {
             </div>
           )}
 
-          {post.seo?.takeaway && <section className="mb-8 rounded-[10px] bg-[var(--brand-tint)] p-5 text-[var(--brand-deep)]">
-            <h2 className="font-bold">核心结论</h2>
-            <p className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{post.seo.takeaway}</p>
-          </section>}
           <ArticleBody html={processedHtml} />
-          {Boolean(post.seo?.references?.length) && <section className="mt-10">
-            <h2 className="mb-3 font-serif text-section font-bold">参考资料</h2>
-            <ol className="list-decimal pl-6">
-              {post.seo?.references?.map((ref,index) => <li key={`${ref.url}-${index}`}>
-                <a href={ref.url} className="inline-flex min-h-11 items-center text-[var(--brand)] underline [overflow-wrap:anywhere]">{ref.label}</a>
-              </li>)}
-            </ol>
-          </section>}
-          {post.series?.map(topic => <nav key={topic.slug} aria-label={`${topic.name}专题章节`} className="mt-10 border-t border-[var(--line)] pt-6">
-            <h2 className="font-serif text-section font-bold [overflow-wrap:anywhere]">
-              <ReadingLink href={`/series/${topic.slug}`} className="inline-flex min-h-11 items-center text-[var(--brand)]">专题 · {topic.name}</ReadingLink>
-            </h2>
-            <OrderedReading posts={topic.chapters} current={post.slug} />
-          </nav>)}
 
           {post.tags.length > 0 && (
             <ul aria-label="文章标签" className="mt-10 flex flex-wrap gap-2">

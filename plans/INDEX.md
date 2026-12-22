@@ -17,6 +17,7 @@
 
 | 路径 | 状态 | 结果 | 影响范围 | 用途 |
 | --- | --- | --- | --- | --- |
+| `plans/2026-12-22_精简手动SEO与专题设置全栈计划.md` | 已结束 | 已完成；三端与文档精简、轻量门禁及本机开发库备份升级至 `20261222_01` 通过，重型测试按策略未执行 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 移除文章与分类/标签的手动 SEO 扩展和专题编排，保留底层全自动 SEO 并同步升级本机开发库 |
 | `plans/2026-12-19_全栈一致性与工程治理整改计划.md` | 已结束 | 已完成 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 修复全仓审查发现的功能冲突、外部调用确认和文档偏差 |
 | `plans/2026-09-09_博客首版全栈实施计划.md` | 实施中 | 不适用 | Backend、Admin、Web、API Client、Database、Deployment、Documentation | 独立化、后台写作、公开阅读、单页面、搜索与引用优化已有源码，本机开发库已升级至 `20261220_02` 并核验，真实交互验收未执行 |
 | `plans/2026-12-15_图片上传WebP处理计划.md` | 已结束 | 已完成；静图转 WebP 与轻量门禁通过，重型测试按策略未执行 | Backend、Admin、Documentation | 静态图片上传缩放压缩为无 EXIF 的 WebP 落盘（文章、头像、站点 LOGO），GIF 动图原样透传 |

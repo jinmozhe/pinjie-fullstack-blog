@@ -26,11 +26,9 @@ from app.domains.blog.public_schemas import (
     PublicTaxonomy,
     PublicTaxonomyCount,
     PublicTaxonomyPage,
-    PublicTopic,
-    SeriesNavigation,
 )
 from app.domains.blog.rules import render_markdown
-from app.domains.blog.schemas import ArticleSearch, CategoryColorTheme, PostType, TopicSearch
+from app.domains.blog.schemas import CategoryColorTheme, PostType
 
 T = TypeVar("T")
 
@@ -68,7 +66,7 @@ class PublicBlogService:
     async def page_location(self, slug: str | None) -> PageLocation:
         return PageLocation(slug=await self._database(lambda: self._pages.location(slug)))
 
-    async def taxonomy_location(self, kind: TaxonomyName, slug: str, series: bool) -> PageLocation:
+    async def taxonomy_location(self, kind: TaxonomyName, slug: str) -> PageLocation:
         current = await self._database(lambda: self._repository.old_address(kind, slug))
         if current:
             rows, _ = await self._database(
@@ -78,43 +76,20 @@ class PublicBlogService:
             )
             if not rows:
                 return PageLocation(slug=None)
-            if series and not (await self._database(lambda: self._topics(kind, rows)))[0].seo.series:
-                return PageLocation(slug=None)
         return PageLocation(slug=current)
 
-    async def _topics(
-        self, kind: TaxonomyName, rows: list[tuple[TaxonomyModel, int]], *, directory: bool = False
-    ) -> list[PublicTaxonomyCount]:
-        settings = {row.id: TopicSearch.model_validate(row.seo) for row, _ in rows}
-        titles = await self._repository.selected_titles(
-            kind, {key: item.selections for key, item in settings.items() if item.series or not directory}
-        )
-        result = []
-        for row, count in rows:
-            seo = settings[row.id]
-            selected = [
-                PublicPostNeighbor(slug=slug, title=titles[row.id, slug])
-                for slug in seo.selections
-                if (row.id, slug) in titles
-            ]
-            # 目录只需要索引策略和专题可见性，绝不透出后台原始选文清单。
-            public = PublicTopic(index_mode=seo.index_mode, series=seo.series and bool(selected))
-            if not directory:
-                public = PublicTopic(
-                    **seo.model_dump(exclude={"selections", "series"}), series=public.series, selections=selected
-                )
-            result.append(
-                PublicTaxonomyCount(
-                    name=row.name,
-                    slug=row.slug,
-                    color_theme=_taxonomy_color_theme(row),
-                    sort_order=row.sort_order,
-                    is_featured=_taxonomy_is_featured(row),
-                    post_count=count,
-                    seo=public,
-                )
+    def _present_taxonomies(self, rows: list[tuple[TaxonomyModel, int]]) -> list[PublicTaxonomyCount]:
+        return [
+            PublicTaxonomyCount(
+                name=row.name,
+                slug=row.slug,
+                color_theme=_taxonomy_color_theme(row),
+                sort_order=row.sort_order,
+                is_featured=_taxonomy_is_featured(row),
+                post_count=count,
             )
-        return result
+            for row, count in rows
+        ]
 
     async def page_directory(self, page: int) -> PageDirectory:
         rows, total = await self._database(lambda: self._pages.list_pages(page=page, page_size=100, status="public"))
@@ -152,7 +127,6 @@ class PublicBlogService:
         cover_map = {row.id: (row.url, row.thumb_url) for row in covers}
         return [
             PublicPostSummary(
-                indexable=post.seo.get("index_mode") != "noindex",
                 title=post.title,
                 slug=post.slug,
                 summary=post.summary.strip() or post.generated_summary or post.title,
@@ -235,23 +209,11 @@ class PublicBlogService:
             presented = await self._present(posts, tags=topics)
             summary = presented[0]
             related_summaries = presented[1:]
-            series_rows: list[tuple[TaxonomyModel, int]] = [
-                (tag, 1)
-                for tag in topics.get(post.id, [])
-                if tag.seo.get("series") and slug in TopicSearch.model_validate(tag.seo).selections
-            ]
-            series = await self._topics("tags", series_rows)
             rendered = await asyncio.to_thread(
                 render_markdown, post.markdown, upload_base_url=self._settings.upload_base_url
             )
             return PublicPostRead(
                 **summary.model_dump(),
-                seo=ArticleSearch.model_validate(post.seo),
-                series=[
-                    SeriesNavigation(name=topic.name, slug=topic.slug, chapters=topic.seo.selections)
-                    for topic in series
-                    if topic.seo.series
-                ],
                 html=rendered.with_dimensions(await self._assets.image_sizes(rendered.image_paths)),
                 prev_post=PublicPostNeighbor(title=prev_post.title, slug=prev_post.slug) if prev_post else None,
                 next_post=PublicPostNeighbor(title=next_post.title, slug=next_post.slug) if next_post else None,
@@ -296,7 +258,7 @@ class PublicBlogService:
                 featured_only=featured_only,
             )
             return PublicTaxonomyPage.create(
-                items=await self._topics(kind, rows, directory=True),
+                items=self._present_taxonomies(rows),
                 total=total,
                 page=page,
                 page_size=page_size,
@@ -315,7 +277,7 @@ class PublicBlogService:
             )
             if not rows:
                 raise AppException(status_code=404, code=ErrorCode.NOT_FOUND, message="分类或标签不存在")
-            return (await self._topics(kind, rows))[0]
+            return self._present_taxonomies(rows)[0]
 
         return await self._database(operation)
 

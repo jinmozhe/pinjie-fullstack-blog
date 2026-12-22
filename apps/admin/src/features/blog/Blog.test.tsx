@@ -19,7 +19,6 @@ import PagesPage from "./PagesPage";
 import TagsPage from "./TagsPage";
 import { TaxonomyPage } from "./TaxonomyPage";
 import { formatBlogTime } from "./time";
-import { writingHints } from "./SearchFields";
 
 const { push, block, params } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -258,48 +257,11 @@ describe("博客写作", () => {
     expect(field).toHaveValue("2");
   });
 
-  it("发布建议提示缺少内链、替代文字和标题跳级", () => {
-    const hints = writingHints({
-      title: "示例",
-      slug: "sample",
-      markdown: "### 示例\n\n![](/static/uploads/article/cover.webp)",
-    });
-    expect(hints.join(" ")).toMatch(/站内链接.*替代文字.*跳级/);
-  });
-
-  it("仅正文中的站内链接消除内链提示", () => {
-    const post = { title: "示例", slug: "sample" };
-    const sample = "```\n[示例](/posts/example)\n```\n\n[外站](//example.org)";
-    expect(writingHints({ ...post, markdown: sample }).join(" ")).toContain("未发现站内链接");
-    expect(writingHints({ ...post, markdown: `${sample}\n\n[前文](/posts/intro)` }).join(" ")).not.toContain("未发现站内链接");
-  });
-
-  it("取消移除分享图时保留草稿，确认后再恢复默认图片", async () => {
-    const id = "01900000-0000-7000-8000-000000000003";
-    const image = "/static/uploads/article/cover.webp";
-    params.mockReturnValue({ postId: id });
-    emptyTaxonomy();
-    server.use(http.get(`${base}/posts/${id}`, () => envelope({
-      id, title: "分享图片", summary: "", markdown: "正文", slug: "share", tags: [],
-      status: "public", revision: 1, published_at: category.created_at, seo: { share_image: image },
-    })));
-    mount(<PostEditorPage />);
-    fireEvent.click(await screen.findByText("SEO 与分享设置"));
-    for (const action of [/^取\s*消$/, /^确\s*定$/]) {
-      fireEvent.click(await screen.findByRole("button", { name: /移除分享图/ }));
-      const dialog = await screen.findByRole("dialog");
-      fireEvent.click(within(dialog).getByRole("button", { name: action }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    }
-    expect(screen.queryByRole("button", { name: /移除分享图/ })).not.toBeInTheDocument();
-  });
-
   it("编辑已有文章时阻止未确认的离开，保留版本保存后返回列表", async () => {
     const id = "01900000-0000-7000-8000-000000000003";
     params.mockReturnValue({ postId: id });
     emptyTaxonomy();
     const initial = { id, title: "旧标题", summary: "", markdown: "内容", slug: "original", category, tags: [],
-      seo: {takeaway:"已保存的结论",index_mode:"noindex",references:[{label:"资料",url:"https://example.org/"}]},
       status: "hidden", revision: 4, post_type: "pinned", published_at: category.created_at, cover_url: null };
     const writes: unknown[] = [];
     server.use(
@@ -328,7 +290,6 @@ describe("博客写作", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/blog/posts"));
     expect(writes).toEqual([expect.objectContaining({ revision: 4, title: "新标题", category_id: category.id, post_type: "pinned" })]);
     expect(writes[0]).not.toHaveProperty("slug");
-    expect(writes[0]).toMatchObject({seo:initial.seo});
     listener?.({ retry });
     expect(retry).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledTimes(1);

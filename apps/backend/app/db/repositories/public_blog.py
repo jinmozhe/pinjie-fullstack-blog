@@ -43,25 +43,6 @@ class PublicBlogRepository:
         )
         return rows.one_or_none()
 
-    async def selected_titles(
-        self, kind: TaxonomyName, selections: dict[uuid.UUID, list[str]]
-    ) -> dict[tuple[uuid.UUID, str], str]:
-        slugs = {slug for items in selections.values() for slug in items}
-        if not slugs:
-            return {}
-        owner_ids = list(selections)
-        if kind == "tags":
-            tags = (
-                select(PostTag.tag_id, Post.slug, Post.title)
-                .join(Post, PostTag.post_id == Post.id)
-                .where(PostTag.tag_id.in_(owner_ids), *public_post_predicates(), Post.slug.in_(slugs))
-            )
-            return {(owner, slug): title for owner, slug, title in await self._session.execute(tags)}
-        categories = select(Post.category_id, Post.slug, Post.title).where(
-            Post.category_id.in_(owner_ids), *public_post_predicates(), Post.slug.in_(slugs)
-        )
-        return {(owner, slug): title for owner, slug, title in await self._session.execute(categories) if owner}
-
     async def list_posts(
         self, *, page: int, page_size: int, q: str, category: str | None, tag: str | None
     ) -> tuple[list[Post], int]:

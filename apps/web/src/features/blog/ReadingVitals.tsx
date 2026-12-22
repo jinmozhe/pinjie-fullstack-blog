@@ -7,7 +7,7 @@ function report({ name, value }: { name: string; value: number }) {
   if (!["LCP", "INP", "CLS", "TTFB"].includes(name) || !Number.isFinite(value) || value < 0) return;
   const path = window.location.pathname;
   const group =
-    /^\/(posts|categories|tags|archives|series|search)(?:\/|$)/.exec(path)?.[1] ??
+    /^\/(posts|categories|tags|archives|search)(?:\/|$)/.exec(path)?.[1] ??
     (path === "/" ? "home" : "page");
   const viewport = window.matchMedia("(max-width: 767px)").matches ? "narrow" : "wide";
   const params = new URLSearchParams({ group, viewport, name, value: value.toFixed(4) });

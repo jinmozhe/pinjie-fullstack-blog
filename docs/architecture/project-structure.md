@@ -30,7 +30,7 @@ apps/admin/src/features/account :: AccountSettingsPage.test.tsx, AccountSettings
 apps/admin/src/features/admins :: AdminsPage.tsx
 apps/admin/src/features/assets :: AssetsPage.tsx
 apps/admin/src/features/auth :: LoginPage.tsx, auth-context.ts, index.ts
-apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PageEditorPage.tsx, PageImageModal.tsx, PagesPage.tsx, PostEditorPage.tsx, PostsPage.tsx, SearchFields.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, page-editor.css, postTypes.ts, time.ts, useUnsavedChanges.ts
+apps/admin/src/features/blog :: Blog.test.tsx, CategoriesPage.tsx, CoverGeneratorModal.tsx, PageEditorPage.tsx, PageImageModal.tsx, PagesPage.tsx, PostEditorPage.tsx, PostsPage.tsx, TagsPage.tsx, TaxonomyPage.tsx, TaxonomySelect.tsx, blog.css, categoryThemes.tsx, page-editor.css, postTypes.ts, time.ts, useUnsavedChanges.ts
 apps/admin/src/features/roles :: RolesPage.tsx
 apps/admin/src/features/security :: SecurityPage.tsx
 apps/admin/src/features/settings :: SettingsPage.test.tsx, SettingsPage.tsx
@@ -42,7 +42,7 @@ apps/admin/src/lib/api :: admin.test.ts, admin.ts, blog.ts, http.test.ts, http.t
 apps/admin/src/test :: matchers.d.ts, server.ts, setup.ts
 apps/backend :: .env.example, .importlinter, .python-version, AGENTS.md, Dockerfile, README.md, alembic.ini, pyproject.toml, uv.lock
 apps/backend/alembic :: env.py, script.py.mako
-apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, 20261220_01_pages.py, 20261220_02_blog_search.py, README.md
+apps/backend/alembic/versions :: 20260815_01_stage_c_identity.py, 20260820_01_request_logs_add_body.py, 20260825_01_admins_add_avatar.py, 20260825_02_assets_table.py, 20260825_03_request_logs_table_comment.py, 20260827_01_users_recycle_bin.py, 20260827_02_unify_soft_delete.py, 20260827_03_users_add_avatar.py, 20260828_01_system_settings.py, 20260829_01_fix_user_soft_delete_comments.py, 20260909_01_blog_content.py, 20261215_01_assets_add_thumbnail.py, 20261216_01_system_settings_add_ai.py, 20261216_02_categories_add_color_theme.py, 20261217_01_posts_add_post_type.py, 20261217_02_taxonomy_sort_and_tag_featured.py, 20261219_01_cover_generations.py, 20261219_02_post_generated_summary.py, 20261220_01_pages.py, 20261220_02_blog_search.py, 20261222_01_remove_manual_seo_and_series.py, README.md
 apps/backend/app :: __init__.py, api_router.py, main.py
 apps/backend/app/api :: __init__.py, dependencies.py
 apps/backend/app/core :: __init__.py, cache_keys.py, client_identity.py, config.py, context.py, cookies.py, csrf.py, error_codes.py, exceptions.py, health.py, identifiers.py, logging.py, middleware.py, openapi.py, pagination.py, password_policy.py, payload_sanitizer.py, privacy.py, product.py, rate_limit.py, redis.py, request_metadata.py, resources.py, response.py, security.py
@@ -77,7 +77,6 @@ apps/web/src/app/posts/[slug] :: page.tsx
 apps/web/src/app/register :: page.tsx
 apps/web/src/app/rss.xml :: route.test.ts, route.ts
 apps/web/src/app/search :: page.tsx
-apps/web/src/app/series/[slug] :: page.tsx
 apps/web/src/app/sitemap.xml :: route.ts
 apps/web/src/app/sitemaps/[kind]/[page] :: route.ts
 apps/web/src/app/static/settings/[...path] :: route.test.ts, route.ts

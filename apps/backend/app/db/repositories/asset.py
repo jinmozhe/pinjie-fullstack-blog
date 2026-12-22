@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.db.models import Admin, Asset, Category, PageAsset, PostAsset, Tag, User
+from app.db.models import Admin, Asset, PageAsset, PostAsset, User
 
 
 class AssetRepository:
@@ -101,9 +101,6 @@ class AssetRepository:
         return admin_reference is not None
 
     async def is_referenced_by_article(self, asset_id: uuid.UUID) -> bool:
-        for model in (Category, Tag):
-            if await self._session.scalar(select(model.id).where(model.share_asset_id == asset_id).limit(1)):
-                return True
         reference = await self._session.scalar(select(PostAsset.post_id).where(PostAsset.asset_id == asset_id).limit(1))
         if reference is not None:
             return True

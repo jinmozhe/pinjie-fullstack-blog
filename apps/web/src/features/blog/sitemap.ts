@@ -84,13 +84,8 @@ export async function sitemapPageResponse(kind: string, rawPage: string) {
         headers: { "Cache-Control": "no-store" },
       });
     const entries = rows.items.flatMap((item) => {
-      if ("indexable" in item && !item.indexable) return [];
-      if ("post_count" in item && (!item.post_count || item.seo?.index_mode === "noindex")) return [];
+      if ("post_count" in item && !item.post_count) return [];
       const loc = xml(new URL(kind === "pages" ? `/${item.slug}` : `/${kind}/${item.slug}`, origin).href);
-      if (kind === "tags" && "seo" in item && item.seo?.series) {
-        const series = xml(new URL(`/series/${item.slug}`, origin).href);
-        return [`<url><loc>${loc}</loc></url>`, `<url><loc>${series}</loc></url>`];
-      }
       if (kind !== "posts" && kind !== "pages") return `<url><loc>${loc}</loc></url>`;
       if (!("updated_at" in item) || !item.updated_at)
         throw new Error("公开内容缺少更新时间");

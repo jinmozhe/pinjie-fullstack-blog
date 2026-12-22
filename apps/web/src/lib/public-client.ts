@@ -21,11 +21,10 @@ export async function pageLocation(slug?: string) {
   return result.data.data.slug;
 }
 
-export async function taxonomyLocation(kind: "categories" | "tags" | "series", slug: string) {
+export async function taxonomyLocation(kind: "categories" | "tags", slug: string) {
   const result = await taxonomyLocationApiV1BlogTaxonomyLocationKindSlugGet({
     client: serverClient(),
-    path: { kind: kind === "series" ? "tags" : kind, slug },
-    query: { series: kind === "series" },
+    path: { kind, slug },
     throwOnError: true,
   });
   return result.data.data.slug;

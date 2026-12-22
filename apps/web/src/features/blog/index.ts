@@ -14,6 +14,6 @@ export { getBlogSite, getPublicPosts, getTaxonomyPage, getStandalonePage } from 
 export type { ReadingSearchParams } from "./urls";
 export { listUrl, pageNumber } from "./urls";
 export { sitemapIndexResponse, sitemapPageResponse } from "./sitemap";
-export { Archives, archiveMetadata, Series, seriesMetadata } from "./Collections";
+export { Archives, archiveMetadata } from "./Collections";
 export { sharing } from "./SearchPresentation";
 export { ReadingVitals } from "./ReadingVitals";
