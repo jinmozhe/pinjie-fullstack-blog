@@ -1,6 +1,7 @@
 import type {
   AdminAiSettingRead,
   AdminAuthSessionOut,
+  AdminOpenApiSettingRead,
   AdminRegistrationSettingRead,
   AdminSiteSettingRead,
   AdminBulkStatusUpdateIn,
@@ -19,6 +20,9 @@ import type {
   AssetBulkDeleteResult,
   AssetRead,
   BatchActionResult,
+  OpenApiKeyRotateIn,
+  OpenApiKeyRotateResult,
+  OpenApiSettingPatchIn,
   PageResultSessionRead,
   PageResultAdminRead,
   PageResultAuditEventRead,
@@ -248,6 +252,17 @@ export const adminApi = {
     }),
   probeAiModels: (input: AiModelsProbeIn) =>
     apiRequest<AiModelsProbeResult>("/api/v1/admin/settings/ai/models", {
+      method: "POST",
+      body: jsonBody(input),
+    }),
+  openApiSetting: () => apiRequest<AdminOpenApiSettingRead>("/api/v1/admin/settings/open-api"),
+  updateOpenApiSetting: (input: OpenApiSettingPatchIn) =>
+    apiRequest<AdminOpenApiSettingRead>("/api/v1/admin/settings/open-api", {
+      method: "PATCH",
+      body: jsonBody(input),
+    }),
+  rotateOpenApiKey: (input: OpenApiKeyRotateIn) =>
+    apiRequest<OpenApiKeyRotateResult>("/api/v1/admin/settings/open-api/rotate-key", {
       method: "POST",
       body: jsonBody(input),
     }),

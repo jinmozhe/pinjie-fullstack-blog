@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unicodedata
 import uuid
 from datetime import datetime
@@ -18,6 +19,31 @@ from .ai_defaults import (
     normalize_ai_base_url,
     validate_ai_image_size,
 )
+
+_HOSTNAME_LABEL_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def normalize_open_api_image_hosts(values: list[str]) -> list[str]:
+    """校验并规范化外部开放接口允许拉取的图床主机名列表。"""
+    result: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        cleaned = raw.strip().lower().rstrip(".")
+        if not cleaned:
+            continue
+        if "://" in cleaned or "/" in cleaned or "?" in cleaned or "#" in cleaned or ":" in cleaned:
+            raise ValueError("图床白名单仅填写纯域名（如 img.example.com），请勿包含协议、端口或路径")
+        if "*" in cleaned or len(cleaned) > 253:
+            raise ValueError("图床域名不支持通配符且长度不得超过 253 个字符")
+        labels = cleaned.split(".")
+        if len(labels) < 2 or any(not _HOSTNAME_LABEL_PATTERN.fullmatch(label) for label in labels):
+            raise ValueError(f"图床域名格式无效：{cleaned}")
+        if cleaned not in seen:
+            seen.add(cleaned)
+            result.append(cleaned)
+    if len(result) > 50:
+        raise ValueError("图床域名白名单最多配置 50 项")
+    return result
 
 
 def _trim(value: str) -> str:
@@ -393,6 +419,106 @@ class BlogCoverAIOptionsRead(BaseModel):
     style_presets: list[AIStylePresetRead] = Field(description="内置视觉风格预设清单")
 
 
+class OpenAPISettingValue(BaseModel):
+    """系统设置表中保存的外部开放接口配置结构。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=False, strict=True, description="是否启用外部内容开放接口")
+    key_digest: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="开放接口密钥的域分离 HMAC-SHA256 摘要，不保存明文",
+    )
+    key_hint: str | None = Field(default=None, max_length=32, description="脱敏后的开放密钥尾号提示")
+    owner_admin_id: uuid.UUID | None = Field(default=None, description="当前有效密钥关联的签发管理员标识")
+    allowed_image_hosts: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="允许通过 ingest-url 拉取转存的 HTTPS 图床域名白名单",
+    )
+    rate_limit_per_minute: int = Field(
+        default=120,
+        ge=10,
+        le=6000,
+        description="开放接口每分钟允许的最大请求次数",
+    )
+
+    @field_validator("allowed_image_hosts")
+    @classmethod
+    def check_allowed_hosts(cls, values: list[str]) -> list[str]:
+        return normalize_open_api_image_hosts(values)
+
+
+class AdminOpenAPISettingRead(BaseModel):
+    """管理端读取外部开放接口配置的脱敏响应模型。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(description="是否启用外部内容开放接口")
+    api_key_configured: bool = Field(description="是否已生成开放接口密钥")
+    api_key_hint: str | None = Field(description="脱敏后的开放密钥尾号提示")
+    owner_admin: AdminSummaryRead | None = Field(description="当前有效密钥关联的签发管理员摘要")
+    allowed_image_hosts: list[str] = Field(description="允许拉取转存的 HTTPS 图床域名白名单")
+    rate_limit_per_minute: int = Field(description="开放接口每分钟允许的最大请求次数")
+    revision: int = Field(gt=0, description="当前设置修订号")
+    updated_at: datetime = Field(description="最近更新时间")
+    updated_by: AdminSummaryRead | None = Field(description="最后修改管理员摘要")
+
+
+class OpenAPISettingPatchIn(BaseModel):
+    """管理端修改外部开放接口开关、域名白名单、限流或清除密钥的请求模型。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    revision: int = Field(gt=0, description="读取设置时获得的修订号")
+    enabled: bool | None = Field(default=None, strict=True, description="是否启用外部内容开放接口")
+    allowed_image_hosts: list[str] | None = Field(
+        default=None,
+        max_length=50,
+        description="允许拉取转存的 HTTPS 图床域名白名单",
+    )
+    rate_limit_per_minute: int | None = Field(
+        default=None,
+        ge=10,
+        le=6000,
+        description="开放接口每分钟允许的最大请求次数",
+    )
+    clear_api_key: bool | None = Field(default=None, strict=True, description="是否清除已生成的开放接口密钥")
+
+    @field_validator("allowed_image_hosts")
+    @classmethod
+    def check_optional_allowed_hosts(cls, values: list[str] | None) -> list[str] | None:
+        if values is None:
+            return None
+        return normalize_open_api_image_hosts(values)
+
+    @model_validator(mode="after")
+    def validate_open_api_patch(self) -> OpenAPISettingPatchIn:
+        if not self.model_dump(exclude={"revision", "clear_api_key"}, exclude_none=True) and not self.clear_api_key:
+            raise ValueError("至少需要提交一项开放接口配置变更")
+        if self.clear_api_key and self.enabled is True:
+            raise ValueError("清除密钥的同时不能启用开放接口")
+        return self
+
+
+class OpenAPIKeyRotateIn(BaseModel):
+    """管理端生成或重置开放接口密钥的请求模型。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    revision: int = Field(gt=0, description="读取设置时获得的修订号")
+
+
+class OpenAPIKeyRotateResult(BaseModel):
+    """生成或重置开放接口密钥的单次明文返回模型。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_key: str = Field(description="新生成的开放接口明文密钥，仅在本次响应返回一次，请立即复制保存")
+    setting: AdminOpenAPISettingRead = Field(description="密钥更新后的开放接口设置状态")
+
+
 __all__ = [
     "AIModelItemRead",
     "AIModelsProbeIn",
@@ -401,10 +527,15 @@ __all__ = [
     "AISettingValue",
     "AIStylePresetRead",
     "AdminAISettingRead",
+    "AdminOpenAPISettingRead",
     "AdminRegistrationSettingRead",
     "AdminSiteSettingRead",
     "AdminSummaryRead",
     "BlogCoverAIOptionsRead",
+    "OpenAPIKeyRotateIn",
+    "OpenAPIKeyRotateResult",
+    "OpenAPISettingPatchIn",
+    "OpenAPISettingValue",
     "RegistrationSettingPatchIn",
     "RegistrationSettingValue",
     "SiteAuthor",
@@ -413,4 +544,5 @@ __all__ = [
     "SiteProfileRead",
     "SiteSettingPatchIn",
     "SiteSettingValue",
+    "normalize_open_api_image_hosts",
 ]

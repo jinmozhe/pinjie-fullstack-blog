@@ -38,6 +38,14 @@ class CacheKeys:
     def system_telemetry(self) -> str:
         return self._key("system", "telemetry", "overview")
 
+    def open_api_rate_limit(self, digest: str) -> str:
+        """生成外部开放接口每分钟固定窗口限流键。"""
+        return self._key("open-api", "rate-limit", digest)
+
+    def open_api_auth_failure_ip(self, digest: str) -> str:
+        """生成外部开放接口按来源 IP 的鉴权失败限流键。"""
+        return self._key("open-api", "auth-fail-ip", digest)
+
 
 def cache_keys(settings: Settings) -> CacheKeys:
     project = settings.project_name.lower().replace(" ", "-")

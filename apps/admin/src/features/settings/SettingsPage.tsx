@@ -1,15 +1,19 @@
 import type {
   AdminAiSettingRead,
+  AdminOpenApiSettingRead,
   AdminRegistrationSettingRead,
   AdminSiteSettingRead,
   AiModelItemRead,
   AiSettingPatchIn,
+  OpenApiSettingPatchIn,
   SiteSettingPatchIn,
 } from "@pinjie/api-client";
 import {
   ApiOutlined,
   CloudUploadOutlined,
+  CopyOutlined,
   DeleteOutlined,
+  KeyOutlined,
   ReloadOutlined,
   SaveOutlined,
   UndoOutlined,
@@ -24,6 +28,7 @@ import {
   Image,
   Input,
   InputNumber,
+  Modal,
   Result,
   Select,
   Space,
@@ -56,10 +61,17 @@ type AIFormValues = {
   custom_style_prompt: string;
   prompt_template: string;
 };
+type OpenAPIFormValues = {
+  enabled: boolean;
+  allowed_image_hosts: string[];
+  rate_limit_per_minute: number;
+};
 
 const SITE_QUERY_KEY = ["settings", "site"] as const;
 const REGISTRATION_QUERY_KEY = ["settings", "registration"] as const;
 const AI_QUERY_KEY = ["settings", "ai"] as const;
+const OPEN_API_QUERY_KEY = ["settings", "open-api"] as const;
+const IMAGE_HOSTNAME_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const AI_SIZE_PRESETS = [
   { value: "1504x640", label: "1504x640（原生精确 2.35:1，推荐）" },
@@ -103,6 +115,32 @@ function validateAiImageSizeInput(value: string | undefined): Promise<void> {
   return Promise.resolve();
 }
 
+/** 校验开放接口允许拉取的自有 HTTPS 图床域名列表（纯域名，不含协议、端口、路径或通配符）。 */
+function validateImageHostList(values: string[] | undefined): Promise<void> {
+  if (!values || values.length === 0) return Promise.resolve();
+  for (const raw of values) {
+    const cleaned = raw.trim().toLowerCase().replace(/\.$/, "");
+    if (!cleaned) continue;
+    if (
+      cleaned.includes("://") ||
+      cleaned.includes("/") ||
+      cleaned.includes("?") ||
+      cleaned.includes("#") ||
+      cleaned.includes(":")
+    ) {
+      return Promise.reject(new Error("仅填写纯域名（如 img.example.com），请勿包含协议、端口或路径"));
+    }
+    if (cleaned.includes("*") || cleaned.length > 253) {
+      return Promise.reject(new Error("图床域名不支持通配符且长度不得超过 253 个字符"));
+    }
+    const labels = cleaned.split(".");
+    if (labels.length < 2 || labels.some((label) => !IMAGE_HOSTNAME_LABEL.test(label))) {
+      return Promise.reject(new Error(`图床域名格式无效：${cleaned}`));
+    }
+  }
+  return Promise.resolve();
+}
+
 function isRevisionConflict(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 412 || error.code === "SETTINGS_REVISION_MISMATCH");
 }
@@ -113,7 +151,8 @@ function SettingMeta({
   data:
     | Pick<AdminSiteSettingRead, "updated_at" | "updated_by">
     | Pick<AdminRegistrationSettingRead, "updated_at" | "updated_by">
-    | Pick<AdminAiSettingRead, "updated_at" | "updated_by">;
+    | Pick<AdminAiSettingRead, "updated_at" | "updated_by">
+    | Pick<AdminOpenApiSettingRead, "updated_at" | "updated_by">;
 }) {
   return (
     <Typography.Text type="secondary" className="settings-meta">
@@ -778,11 +817,313 @@ function AISettingsTab({ canUpdate }: { canUpdate: boolean }) {
   );
 }
 
+function OpenAPISettingsTab({ canUpdate }: { canUpdate: boolean }) {
+  const [form] = Form.useForm<OpenAPIFormValues>();
+  const queryClient = useQueryClient();
+  const [dirty, setDirty] = useState(false);
+  const [hydratedRevision, setHydratedRevision] = useState<number>();
+  const [conflict, setConflict] = useState(false);
+  const [rotateKeyRevision, setRotateKeyRevision] = useState<number | null>(null);
+  const [clearKeyRevision, setClearKeyRevision] = useState<number | null>(null);
+  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
+  const query = useQuery({ queryKey: OPEN_API_QUERY_KEY, queryFn: adminApi.openApiSetting });
+
+  const hydrate = (data: AdminOpenApiSettingRead) => {
+    form.setFieldsValue({
+      enabled: data.enabled,
+      allowed_image_hosts: data.allowed_image_hosts,
+      rate_limit_per_minute: data.rate_limit_per_minute,
+    });
+    setHydratedRevision(data.revision);
+    setDirty(false);
+    setConflict(false);
+  };
+
+  useEffect(() => {
+    if (query.data && hydratedRevision === undefined) hydrate(query.data);
+  }, [query.data, hydratedRevision]);
+
+  const save = useMutation({
+    mutationFn: (values: OpenAPIFormValues) => {
+      if (hydratedRevision === undefined) throw new Error("开放接口设置尚未加载");
+      const payload: OpenApiSettingPatchIn = {
+        revision: hydratedRevision,
+        enabled: values.enabled,
+        allowed_image_hosts: (values.allowed_image_hosts ?? []).map((item) => item.trim()).filter(Boolean),
+        rate_limit_per_minute: values.rate_limit_per_minute,
+      };
+      return adminApi.updateOpenApiSetting(payload);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(OPEN_API_QUERY_KEY, data);
+      hydrate(data);
+      message.success("开放接口设置已保存");
+    },
+    onError: (error) => {
+      if (isRevisionConflict(error)) setConflict(true);
+      else message.error(errorMessage(error));
+    },
+  });
+
+  const rotateKey = useMutation({
+    mutationFn: (revision: number) => adminApi.rotateOpenApiKey({ revision }),
+    onSuccess: (result) => {
+      queryClient.setQueryData(OPEN_API_QUERY_KEY, result.setting);
+      setHydratedRevision(result.setting.revision);
+      setConflict(false);
+      setGeneratedKey(result.api_key);
+      message.success("开放接口密钥已生成，请立即复制保存");
+    },
+    onError: (error) => {
+      if (isRevisionConflict(error)) setConflict(true);
+      else message.error(errorMessage(error));
+    },
+  });
+
+  const clearKey = useMutation({
+    mutationFn: (revision: number) =>
+      adminApi.updateOpenApiSetting({ revision, clear_api_key: true, enabled: false }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(OPEN_API_QUERY_KEY, data);
+      form.setFieldValue("enabled", data.enabled);
+      setHydratedRevision(data.revision);
+      setConflict(false);
+      message.success("已清除开放接口密钥并停用外部开放接口");
+    },
+    onError: (error) => {
+      if (isRevisionConflict(error)) setConflict(true);
+    },
+  });
+
+  const loadLatest = async () => {
+    const result = await query.refetch();
+    if (result.isSuccess) hydrate(result.data);
+  };
+
+  const copyGeneratedKey = async () => {
+    if (!generatedKey) return;
+    try {
+      await globalThis.navigator.clipboard.writeText(generatedKey);
+      message.success("密钥已复制到剪贴板");
+    } catch {
+      message.warning("浏览器禁止自动复制，请手动全选文本框内容复制");
+    }
+  };
+
+  const pending =
+    save.isPending ||
+    rotateKey.isPending ||
+    clearKey.isPending ||
+    rotateKeyRevision !== null ||
+    clearKeyRevision !== null;
+
+  return (
+    <>
+      <QueryState
+        loading={query.isLoading}
+        error={query.error ? errorMessage(query.error) : undefined}
+        onRetry={() => void query.refetch()}
+      />
+      {!query.isLoading && !query.error && query.data ? (
+        <div className="settings-form-shell">
+          {!canUpdate && <Alert showIcon type="info" title="当前账号只有查看权限，开放接口设置不可修改。" />}
+          {conflict && <RevisionConflict onReload={() => void loadLatest()} />}
+          <Alert
+            showIcon
+            type="info"
+            title="外部内容创建中心接入说明"
+            description="请求头携带 Authorization: Bearer pbk_... 即可调用 /api/v1/open/assets/upload（文件直传）、/api/v1/open/assets/ingest-url（白名单图床转存）及 /api/v1/open/blog/{posts|categories|tags}。后端仅存储密钥 HMAC-SHA256 摘要，以外部提交为权威覆盖并自动递增修订号。"
+          />
+          <section className="settings-section" aria-labelledby="open-api-key-heading">
+            <div className="settings-section-heading">
+              <Typography.Title id="open-api-key-heading" level={4}>接口密钥</Typography.Title>
+              <Typography.Paragraph type="secondary">
+                单密钥摘要存储，明文仅在生成或重置时展示一次。关闭下方启用开关或清除密钥均可立即阻断外部调用。
+              </Typography.Paragraph>
+            </div>
+            <Flex align="center" justify="space-between" gap={16} wrap="wrap">
+              <Space wrap size={8}>
+                {query.data.api_key_configured ? (
+                  <>
+                    <Tag color="green">已生成（{query.data.api_key_hint ?? "pbk_****"}）</Tag>
+                    {query.data.owner_admin ? (
+                      <Typography.Text type="secondary">
+                        关联管理员：{query.data.owner_admin.display_name ?? query.data.owner_admin.id}
+                      </Typography.Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <Tag>尚未生成密钥</Tag>
+                )}
+              </Space>
+              {canUpdate ? (
+                <Space wrap>
+                  {query.data.api_key_configured ? (
+                    <>
+                      <Button
+                        icon={<KeyOutlined />}
+                        loading={rotateKey.isPending}
+                        disabled={pending || conflict}
+                        onClick={() => setRotateKeyRevision(hydratedRevision ?? null)}
+                      >
+                        重置密钥
+                      </Button>
+                      <Button
+                        danger
+                        icon={<DeleteOutlined />}
+                        loading={clearKey.isPending}
+                        disabled={pending || conflict}
+                        onClick={() => setClearKeyRevision(hydratedRevision ?? null)}
+                      >
+                        清除密钥
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="primary"
+                      ghost
+                      icon={<KeyOutlined />}
+                      loading={rotateKey.isPending}
+                      disabled={pending || conflict || hydratedRevision === undefined}
+                      onClick={() => {
+                        if (hydratedRevision !== undefined) rotateKey.mutate(hydratedRevision);
+                      }}
+                    >
+                      生成接口密钥
+                    </Button>
+                  )}
+                </Space>
+              ) : null}
+            </Flex>
+          </section>
+
+          <Form
+            form={form}
+            layout="vertical"
+            className="settings-form"
+            disabled={!canUpdate || pending}
+            onFieldsChange={() => setDirty(true)}
+            onFinish={(values) => save.mutate(values)}
+          >
+            <Form.Item
+              label="启用外部内容开放接口"
+              name="enabled"
+              valuePropName="checked"
+              extra="启用前需先生成上方接口密钥；关闭后所有 /api/v1/open/* 请求均立即返回 403。"
+            >
+              <Switch checkedChildren="已启用" unCheckedChildren="已停用" />
+            </Form.Item>
+
+            <Form.Item
+              label="允许拉取的 HTTPS 图床域名白名单"
+              name="allowed_image_hosts"
+              extra="供 /api/v1/open/assets/ingest-url 拉取外部图片使用。仅填写纯域名（如 img.example.com），最多 50 项；仅使用文件流直传时可留空。"
+              rules={[{ validator: (_, values: string[] | undefined) => validateImageHostList(values) }]}
+            >
+              <Select
+                mode="tags"
+                tokenSeparators={[",", "，", " "]}
+                maxCount={50}
+                placeholder="输入自有 HTTPS 图床纯域名后按回车，例如 img.example.com"
+                options={[]}
+              />
+            </Form.Item>
+
+            <Form.Item
+              label="每分钟最大请求数（速率限制）"
+              name="rate_limit_per_minute"
+              extra="按单分钟固定窗口计数，范围 10 至 6000 次，超出后返回 HTTP 429 与 Retry-After。"
+              rules={[{ required: true, message: "请输入每分钟请求上限" }]}
+            >
+              <InputNumber min={10} max={6000} step={10} style={{ width: 240 }} />
+            </Form.Item>
+
+            <Flex align="center" justify="space-between" gap={16} wrap="wrap">
+              <SettingMeta data={query.data} />
+              <Button
+                type="primary"
+                htmlType="submit"
+                icon={<SaveOutlined />}
+                loading={save.isPending}
+                disabled={!canUpdate || pending || !dirty || conflict}
+              >
+                保存设置
+              </Button>
+            </Flex>
+          </Form>
+        </div>
+      ) : null}
+
+      <StandardConfirmModal
+        open={rotateKeyRevision !== null}
+        title="确认重置开放接口密钥"
+        description="确认后将立即签发新的开放接口密钥，原有旧密钥将即刻失效，内容创建中心需要同步更新为新密钥才能继续推送。新密钥明文仅展示一次。"
+        loading={rotateKey.isPending}
+        onCancel={() => setRotateKeyRevision(null)}
+        onConfirm={async () => {
+          if (rotateKeyRevision === null) throw new Error("未定位到当前配置版本");
+          if (conflict) throw new Error("设置已变更，请取消后加载最新配置，再重新确认重置");
+          await rotateKey.mutateAsync(rotateKeyRevision);
+          setRotateKeyRevision(null);
+        }}
+      />
+
+      <StandardConfirmModal
+        open={clearKeyRevision !== null}
+        title="确认清除开放接口密钥"
+        description="确认后将立即清除已保存的开放接口密钥摘要，并自动停用外部内容开放接口。图床域名白名单与限流配置会保留；如需恢复使用，需重新生成密钥并开启开关。"
+        loading={clearKey.isPending}
+        onCancel={() => setClearKeyRevision(null)}
+        onConfirm={async () => {
+          if (clearKeyRevision === null) throw new Error("未定位到当前配置版本");
+          if (conflict) throw new Error("设置已变更，请取消后加载最新配置，再重新确认清除");
+          await clearKey.mutateAsync(clearKeyRevision);
+          setClearKeyRevision(null);
+        }}
+      />
+
+      <Modal
+        open={generatedKey !== null}
+        title="请立即复制并妥善保存开放接口密钥"
+        closable={false}
+        maskClosable={false}
+        keyboard={false}
+        onCancel={() => setGeneratedKey(null)}
+        footer={(
+          <Space>
+            <Button icon={<CopyOutlined />} onClick={() => void copyGeneratedKey()}>
+              复制密钥
+            </Button>
+            <Button type="primary" onClick={() => setGeneratedKey(null)}>
+              我已保存并关闭
+            </Button>
+          </Space>
+        )}
+      >
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <Alert
+            showIcon
+            type="warning"
+            title="该明文密钥仅在当前窗口展示一次，服务端仅保存不可逆摘要，关闭后无法再次查看。"
+          />
+          <Input.TextArea
+            readOnly
+            value={generatedKey ?? ""}
+            autoSize={{ minRows: 2, maxRows: 3 }}
+            aria-label="新生成的开放接口明文密钥"
+          />
+        </Space>
+      </Modal>
+    </>
+  );
+}
+
 export function SettingsPage() {
   const admin = useCurrentAdmin();
   const canReadSite = canAccess(admin, "settings:site:read");
   const canReadRegistration = canAccess(admin, "settings:registration:read");
   const canReadAi = canAccess(admin, "settings:ai:read");
+  const canReadOpenApi = canAccess(admin, "settings:open-api:read");
   const items = useMemo(
     () => [
       ...(canReadSite
@@ -794,8 +1135,11 @@ export function SettingsPage() {
       ...(canReadAi
         ? [{ key: "ai", label: "AI 接口设置", children: <AISettingsTab canUpdate={canAccess(admin, "settings:ai:update")} /> }]
         : []),
+      ...(canReadOpenApi
+        ? [{ key: "open-api", label: "开放接口", children: <OpenAPISettingsTab canUpdate={canAccess(admin, "settings:open-api:update")} /> }]
+        : []),
     ],
-    [admin, canReadAi, canReadRegistration, canReadSite],
+    [admin, canReadAi, canReadOpenApi, canReadRegistration, canReadSite],
   );
 
   if (items.length === 0) {
@@ -803,7 +1147,7 @@ export function SettingsPage() {
   }
 
   return (
-    <PageFrame title="系统设置" description="管理 Web 公共站点资料、用户注册策略与第三方 AI 生图配置。Admin 控制台品牌保持独立。">
+    <PageFrame title="系统设置" description="管理 Web 公共站点资料、用户注册策略、第三方 AI 生图配置与外部内容开放接口。Admin 控制台品牌保持独立。">
       <Tabs items={items} destroyOnHidden={false} />
     </PageFrame>
   );

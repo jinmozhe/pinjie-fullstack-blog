@@ -16,12 +16,13 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
 from app.core.product import PUBLIC_REGISTRATION_ALLOWED
 from app.core.request_metadata import RequestMetadata
-from app.core.security import encrypt_secret, mask_api_key
+from app.core.security import encrypt_secret, mask_api_key, new_open_api_key, open_api_key_digest
 from app.db.models import SystemSetting
 from app.db.repositories import SystemSettingRepository
 from app.domains.settings.ai_defaults import AI_STYLE_PRESETS, DEFAULT_AI_COVER_PROMPT_TEMPLATE
 from app.domains.settings.schemas import (
     AdminAISettingRead,
+    AdminOpenAPISettingRead,
     AdminRegistrationSettingRead,
     AdminSiteSettingRead,
     AdminSummaryRead,
@@ -29,6 +30,10 @@ from app.domains.settings.schemas import (
     AISettingValue,
     AIStylePresetRead,
     BlogCoverAIOptionsRead,
+    OpenAPIKeyRotateIn,
+    OpenAPIKeyRotateResult,
+    OpenAPISettingPatchIn,
+    OpenAPISettingValue,
     RegistrationSettingPatchIn,
     RegistrationSettingValue,
     SiteLogoRead,
@@ -75,6 +80,16 @@ class SystemSettingsService:
     async def ai_for_admin(self) -> AdminAISettingRead:
         setting, value = await self._read("ai", AISettingValue)
         return await self._admin_ai(setting, value)
+
+    async def open_api_for_admin(self) -> AdminOpenAPISettingRead:
+        """读取管理端展示所需的脱敏开放接口配置。"""
+        setting, value = await self._read("open_api", OpenAPISettingValue)
+        return await self._admin_open_api(setting, value)
+
+    async def open_api_runtime(self) -> OpenAPISettingValue:
+        """读取开放接口运行时鉴权与白名单校验所需的强类型配置。"""
+        _, value = await self._read("open_api", OpenAPISettingValue)
+        return value
 
     async def blog_cover_ai_options(self) -> BlogCoverAIOptionsRead:
         _, value = await self._read("ai", AISettingValue)
@@ -227,6 +242,72 @@ class SystemSettingsService:
 
         return await self._audit("settings.ai.update", "system_setting", changed_fields, operation)
 
+    async def update_open_api(self, payload: OpenAPISettingPatchIn) -> AdminOpenAPISettingRead:
+        """更新开放接口开关、允许拉取的图床域名白名单、限流或清除密钥。"""
+        actor_id = self._require_actor()
+        changed_fields: dict[str, object] = {}
+
+        async def operation() -> AdminOpenAPISettingRead:
+            setting, current = await self._read("open_api", OpenAPISettingValue, for_update=True)
+            self._check_revision(setting, payload.revision)
+            updates = payload.model_dump(exclude_unset=True, exclude_none=True, exclude={"revision", "clear_api_key"})
+            merged_data = {**current.model_dump(mode="python"), **updates}
+
+            if payload.clear_api_key:
+                if current.key_digest is not None or current.key_hint is not None or current.owner_admin_id is not None:
+                    changed_fields["api_key"] = "cleared"
+                merged_data["key_digest"] = None
+                merged_data["key_hint"] = None
+                merged_data["owner_admin_id"] = None
+                merged_data["enabled"] = False
+
+            merged = OpenAPISettingValue.model_validate(merged_data)
+            if merged.enabled and (not merged.key_digest or merged.owner_admin_id is None):
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="启用外部开放接口前，请先生成接口密钥",
+                )
+
+            for field in ("enabled", "allowed_image_hosts", "rate_limit_per_minute"):
+                old_value = getattr(current, field)
+                new_value = getattr(merged, field)
+                if old_value != new_value:
+                    changed_fields[field] = {"old": old_value, "new": new_value}
+
+            self._apply(setting, merged, actor_id)
+            return await self._admin_open_api(setting, merged)
+
+        return await self._audit("settings.open_api.update", "system_setting", changed_fields, operation)
+
+    async def rotate_open_api_key(self, payload: OpenAPIKeyRotateIn) -> OpenAPIKeyRotateResult:
+        """生成或重置单把开放接口密钥，仅存储 HMAC-SHA256 摘要并单次返回明文。"""
+        actor_id = self._require_actor()
+        _, _, _, admin_hmac = self._settings.authentication_secrets()
+        changed_fields: dict[str, object] = {}
+
+        async def operation() -> OpenAPIKeyRotateResult:
+            setting, current = await self._read("open_api", OpenAPISettingValue, for_update=True)
+            self._check_revision(setting, payload.revision)
+            plaintext_key = new_open_api_key()
+            digest = open_api_key_digest(plaintext_key, admin_hmac)
+            hint = mask_api_key(plaintext_key)
+            changed_fields["api_key"] = "rotated" if current.key_digest else "generated"
+            merged = current.model_copy(
+                update={
+                    "key_digest": digest,
+                    "key_hint": hint,
+                    "owner_admin_id": actor_id,
+                }
+            )
+            self._apply(setting, merged, actor_id)
+            return OpenAPIKeyRotateResult(
+                api_key=plaintext_key,
+                setting=await self._admin_open_api(setting, merged),
+            )
+
+        return await self._audit("settings.open_api.rotate_key", "system_setting", changed_fields, operation)
+
     async def upload_site_logo(self, source: BinaryIO, *, revision: int) -> AdminSiteSettingRead:
         actor_id = self._require_actor()
         staged = await self._stage_logo(source)
@@ -314,7 +395,7 @@ class SystemSettingsService:
     def _apply(
         self,
         setting: SystemSetting,
-        value: SiteSettingValue | RegistrationSettingValue | AISettingValue,
+        value: SiteSettingValue | RegistrationSettingValue | AISettingValue | OpenAPISettingValue,
         actor_id: uuid.UUID,
     ) -> None:
         setting.setting_value = value.model_dump(mode="json")
@@ -395,6 +476,19 @@ class SystemSettingsService:
             prompt_template=value.prompt_template,
             default_prompt_template=DEFAULT_AI_COVER_PROMPT_TEMPLATE,
             style_presets=self._style_preset_reads(),
+            revision=setting.revision,
+            updated_at=setting.updated_at,
+            updated_by=await self._admin_summary(setting.updated_by_id),
+        )
+
+    async def _admin_open_api(self, setting: SystemSetting, value: OpenAPISettingValue) -> AdminOpenAPISettingRead:
+        return AdminOpenAPISettingRead(
+            enabled=value.enabled,
+            api_key_configured=bool(value.key_digest and value.owner_admin_id is not None),
+            api_key_hint=value.key_hint,
+            owner_admin=await self._admin_summary(value.owner_admin_id),
+            allowed_image_hosts=value.allowed_image_hosts,
+            rate_limit_per_minute=value.rate_limit_per_minute,
             revision=setting.revision,
             updated_at=setting.updated_at,
             updated_by=await self._admin_summary(setting.updated_by_id),

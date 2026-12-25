@@ -92,6 +92,10 @@ async def publish_request_log(
         principal_type = "user"
         principal_id = str(value)
         hmac_key = web_hmac
+    elif value := getattr(request.state, "current_open_api_digest", None):
+        principal_type = "open_api"
+        principal_id = str(value)
+        hmac_key = admin_hmac
     fields = {
         "request_id": current_request_id(),
         "trace_id": current_trace_id(),

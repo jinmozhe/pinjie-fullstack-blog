@@ -63,6 +63,8 @@ class PermissionCode(StrEnum):
     SETTINGS_REGISTRATION_UPDATE = "settings:registration:update"
     SETTINGS_AI_READ = "settings:ai:read"
     SETTINGS_AI_UPDATE = "settings:ai:update"
+    SETTINGS_OPEN_API_READ = "settings:open-api:read"
+    SETTINGS_OPEN_API_UPDATE = "settings:open-api:update"
 
 
 PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
@@ -123,11 +125,17 @@ PERMISSION_CATALOG: tuple[PermissionDefinition, ...] = (
     PermissionDefinition("settings:registration:update", "修改注册设置", "修改 Web 公开注册开关"),
     PermissionDefinition("settings:ai:read", "查看 AI 接口设置", "查看第三方 AI 接口、模型与封面提示词配置"),
     PermissionDefinition("settings:ai:update", "修改 AI 接口设置", "修改第三方 AI 接口、密钥、模型与封面提示词配置"),
+    PermissionDefinition(
+        "settings:open-api:read", "查看开放接口设置", "查看外部内容开放接口开关、脱敏密钥与图床域名白名单"
+    ),
+    PermissionDefinition(
+        "settings:open-api:update", "修改开放接口设置", "修改外部内容开放接口开关、白名单并生成或清除开放密钥"
+    ),
 )
 
 PERMISSION_CODES = frozenset(item.code for item in PERMISSION_CATALOG)
 ROLE_ASSIGNABLE_PERMISSION_CODES = frozenset(item.code for item in PERMISSION_CATALOG if item.assignable_to_roles)
-CATALOG_VERSION = "2026-12-20.1"
+CATALOG_VERSION = "2026-12-24.1"
 
 __all__ = [
     "CATALOG_VERSION",

@@ -148,6 +148,16 @@ def new_opaque_token() -> str:
     return secrets.token_urlsafe(48)
 
 
+def new_open_api_key() -> str:
+    """生成带固定前缀的高熵外部开放接口密钥。"""
+    return f"pbk_{secrets.token_urlsafe(36)}"
+
+
+def open_api_key_digest(api_key: str, key: str) -> str:
+    """使用域分离前缀计算外部开放接口密钥的 HMAC-SHA256 摘要。"""
+    return token_digest(f"open-api-key:{api_key}", key)
+
+
 def new_anonymized_username(user_id: uuid.UUID) -> str:
     return f"deleted-{user_id.hex[:24]}-{secrets.token_hex(8)}"
 
@@ -188,6 +198,8 @@ def mask_api_key(api_key: str) -> str:
     cleaned = api_key.strip()
     if len(cleaned) <= 4:
         return "****"
+    if cleaned.startswith("pbk_") and len(cleaned) > 8:
+        return f"pbk_****{cleaned[-4:]}"
     prefix = "sk-" if cleaned.startswith("sk-") and len(cleaned) > 7 else ""
     return f"{prefix}****{cleaned[-4:]}"
 
@@ -205,5 +217,7 @@ __all__ = [
     "mask_api_key",
     "new_anonymized_username",
     "new_opaque_token",
+    "new_open_api_key",
+    "open_api_key_digest",
     "token_digest",
 ]

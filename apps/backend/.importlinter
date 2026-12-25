@@ -19,8 +19,10 @@ ignore_imports =
     app.domains.admin.management_router -> app.api.dependencies
     app.domains.users.router -> app.api.dependencies
     app.domains.assets.router -> app.api.dependencies
+    app.domains.assets.open_router -> app.api.dependencies
     app.domains.settings.router -> app.api.dependencies
     app.domains.blog.router -> app.api.dependencies
+    app.domains.blog.open_router -> app.api.dependencies
     app.domains.blog.public_router -> app.api.dependencies
 
 [importlinter:contract:core-is-independent]

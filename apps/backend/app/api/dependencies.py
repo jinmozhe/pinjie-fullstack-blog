@@ -5,19 +5,22 @@ from datetime import UTC, datetime
 from typing import Annotated, cast
 
 from fastapi import Cookie, Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache_keys import cache_keys
 from app.core.config import Settings
 from app.core.cookies import ADMIN_COOKIES, WEB_COOKIES
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppException
+from app.core.rate_limit import enforce_rate_limit
 from app.core.request_metadata import request_metadata
 from app.core.resources import AppResources
-from app.core.security import decode_access_token, token_digest
+from app.core.security import decode_access_token, open_api_key_digest, token_digest
 from app.db.models import Admin, AdminSession, User, UserSession
-from app.db.repositories import SessionRepository
+from app.db.repositories import AdminRepository, SessionRepository
 from app.db.session import session_scope
 from app.domains.admin.permissions import PERMISSION_CODES, PermissionCode
 from app.domains.assets.schemas import UploaderType
@@ -27,10 +30,17 @@ from app.services.ai_images import AIImageService
 from app.services.assets import AssetService, AssetUploader
 from app.services.authentication import AdminAuthService, WebAuthService
 from app.services.blog import BlogService
+from app.services.open_assets import OpenAPIClient, OpenAssetService
 from app.services.public_blog import PublicBlogService
 from app.services.settings_media import SettingsMediaStore
 from app.services.storage import StorageProvider
 from app.services.system_settings import SystemSettingsService
+
+_OPEN_API_BEARER = HTTPBearer(
+    auto_error=False,
+    scheme_name="OpenAPIBearer",
+    description="在后台系统设置中生成的外部开放接口 Bearer 密钥（pbk_...）",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -521,6 +531,124 @@ def get_ai_image_service(
 AIImageServiceDependency = Annotated[AIImageService, Depends(get_ai_image_service)]
 
 
+async def require_open_api_client(
+    request: Request,
+    session: DatabaseSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_OPEN_API_BEARER)] = None,
+) -> OpenAPIClient:
+    """校验外部开放接口 Bearer 密钥摘要、启用状态、关联管理员状态与每分钟请求限流。"""
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials.strip():
+        raise AppException(
+            status_code=401,
+            code=ErrorCode.AUTH_REQUIRED,
+            message="需要提供开放接口 Bearer 密钥",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    settings = get_request_settings(request)
+    resources = get_resources(request)
+    if resources.redis is None:
+        raise AppException(
+            status_code=503,
+            code=ErrorCode.SERVICE_UNAVAILABLE,
+            message="认证服务暂时不可用",
+        )
+    meta = request_metadata(request)
+    settings_service = SystemSettingsService(
+        session=session,
+        session_factory=resources.session_factory,
+        settings=settings,
+        metadata=meta,
+        media=get_settings_media_store(request),
+    )
+    saved = await settings_service.open_api_runtime()
+    if not saved.enabled or not saved.key_digest or saved.owner_admin_id is None:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.OPEN_API_DISABLED,
+            message="外部开放接口尚未启用",
+        )
+    _, _, _, admin_hmac = settings.authentication_secrets()
+    keys = cache_keys(settings)
+    incoming_digest = open_api_key_digest(credentials.credentials.strip(), admin_hmac)
+    if not hmac.compare_digest(incoming_digest, saved.key_digest):
+        ip_digest = token_digest(meta.ip_address or "unknown", admin_hmac)
+        await enforce_rate_limit(
+            resources.redis,
+            key=keys.open_api_auth_failure_ip(ip_digest),
+            limit=30,
+            window_seconds=60,
+        )
+        raise AppException(
+            status_code=401,
+            code=ErrorCode.AUTH_TOKEN_INVALID,
+            message="开放接口密钥无效",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        owner_admin = await AdminRepository(session).get(saved.owner_admin_id)
+    except SQLAlchemyError as exc:
+        raise AppException(
+            status_code=503,
+            code=ErrorCode.SERVICE_UNAVAILABLE,
+            message="认证服务暂时不可用",
+        ) from exc
+    if owner_admin is None or not owner_admin.is_active:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_ACCOUNT_DISABLED,
+            message="开放密钥关联的管理员账户不可用",
+        )
+    await enforce_rate_limit(
+        resources.redis,
+        key=keys.open_api_rate_limit(saved.key_digest),
+        limit=saved.rate_limit_per_minute,
+        window_seconds=60,
+    )
+    request.state.current_open_api_digest = saved.key_digest
+    return OpenAPIClient(
+        owner_admin_id=owner_admin.id,
+        key_digest=saved.key_digest,
+        allowed_image_hosts=frozenset(saved.allowed_image_hosts),
+    )
+
+
+def get_open_blog_service(
+    request: Request,
+    session: DatabaseSession,
+    client: Annotated[OpenAPIClient, Depends(require_open_api_client)],
+) -> BlogService:
+    resources = get_resources(request)
+    return BlogService(
+        session=session,
+        session_factory=resources.session_factory,
+        settings=get_request_settings(request),
+        metadata=request_metadata(request),
+        actor_id=client.owner_admin_id,
+        via_open_api=True,
+    )
+
+
+def get_open_asset_service(
+    request: Request,
+    session: DatabaseSession,
+    client: Annotated[OpenAPIClient, Depends(require_open_api_client)],
+) -> OpenAssetService:
+    resources = get_resources(request)
+    return OpenAssetService(
+        session=session,
+        session_factory=resources.session_factory,
+        settings=get_request_settings(request),
+        storage=get_storage_provider(request),
+        http_client=resources.http_client,
+        metadata=request_metadata(request),
+        client=client,
+    )
+
+
+OpenBlogServiceDependency = Annotated[BlogService, Depends(get_open_blog_service)]
+OpenAssetServiceDependency = Annotated[OpenAssetService, Depends(get_open_asset_service)]
+
+
 def require_web_csrf(
     request: Request,
     current: Annotated[CurrentUser, Depends(get_current_user)],
@@ -586,7 +714,13 @@ __all__ = [
     "AdminSystemSettingsServiceDependency",
     "DatabaseSession",
     "BlogServiceDependency",
+    "OpenAPIClient",
+    "OpenAssetServiceDependency",
+    "OpenBlogServiceDependency",
     "get_current_admin",
+    "get_open_asset_service",
+    "get_open_blog_service",
+    "require_open_api_client",
     "require_superuser",
     "get_current_user",
     "get_db_session",
