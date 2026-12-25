@@ -83,6 +83,7 @@ class BlogRepository:
         tag_id: uuid.UUID | None,
         published_from: datetime | None,
         published_until: datetime | None,
+        slug: str | None = None,
     ) -> tuple[list[Post], int]:
         filters: list[ColumnElement[bool]] = [Post.deleted_at.is_not(None) if deleted else Post.deleted_at.is_(None)]
         if status:
@@ -93,6 +94,8 @@ class BlogRepository:
             filters.append(Post.category_id == category_id)
         if tag_id:
             filters.append(Post.id.in_(select(PostTag.post_id).where(PostTag.tag_id == tag_id)))
+        if slug:
+            filters.append(Post.slug == slug)
         if published_from:
             filters.append(Post.published_at >= published_from)
         if published_until:
@@ -114,6 +117,15 @@ class BlogRepository:
             query = query.with_for_update()
         # SQLAlchemy widens the selected union to Base; model is restricted above.
         return [cast(TaxonomyModel, row) for row in await self.session.scalars(query)]
+
+    async def tags_by_names(self, names: list[str], *, lock: bool = False) -> list[Tag]:
+        """按精确名称集合批量读取现有标签，供开放接口按名称对齐使用。"""
+        if not names:
+            return []
+        query = select(Tag).where(Tag.name.in_(names)).order_by(Tag.id).execution_options(populate_existing=True)
+        if lock:
+            query = query.with_for_update()
+        return list(await self.session.scalars(query))
 
     async def list_taxonomy(
         self,

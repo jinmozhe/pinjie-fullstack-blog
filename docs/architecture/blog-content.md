@@ -9,6 +9,8 @@
 | 位置 | 职责 |
 | --- | --- |
 | `app/domains/blog/schemas.py`、`router.py` | 输入约束、响应、管理员权限与 CSRF 接入 |
+| `app/domains/blog/open_schemas.py`、`open_router.py` | 面向外部内容创建中心的文章与分类标签开放契约及路由 |
+| `app/domains/assets/open_schemas.py`、`open_router.py`、`app/services/open_assets.py` | 面向外部内容创建中心的文章图片二进制上传与白名单 HTTPS 图床拉取转存 |
 | `app/domains/blog/rules.py`、`slug.py` | 安全 Markdown 渲染、时间区间、并发、生命周期与网址标识提炼去重规则 |
 | `app/services/blog.py` | 写作、分类标签删除、资产校验与事务审计编排 |
 | `app/db/models/blog.py`、`app/db/repositories/blog.py` | 五张内容表、查询、数据库锁和持久化 |
@@ -19,6 +21,8 @@
 管理接口位于 `/api/v1/admin/blog`，提供文章列表（支持按状态、类型、分类、标签与北京时间发布日期筛选）、详情、发布、保存、状态切换、类型切换（`PATCH /posts/{post_id}/type`）、单条及批量删除恢复、Markdown 预览、文章与分类标签网址标识自动建议、文章 AI 封面生成选项与生图接口（`/cover/ai-options`、`/cover/generate`）、分类标签管理（含排序快捷更新 `PATCH /{categories|tags}/{target_id}/sort`、标签推荐筛选与快捷切换 `PATCH /tags/{target_id}/featured`）及删除影响预览。精确方法、字段与响应以根 `openapi.json` 为准。客户端由 `pnpm generate-api` 生成，不另存 DTO。
 
 端点使用现有管理员权威会话，按 `posts:*`、`categories:*`、`tags:*` 检查权限；写入和预览要求 CSRF。成功响应为 `Cache-Control: no-store`。博客请求正文不进入错误请求体采集，审计只记录动作、对象及字段名称等必要信息，不保存正文历史。
+
+外部内容开放接口位于 `/api/v1/open/assets` 与 `/api/v1/open/blog`（认证、存储与并发边界见 [ADR 0018](../adr/0018-外部内容开放接口与单密钥摘要认证决策.md)），采用系统设置签发的 Bearer 密钥摘要认证与每分钟 Redis 限流，不读取浏览器 Cookie 且不经过 Web Next.js BFF（Admin `nginx.conf` 直接将 `/api/v1/open/` 反代至 Backend）。图片接入同时提供 `POST /open/assets/upload`（文件流直传）与 `POST /open/assets/ingest-url`（仅限后台白名单 HTTPS 图床直链，支持可选 `2.35:1` 居中裁切），统一作为签发管理员的 `article` 资产入库并按 SHA-256 去重。文章、分类与标签开放标准 `GET / POST / PUT / PATCH / DELETE`、`POST /posts/{post_id}/restore` 与 `POST /tags/ensure`（按名称批量匹配或自动创建标签）：由内容创建中心自行保存创建返回的 `post_id`，新建文章与分类标签支持 `slug` 留空自动提炼生成，写操作在内容写锁 `(20260909, 1)` 与同事务审计内以外部提交为唯一权威直接覆盖当前记录并令 `revision` 自增 `1`，文章删除继续执行软删除移入回收站。
 
 ## 数据与生命周期
 
@@ -118,6 +122,6 @@ Web 路由为 `/`、`/posts/{slug}`、`/archives`、`/categories/{slug}`、`/tag
 
 `20261219_02` 接续 `20261219_01`，新增可空的 `posts.generated_summary`。在线迁移按主键每批读取至多 25 篇，为缺少手写摘要的旧文生成摘要，保留原文、可见性、时间和修订号。`20261222_01` 接续 `20261220_02`，前向删除 `posts.seo`、`categories.seo`、`tags.seo`、`categories.share_asset_id`、`tags.share_asset_id` 及对应检查约束，保留 `assets.width/height`、`posts.content_updated_at` 与 `taxonomy_addresses`。迁移执行与备份核对见[写作手册](../operations/blog-writing.md)。
 
-增量迁移 `20260909_01` 基于 `20260829_01` 增加五张表，不重建旧迁移。增量迁移 `20261215_01` 基于 `20260909_01` 为 `assets` 增加可空缩略图列（`thumb_file_key`、`thumb_url`、`thumb_file_size`），供公开文章摘要与详情返回 `cover_thumb_url` 并支持全站封面 `2.35:1` 比例及 PC/移动端分端按需加载。增量迁移 `20261216_01` 基于 `20261215_01` 在 `system_settings` 中初始化 `ai` 配置分组，用于后台配置第三方 OpenAI 兼容生图接口与提示词模板。增量迁移 `20261216_02` 基于 `20261216_01` 为 `categories` 表新增可空 `color_theme` 列与受控取值检查约束，供后台分类管理指定 6 套预设配色并在公开接口透出。增量迁移 `20261217_01` 基于 `20261216_02` 为 `posts` 表新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束与 `ix_posts_type_reading` 复合索引，支撑后台类型筛选切换与公开首页按类型分栏读取。增量迁移 `20261217_02` 基于 `20261217_01` 为 `categories` 与 `tags` 表新增 `sort_order` 排序列（默认 `0`）、范围检查约束与排序索引，并为 `tags` 表新增 `is_featured` 首页推荐列（默认 `false`）与推荐排序复合索引。内容表降级入口明确拒绝自动删表，已有文章后采用前向修复或经授权的数据库及图片备份恢复。
+增量迁移 `20260909_01` 基于 `20260829_01` 增加五张表，不重建旧迁移。增量迁移 `20261215_01` 基于 `20260909_01` 为 `assets` 增加可空缩略图列（`thumb_file_key`、`thumb_url`、`thumb_file_size`），供公开文章摘要与详情返回 `cover_thumb_url` 并支持全站封面 `2.35:1` 比例及 PC/移动端分端按需加载。增量迁移 `20261216_01` 基于 `20261215_01` 在 `system_settings` 中初始化 `ai` 配置分组，用于后台配置第三方 OpenAI 兼容生图接口与提示词模板。增量迁移 `20261216_02` 基于 `20261216_01` 为 `categories` 表新增可空 `color_theme` 列与受控取值检查约束，供后台分类管理指定 6 套预设配色并在公开接口透出。增量迁移 `20261217_01` 基于 `20261216_02` 为 `posts` 表新增 `post_type` 列（默认 `normal`）、`ck_posts_post_type` 检查约束与 `ix_posts_type_reading` 复合索引，支撑后台类型筛选切换与公开首页按类型分栏读取。增量迁移 `20261217_02` 基于 `20261217_01` 为 `categories` 与 `tags` 表新增 `sort_order` 排序列（默认 `0`）、范围检查约束与排序索引，并为 `tags` 表新增 `is_featured` 首页推荐列（默认 `false`）与推荐排序复合索引。增量迁移 `20261224_01` 基于 `20261222_01` 在 `system_settings` 中初始化 `open_api` 配置分组，支撑外部内容开放接口开关、单密钥 HMAC 摘要存储与图床域名白名单。内容表降级入口明确拒绝自动删表，已有文章后采用前向修复或经授权的数据库及图片备份恢复。
 
 Backend 安全规则、API 权限、数据库生命周期与并发，以及 Admin 关键交互已有测试源码。默认只运行项目轻量门禁；pytest、Vitest、数据库迁移、构建和浏览器验证必须按本次任务授权执行。测试源码和静态检查不能证明真实写作链路、迁移或页面体验通过。

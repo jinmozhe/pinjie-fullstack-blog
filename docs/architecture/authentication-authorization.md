@@ -40,6 +40,13 @@
 
 小程序、原生 App 和其他无法可靠使用 Cookie 的客户端属于后续 Public Client Bearer Profile。该 Profile 必须独立定义端点、Session 类型、客户端证明、Token 存储、轮换、撤销和测试契约，禁止临时复用浏览器登录响应输出 JSON Token。
 
+面向自建内容创建中心机器自动化调用的外部开放接口采用独立的 Open API Bearer Key Profile（详细取舍见 [ADR 0018](../adr/0018-外部内容开放接口与单密钥摘要认证决策.md)）：
+
+- 仅作用于 `/api/v1/open/assets/*` 与 `/api/v1/open/blog/*` 命名空间，只读取 `Authorization: Bearer pbk_...` 请求头，显式忽略一切浏览器 Cookie，免除 `Origin` 与 `CSRF` 校验。
+- 后台在 `system_settings` 的 `open_api` 分组仅保存域分离 HMAC-SHA256 摘要 `key_digest`、脱敏尾号 `key_hint` 与签发管理员 `owner_admin_id`，明文仅在后台点击生成或重置时单次返回。
+- 每次请求按常量时间比较摘要，核验 `open_api.enabled` 开启且签发管理员 `is_active=True`，并按配置阈值通过 Redis 执行每分钟固定窗口限流（鉴权失败另按来源 IP 独立限流，Redis 不可用时按 Fail Closed 返回 503）。
+- 权限范围固定锁定在开放路由暴露的文章、分类、标签与文章图片资产接口，与管理员、角色、用户及系统设置端点物理隔离。写操作继续经过 `AuditCoordinator` 同事务审计并在 `changed_fields` 标记 `via="open_api"`。
+
 ## 5. JWT、密码与 Session
 
 - Access JWT 使用 PyJWT 与固定 `HS256` allowlist。Web 和 Admin 分别使用独立 Secret 与 `pinjie-web`、`pinjie-admin` audience。
@@ -70,7 +77,7 @@
 
 公共端点 `GET /api/v1/system/capabilities` 只返回 `registration_enabled`，配置可读取时在博客中恒为 false，配置故障仍明确报错。Web 的 `/register`、`/login` 和 `/account` 返回 404，不再重定向到读者登录页。Backend 的公开注册端点独立执行产品策略，前端隐藏不承担安全控制。
 
-系统设置使用四项独立权限：`settings:site:read`、`settings:site:update`、`settings:registration:read` 和 `settings:registration:update`。Admin 设置写接口同时要求管理员会话、准确权限、CSRF、revision 校验和审计；LOGO 上传与删除归站点更新权限，不复用文件资产权限。
+系统设置使用八项独立权限：`settings:site:read`、`settings:site:update`、`settings:registration:read`、`settings:registration:update`、`settings:ai:read`、`settings:ai:update`、`settings:open-api:read` 和 `settings:open-api:update`。Admin 设置写接口同时要求管理员会话、准确权限、CSRF、revision 校验和审计；LOGO 上传与删除归站点更新权限，不复用文件资产权限。
 
 ## 6. CSRF 与来源校验
 

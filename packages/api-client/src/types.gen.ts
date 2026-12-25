@@ -465,6 +465,64 @@ export type AdminLoginIn = {
 };
 
 /**
+ * AdminOpenAPISettingRead
+ *
+ * 管理端读取外部开放接口配置的脱敏响应模型。
+ */
+export type AdminOpenApiSettingRead = {
+    /**
+     * Enabled
+     *
+     * 是否启用外部内容开放接口
+     */
+    enabled: boolean;
+    /**
+     * Api Key Configured
+     *
+     * 是否已生成开放接口密钥
+     */
+    api_key_configured: boolean;
+    /**
+     * Api Key Hint
+     *
+     * 脱敏后的开放密钥尾号提示
+     */
+    api_key_hint: string | null;
+    /**
+     * 当前有效密钥关联的签发管理员摘要
+     */
+    owner_admin: AdminSummaryRead | null;
+    /**
+     * Allowed Image Hosts
+     *
+     * 允许拉取转存的 HTTPS 图床域名白名单
+     */
+    allowed_image_hosts: Array<string>;
+    /**
+     * Rate Limit Per Minute
+     *
+     * 开放接口每分钟允许的最大请求次数
+     */
+    rate_limit_per_minute: number;
+    /**
+     * Revision
+     *
+     * 当前设置修订号
+     */
+    revision: number;
+    /**
+     * Updated At
+     *
+     * 最近更新时间
+     */
+    updated_at: string;
+    /**
+     * 最后修改管理员摘要
+     */
+    updated_by: AdminSummaryRead | null;
+};
+
+/**
  * AdminProfileUpdateIn
  */
 export type AdminProfileUpdateIn = {
@@ -1107,6 +1165,18 @@ export type BlogCoverAiOptionsRead = {
 };
 
 /**
+ * Body_open_upload_article_asset_api_v1_open_assets_upload_post
+ */
+export type BodyOpenUploadArticleAssetApiV1OpenAssetsUploadPost = {
+    /**
+     * File
+     *
+     * 需要上传的文章插图或封面图片（PNG、JPEG、WebP 或 GIF）
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_update_site_logo_api_v1_admin_settings_site_logo_put
  */
 export type BodyUpdateSiteLogoApiV1AdminSettingsSiteLogoPut = {
@@ -1465,6 +1535,250 @@ export type MarkdownPreviewInput = {
      * Post Id
      */
     post_id?: string | null;
+};
+
+/**
+ * OpenAPIKeyRotateIn
+ *
+ * 管理端生成或重置开放接口密钥的请求模型。
+ */
+export type OpenApiKeyRotateIn = {
+    /**
+     * Revision
+     *
+     * 读取设置时获得的修订号
+     */
+    revision: number;
+};
+
+/**
+ * OpenAPIKeyRotateResult
+ *
+ * 生成或重置开放接口密钥的单次明文返回模型。
+ */
+export type OpenApiKeyRotateResult = {
+    /**
+     * Api Key
+     *
+     * 新生成的开放接口明文密钥，仅在本次响应返回一次，请立即复制保存
+     */
+    api_key: string;
+    /**
+     * 密钥更新后的开放接口设置状态
+     */
+    setting: AdminOpenApiSettingRead;
+};
+
+/**
+ * OpenAPISettingPatchIn
+ *
+ * 管理端修改外部开放接口开关、域名白名单、限流或清除密钥的请求模型。
+ */
+export type OpenApiSettingPatchIn = {
+    /**
+     * Revision
+     *
+     * 读取设置时获得的修订号
+     */
+    revision: number;
+    /**
+     * Enabled
+     *
+     * 是否启用外部内容开放接口
+     */
+    enabled?: boolean | null;
+    /**
+     * Allowed Image Hosts
+     *
+     * 允许拉取转存的 HTTPS 图床域名白名单
+     */
+    allowed_image_hosts?: Array<string> | null;
+    /**
+     * Rate Limit Per Minute
+     *
+     * 开放接口每分钟允许的最大请求次数
+     */
+    rate_limit_per_minute?: number | null;
+    /**
+     * Clear Api Key
+     *
+     * 是否清除已生成的开放接口密钥
+     */
+    clear_api_key?: boolean | null;
+};
+
+/**
+ * OpenAssetIngestInput
+ *
+ * 通过后台白名单 HTTPS 图床地址拉取并转存文章图片的请求模型。
+ */
+export type OpenAssetIngestInput = {
+    /**
+     * Url
+     *
+     * 允许拉取的自有 HTTPS 图床图片直链地址（域名须在后台开放接口白名单内）
+     */
+    url: string;
+    /**
+     * Crop To Cover Ratio
+     *
+     * 是否按本站 2.35:1 文章封面比例自动居中裁切（仅静态 PNG、JPEG、WebP 支持，正文插图保持 false）
+     */
+    crop_to_cover_ratio?: boolean;
+};
+
+/**
+ * OpenPostCreate
+ *
+ * 开放接口创建文章请求：支持留空自动生成 slug，并允许指定初始公开或隐藏状态。
+ */
+export type OpenPostCreate = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Summary
+     */
+    summary?: string;
+    /**
+     * Markdown
+     */
+    markdown: string;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Tag Ids
+     */
+    tag_ids?: Array<string>;
+    /**
+     * Cover Asset Id
+     */
+    cover_asset_id?: string | null;
+    post_type?: PostType;
+    /**
+     * Slug
+     *
+     * 可选文章网址标识，留空时由服务端按标题自动提炼并查重生成
+     */
+    slug?: string | null;
+    /**
+     * 文章初始公开状态：public 公开或 hidden 隐藏
+     */
+    status?: PostStatus;
+};
+
+/**
+ * OpenPostRestoreInput
+ *
+ * 开放接口从回收站恢复文章的可选状态参数。
+ */
+export type OpenPostRestoreInput = {
+    /**
+     * 恢复后的文章状态，默认保持 hidden，也可显式传 public 直接恢复为公开
+     */
+    status?: PostStatus;
+};
+
+/**
+ * OpenPostStatusUpdate
+ *
+ * 开放接口权威切换文章公开状态请求。
+ */
+export type OpenPostStatusUpdate = {
+    /**
+     * 目标公开状态：public 公开或 hidden 隐藏
+     */
+    status: PostStatus;
+};
+
+/**
+ * OpenPostUpdate
+ *
+ * 开放接口权威覆盖更新文章请求：免传修订号，由服务端在写锁内直接覆盖并自增 revision。
+ */
+export type OpenPostUpdate = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Summary
+     */
+    summary?: string;
+    /**
+     * Markdown
+     */
+    markdown: string;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Tag Ids
+     */
+    tag_ids?: Array<string>;
+    /**
+     * Cover Asset Id
+     */
+    cover_asset_id?: string | null;
+    post_type?: PostType;
+    /**
+     * 可选同步切换文章公开或隐藏状态，不传则保持当前公开状态
+     */
+    status?: PostStatus | null;
+};
+
+/**
+ * OpenTagsEnsureInput
+ *
+ * 按标签名称列表批量匹配现有标签或自动补齐缺失标签的请求模型。
+ */
+export type OpenTagsEnsureInput = {
+    /**
+     * Names
+     *
+     * 需要对齐的标签名称列表（1 至 20 项，自动去除首尾空白并按首次出现顺序去重）
+     */
+    names: Array<string>;
+};
+
+/**
+ * OpenTaxonomyWrite
+ *
+ * 开放接口创建或权威覆盖分类与标签的统一输入契约。
+ */
+export type OpenTaxonomyWrite = {
+    /**
+     * Name
+     *
+     * 分类或标签名称
+     */
+    name: string;
+    /**
+     * Slug
+     *
+     * 可选网址标识；新建留空时自动提炼生成，更新留空时保持现有网址标识不变
+     */
+    slug?: string | null;
+    /**
+     * 分类预设配色主题标识（仅分类支持，标签须为空）
+     */
+    color_theme?: CategoryColorTheme | null;
+    /**
+     * Sort Order
+     *
+     * 排序值，数字越小越靠前，范围 -9999 至 9999
+     */
+    sort_order?: number;
+    /**
+     * Is Featured
+     *
+     * 是否推荐到公开站首页展示（仅标签支持，分类须为空）
+     */
+    is_featured?: boolean | null;
 };
 
 /**
@@ -3119,6 +3433,34 @@ export type ResponseModelAdminConfirmOut = {
 };
 
 /**
+ * ResponseModel[AdminOpenAPISettingRead]
+ */
+export type ResponseModelAdminOpenApiSettingRead = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: AdminOpenApiSettingRead;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
  * ResponseModel[AdminRead]
  */
 export type ResponseModelAdminRead = {
@@ -3446,6 +3788,34 @@ export type ResponseModelMarkdownPreview = {
      * 响应业务数据
      */
     data: MarkdownPreview;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[OpenAPIKeyRotateResult]
+ */
+export type ResponseModelOpenApiKeyRotateResult = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * 响应业务数据
+     */
+    data: OpenApiKeyRotateResult;
     /**
      * Request Id
      *
@@ -4518,6 +4888,36 @@ export type ResponseModelListPublicPostSummary = {
      * 响应业务数据
      */
     data: Array<PublicPostSummary>;
+    /**
+     * Request Id
+     *
+     * 用于定位本次请求的唯一标识
+     */
+    request_id: string;
+};
+
+/**
+ * ResponseModel[list[TaxonomyRead]]
+ */
+export type ResponseModelListTaxonomyRead = {
+    /**
+     * Code
+     *
+     * 稳定程序代码
+     */
+    code: string;
+    /**
+     * Message
+     *
+     * 面向调用方的中文结果消息
+     */
+    message: string;
+    /**
+     * Data
+     *
+     * 响应业务数据
+     */
+    data: Array<TaxonomyRead>;
     /**
      * Request Id
      *
@@ -5856,6 +6256,108 @@ export type DeleteAssetApiV1AssetsAssetIdDeleteResponses = {
 };
 
 export type DeleteAssetApiV1AssetsAssetIdDeleteResponse = DeleteAssetApiV1AssetsAssetIdDeleteResponses[keyof DeleteAssetApiV1AssetsAssetIdDeleteResponses];
+
+export type OpenUploadArticleAssetApiV1OpenAssetsUploadPostData = {
+    body: BodyOpenUploadArticleAssetApiV1OpenAssetsUploadPost;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/assets/upload';
+};
+
+export type OpenUploadArticleAssetApiV1OpenAssetsUploadPostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 图片文件体积超过限制
+     */
+    413: unknown;
+    /**
+     * 图片格式、域名白名单或参数校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 拉取外部图片失败
+     */
+    502: unknown;
+    /**
+     * 认证或存储服务暂时不可用
+     */
+    503: unknown;
+    /**
+     * 拉取外部图片超时
+     */
+    504: unknown;
+};
+
+export type OpenUploadArticleAssetApiV1OpenAssetsUploadPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelAssetRead;
+};
+
+export type OpenUploadArticleAssetApiV1OpenAssetsUploadPostResponse = OpenUploadArticleAssetApiV1OpenAssetsUploadPostResponses[keyof OpenUploadArticleAssetApiV1OpenAssetsUploadPostResponses];
+
+export type OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostData = {
+    body: OpenAssetIngestInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/assets/ingest-url';
+};
+
+export type OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 图片文件体积超过限制
+     */
+    413: unknown;
+    /**
+     * 图片格式、域名白名单或参数校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 拉取外部图片失败
+     */
+    502: unknown;
+    /**
+     * 认证或存储服务暂时不可用
+     */
+    503: unknown;
+    /**
+     * 拉取外部图片超时
+     */
+    504: unknown;
+};
+
+export type OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelAssetRead;
+};
+
+export type OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostResponse = OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostResponses[keyof OpenIngestArticleAssetApiV1OpenAssetsIngestUrlPostResponses];
 
 export type DeleteAccountApiV1UsersMeDeleteData = {
     body: AccountDeleteIn;
@@ -7586,6 +8088,81 @@ export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses = {
 };
 
 export type ProbeAiModelsApiV1AdminSettingsAiModelsPostResponse = ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses[keyof ProbeAiModelsApiV1AdminSettingsAiModelsPostResponses];
+
+export type GetOpenApiSettingApiV1AdminSettingsOpenApiGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/open-api';
+};
+
+export type GetOpenApiSettingApiV1AdminSettingsOpenApiGetErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type GetOpenApiSettingApiV1AdminSettingsOpenApiGetError = GetOpenApiSettingApiV1AdminSettingsOpenApiGetErrors[keyof GetOpenApiSettingApiV1AdminSettingsOpenApiGetErrors];
+
+export type GetOpenApiSettingApiV1AdminSettingsOpenApiGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelAdminOpenApiSettingRead;
+};
+
+export type GetOpenApiSettingApiV1AdminSettingsOpenApiGetResponse = GetOpenApiSettingApiV1AdminSettingsOpenApiGetResponses[keyof GetOpenApiSettingApiV1AdminSettingsOpenApiGetResponses];
+
+export type UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchData = {
+    body: OpenApiSettingPatchIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/open-api';
+};
+
+export type UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchError = UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchErrors[keyof UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchErrors];
+
+export type UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelAdminOpenApiSettingRead;
+};
+
+export type UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchResponse = UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchResponses[keyof UpdateOpenApiSettingApiV1AdminSettingsOpenApiPatchResponses];
+
+export type RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostData = {
+    body: OpenApiKeyRotateIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/settings/open-api/rotate-key';
+};
+
+export type RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostErrors = {
+    /**
+     * 请求参数校验失败
+     */
+    422: HttpValidationError;
+};
+
+export type RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostError = RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostErrors[keyof RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostErrors];
+
+export type RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelOpenApiKeyRotateResult;
+};
+
+export type RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostResponse = RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostResponses[keyof RotateOpenApiKeyApiV1AdminSettingsOpenApiRotateKeyPostResponses];
 
 export type ListPagesApiV1AdminBlogPagesGetData = {
     body?: never;
@@ -9618,6 +10195,873 @@ export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses = {
 };
 
 export type DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponse = DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses[keyof DeleteTagsApiV1AdminBlogTagsDeleteBatchPostResponses];
+
+export type OpenListPostsApiV1OpenBlogPostsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+        /**
+         * Status
+         */
+        status?: PostStatus | null;
+        /**
+         * Post Type
+         */
+        post_type?: PostType | null;
+        /**
+         * Deleted
+         */
+        deleted?: boolean;
+        /**
+         * Category Id
+         */
+        category_id?: string | null;
+        /**
+         * Tag Id
+         */
+        tag_id?: string | null;
+        /**
+         * Published From
+         */
+        published_from?: string | null;
+        /**
+         * Published To
+         */
+        published_to?: string | null;
+        /**
+         * Slug
+         *
+         * 按文章唯一网址标识精确筛选
+         */
+        slug?: string | null;
+    };
+    url: '/api/v1/open/blog/posts';
+};
+
+export type OpenListPostsApiV1OpenBlogPostsGetErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenListPostsApiV1OpenBlogPostsGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageResultPostSummary;
+};
+
+export type OpenListPostsApiV1OpenBlogPostsGetResponse = OpenListPostsApiV1OpenBlogPostsGetResponses[keyof OpenListPostsApiV1OpenBlogPostsGetResponses];
+
+export type OpenCreatePostApiV1OpenBlogPostsPostData = {
+    body: OpenPostCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/blog/posts';
+};
+
+export type OpenCreatePostApiV1OpenBlogPostsPostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenCreatePostApiV1OpenBlogPostsPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelPostRead;
+};
+
+export type OpenCreatePostApiV1OpenBlogPostsPostResponse = OpenCreatePostApiV1OpenBlogPostsPostResponses[keyof OpenCreatePostApiV1OpenBlogPostsPostResponses];
+
+export type OpenDeletePostApiV1OpenBlogPostsPostIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/posts/{post_id}';
+};
+
+export type OpenDeletePostApiV1OpenBlogPostsPostIdDeleteErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenDeletePostApiV1OpenBlogPostsPostIdDeleteResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogBatchResult;
+};
+
+export type OpenDeletePostApiV1OpenBlogPostsPostIdDeleteResponse = OpenDeletePostApiV1OpenBlogPostsPostIdDeleteResponses[keyof OpenDeletePostApiV1OpenBlogPostsPostIdDeleteResponses];
+
+export type OpenGetPostApiV1OpenBlogPostsPostIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/posts/{post_id}';
+};
+
+export type OpenGetPostApiV1OpenBlogPostsPostIdGetErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenGetPostApiV1OpenBlogPostsPostIdGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPostRead;
+};
+
+export type OpenGetPostApiV1OpenBlogPostsPostIdGetResponse = OpenGetPostApiV1OpenBlogPostsPostIdGetResponses[keyof OpenGetPostApiV1OpenBlogPostsPostIdGetResponses];
+
+export type OpenUpdatePostApiV1OpenBlogPostsPostIdPutData = {
+    body: OpenPostUpdate;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/posts/{post_id}';
+};
+
+export type OpenUpdatePostApiV1OpenBlogPostsPostIdPutErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenUpdatePostApiV1OpenBlogPostsPostIdPutResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPostRead;
+};
+
+export type OpenUpdatePostApiV1OpenBlogPostsPostIdPutResponse = OpenUpdatePostApiV1OpenBlogPostsPostIdPutResponses[keyof OpenUpdatePostApiV1OpenBlogPostsPostIdPutResponses];
+
+export type OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchData = {
+    body: OpenPostStatusUpdate;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/posts/{post_id}/status';
+};
+
+export type OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPostRead;
+};
+
+export type OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchResponse = OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchResponses[keyof OpenUpdatePostStatusApiV1OpenBlogPostsPostIdStatusPatchResponses];
+
+export type OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostData = {
+    /**
+     * Payload
+     */
+    body?: OpenPostRestoreInput | null;
+    path: {
+        /**
+         * Post Id
+         */
+        post_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/posts/{post_id}/restore';
+};
+
+export type OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPostRead;
+};
+
+export type OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostResponse = OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostResponses[keyof OpenRestorePostApiV1OpenBlogPostsPostIdRestorePostResponses];
+
+export type OpenListCategoriesApiV1OpenBlogCategoriesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/open/blog/categories';
+};
+
+export type OpenListCategoriesApiV1OpenBlogCategoriesGetErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenListCategoriesApiV1OpenBlogCategoriesGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageResultTaxonomyRead;
+};
+
+export type OpenListCategoriesApiV1OpenBlogCategoriesGetResponse = OpenListCategoriesApiV1OpenBlogCategoriesGetResponses[keyof OpenListCategoriesApiV1OpenBlogCategoriesGetResponses];
+
+export type OpenCreateCategoryApiV1OpenBlogCategoriesPostData = {
+    body: OpenTaxonomyWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/blog/categories';
+};
+
+export type OpenCreateCategoryApiV1OpenBlogCategoriesPostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenCreateCategoryApiV1OpenBlogCategoriesPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelTaxonomyRead;
+};
+
+export type OpenCreateCategoryApiV1OpenBlogCategoriesPostResponse = OpenCreateCategoryApiV1OpenBlogCategoriesPostResponses[keyof OpenCreateCategoryApiV1OpenBlogCategoriesPostResponses];
+
+export type OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/categories/{category_id}';
+};
+
+export type OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogBatchResult;
+};
+
+export type OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteResponse = OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteResponses[keyof OpenDeleteCategoryApiV1OpenBlogCategoriesCategoryIdDeleteResponses];
+
+export type OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutData = {
+    body: OpenTaxonomyWrite;
+    path: {
+        /**
+         * Category Id
+         */
+        category_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/categories/{category_id}';
+};
+
+export type OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelTaxonomyRead;
+};
+
+export type OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutResponse = OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutResponses[keyof OpenUpdateCategoryApiV1OpenBlogCategoriesCategoryIdPutResponses];
+
+export type OpenListTagsApiV1OpenBlogTagsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Page Size
+         */
+        page_size?: number;
+        /**
+         * Is Featured
+         *
+         * 按首页推荐状态筛选
+         */
+        is_featured?: boolean | null;
+    };
+    url: '/api/v1/open/blog/tags';
+};
+
+export type OpenListTagsApiV1OpenBlogTagsGetErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenListTagsApiV1OpenBlogTagsGetResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelPageResultTaxonomyRead;
+};
+
+export type OpenListTagsApiV1OpenBlogTagsGetResponse = OpenListTagsApiV1OpenBlogTagsGetResponses[keyof OpenListTagsApiV1OpenBlogTagsGetResponses];
+
+export type OpenCreateTagApiV1OpenBlogTagsPostData = {
+    body: OpenTaxonomyWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/blog/tags';
+};
+
+export type OpenCreateTagApiV1OpenBlogTagsPostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenCreateTagApiV1OpenBlogTagsPostResponses = {
+    /**
+     * 请求成功
+     */
+    201: ResponseModelTaxonomyRead;
+};
+
+export type OpenCreateTagApiV1OpenBlogTagsPostResponse = OpenCreateTagApiV1OpenBlogTagsPostResponses[keyof OpenCreateTagApiV1OpenBlogTagsPostResponses];
+
+export type OpenEnsureTagsApiV1OpenBlogTagsEnsurePostData = {
+    body: OpenTagsEnsureInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/open/blog/tags/ensure';
+};
+
+export type OpenEnsureTagsApiV1OpenBlogTagsEnsurePostErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenEnsureTagsApiV1OpenBlogTagsEnsurePostResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelListTaxonomyRead;
+};
+
+export type OpenEnsureTagsApiV1OpenBlogTagsEnsurePostResponse = OpenEnsureTagsApiV1OpenBlogTagsEnsurePostResponses[keyof OpenEnsureTagsApiV1OpenBlogTagsEnsurePostResponses];
+
+export type OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Tag Id
+         */
+        tag_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/tags/{tag_id}';
+};
+
+export type OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelBlogBatchResult;
+};
+
+export type OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteResponse = OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteResponses[keyof OpenDeleteTagApiV1OpenBlogTagsTagIdDeleteResponses];
+
+export type OpenUpdateTagApiV1OpenBlogTagsTagIdPutData = {
+    body: OpenTaxonomyWrite;
+    path: {
+        /**
+         * Tag Id
+         */
+        tag_id: string;
+    };
+    query?: never;
+    url: '/api/v1/open/blog/tags/{tag_id}';
+};
+
+export type OpenUpdateTagApiV1OpenBlogTagsTagIdPutErrors = {
+    /**
+     * 缺少开放接口密钥或密钥无效
+     */
+    401: unknown;
+    /**
+     * 外部开放接口未启用或关联管理员已停用
+     */
+    403: unknown;
+    /**
+     * 目标文章、分类或标签不存在
+     */
+    404: unknown;
+    /**
+     * 名称、网址标识或资源状态冲突
+     */
+    409: unknown;
+    /**
+     * 输入参数或正文受控图片路径校验失败
+     */
+    422: unknown;
+    /**
+     * 超过开放接口每分钟请求速率上限
+     */
+    429: unknown;
+    /**
+     * 内容服务暂时不可用
+     */
+    503: unknown;
+};
+
+export type OpenUpdateTagApiV1OpenBlogTagsTagIdPutResponses = {
+    /**
+     * 请求成功
+     */
+    200: ResponseModelTaxonomyRead;
+};
+
+export type OpenUpdateTagApiV1OpenBlogTagsTagIdPutResponse = OpenUpdateTagApiV1OpenBlogTagsTagIdPutResponses[keyof OpenUpdateTagApiV1OpenBlogTagsTagIdPutResponses];
 
 export type PageDirectoryApiV1BlogPagesGetData = {
     body?: never;

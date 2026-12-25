@@ -38,6 +38,8 @@ def is_sensitive_route(route_template: str) -> bool:
         path in _SENSITIVE_ROUTES
         or path.startswith("/api/v1/admin/blog/")
         or path.startswith("/api/v1/admin/settings/ai")
+        or path.startswith("/api/v1/admin/settings/open-api")
+        or path.startswith("/api/v1/open/")
     )
 
 

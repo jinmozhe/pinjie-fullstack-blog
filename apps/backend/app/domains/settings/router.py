@@ -16,11 +16,15 @@ from app.domains.system.schemas import SystemCapabilitiesRead
 
 from .schemas import (
     AdminAISettingRead,
+    AdminOpenAPISettingRead,
     AdminRegistrationSettingRead,
     AdminSiteSettingRead,
     AIModelsProbeIn,
     AIModelsProbeResult,
     AISettingPatchIn,
+    OpenAPIKeyRotateIn,
+    OpenAPIKeyRotateResult,
+    OpenAPISettingPatchIn,
     RegistrationSettingPatchIn,
     SiteProfileRead,
     SiteSettingPatchIn,
@@ -202,6 +206,64 @@ async def probe_ai_models(
         data=await service.probe_models(payload),
         request_id=current_request_id(),
         message="已获取上游模型列表",
+    )
+
+
+@admin_router.get(
+    "/open-api",
+    response_model=ResponseModel[AdminOpenAPISettingRead],
+    dependencies=[Depends(require_permission(PermissionCode.SETTINGS_OPEN_API_READ))],
+    summary="获取外部开放接口设置",
+)
+async def get_open_api_setting(
+    service: AdminSystemSettingsServiceDependency,
+    response: Response,
+) -> ResponseModel[AdminOpenAPISettingRead]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(data=await service.open_api_for_admin(), request_id=current_request_id())
+
+
+@admin_router.patch(
+    "/open-api",
+    response_model=ResponseModel[AdminOpenAPISettingRead],
+    dependencies=[
+        Depends(require_admin_csrf),
+        Depends(require_permission(PermissionCode.SETTINGS_OPEN_API_UPDATE)),
+    ],
+    summary="更新外部开放接口开关、域名白名单、限流或清除密钥",
+)
+async def update_open_api_setting(
+    payload: OpenAPISettingPatchIn,
+    service: AdminSystemSettingsServiceDependency,
+    response: Response,
+) -> ResponseModel[AdminOpenAPISettingRead]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(
+        data=await service.update_open_api(payload),
+        request_id=current_request_id(),
+        message="开放接口设置已保存",
+    )
+
+
+@admin_router.post(
+    "/open-api/rotate-key",
+    response_model=ResponseModel[OpenAPIKeyRotateResult],
+    dependencies=[
+        Depends(require_admin_csrf),
+        Depends(require_permission(PermissionCode.SETTINGS_OPEN_API_UPDATE)),
+    ],
+    summary="生成或重置外部开放接口密钥（明文仅返回一次）",
+)
+async def rotate_open_api_key(
+    payload: OpenAPIKeyRotateIn,
+    service: AdminSystemSettingsServiceDependency,
+    response: Response,
+) -> ResponseModel[OpenAPIKeyRotateResult]:
+    response.headers["Cache-Control"] = "no-store"
+    return success_response(
+        data=await service.rotate_open_api_key(payload),
+        request_id=current_request_id(),
+        message="开放接口密钥已生成，请立即复制保存",
     )
 
 

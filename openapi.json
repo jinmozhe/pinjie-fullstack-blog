@@ -506,6 +506,128 @@
         }
       }
     },
+    "/api/v1/open/assets/upload": {
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "通过文件流上传文章图片或封面资产",
+        "description": "固定以管理员 article 场景校验并转码为无 EXIF 的 WebP 主图与 720px 缩略图，相同内容按 SHA-256 幂等复用。",
+        "operationId": "open_upload_article_asset_api_v1_open_assets_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_open_upload_article_asset_api_v1_open_assets_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AssetRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "413": {
+            "description": "图片文件体积超过限制"
+          },
+          "422": {
+            "description": "图片格式、域名白名单或参数校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "502": {
+            "description": "拉取外部图片失败"
+          },
+          "503": {
+            "description": "认证或存储服务暂时不可用"
+          },
+          "504": {
+            "description": "拉取外部图片超时"
+          }
+        },
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/open/assets/ingest-url": {
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "从白名单 HTTPS 图床拉取图片并转存为本站文章资产",
+        "description": "校验域名白名单与目标网段安全后拉取远程图片，支持按需 2.35:1 居中裁切并入库为本站 article 受控资产。",
+        "operationId": "open_ingest_article_asset_api_v1_open_assets_ingest_url_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAssetIngestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AssetRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "413": {
+            "description": "图片文件体积超过限制"
+          },
+          "422": {
+            "description": "图片格式、域名白名单或参数校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "502": {
+            "description": "拉取外部图片失败"
+          },
+          "503": {
+            "description": "认证或存储服务暂时不可用"
+          },
+          "504": {
+            "description": "拉取外部图片超时"
+          }
+        },
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "tags": [
@@ -4251,6 +4373,171 @@
         }
       }
     },
+    "/api/v1/admin/settings/open-api": {
+      "get": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "获取外部开放接口设置",
+        "operationId": "get_open_api_setting_api_v1_admin_settings_open_api_get",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AdminOpenAPISettingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "更新外部开放接口开关、域名白名单、限流或清除密钥",
+        "operationId": "update_open_api_setting_api_v1_admin_settings_open_api_patch",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAPISettingPatchIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_AdminOpenAPISettingRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings/open-api/rotate-key": {
+      "post": {
+        "tags": [
+          "系统设置"
+        ],
+        "summary": "生成或重置外部开放接口密钥（明文仅返回一次）",
+        "operationId": "rotate_open_api_key_api_v1_admin_settings_open_api_rotate_key_post",
+        "parameters": [
+          {
+            "name": "pinjie_blog_admin_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pinjie Blog Admin Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAPIKeyRotateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_OpenAPIKeyRotateResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/blog/pages": {
       "get": {
         "tags": [
@@ -7497,6 +7784,1173 @@
         }
       }
     },
+    "/api/v1/open/blog/posts": {
+      "get": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "分页查询文章或回收站（开放接口）",
+        "operationId": "open_list_posts_api_v1_open_blog_posts_get",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "post_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Post Type"
+            }
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Deleted"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag Id"
+            }
+          },
+          {
+            "name": "published_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published From"
+            }
+          },
+          {
+            "name": "published_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Published To"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按文章唯一网址标识精确筛选",
+              "title": "Slug"
+            },
+            "description": "按文章唯一网址标识精确筛选"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageResult_PostSummary__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "创建文章并返回本站 post_id（开放接口）",
+        "operationId": "open_create_post_api_v1_open_blog_posts_post",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPostCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/posts/{post_id}": {
+      "get": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "获取单篇文章详情（开放接口）",
+        "operationId": "open_get_post_api_v1_open_blog_posts__post_id__get",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "权威覆盖更新文章内容（开放接口）",
+        "operationId": "open_update_post_api_v1_open_blog_posts__post_id__put",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPostUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "将文章移入回收站（开放接口，幂等软删除）",
+        "operationId": "open_delete_post_api_v1_open_blog_posts__post_id__delete",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogBatchResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/posts/{post_id}/status": {
+      "patch": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "权威切换文章公开或隐藏状态（开放接口）",
+        "operationId": "open_update_post_status_api_v1_open_blog_posts__post_id__status_patch",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPostStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/posts/{post_id}/restore": {
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "从回收站恢复文章（开放接口）",
+        "operationId": "open_restore_post_api_v1_open_blog_posts__post_id__restore_post",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OpenPostRestoreInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PostRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/categories": {
+      "get": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "分页查询分类列表（开放接口）",
+        "operationId": "open_list_categories_api_v1_open_blog_categories_get",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageResult_TaxonomyRead__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "创建分类（开放接口）",
+        "operationId": "open_create_category_api_v1_open_blog_categories_post",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTaxonomyWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/categories/{category_id}": {
+      "put": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "权威覆盖更新分类（开放接口）",
+        "operationId": "open_update_category_api_v1_open_blog_categories__category_id__put",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTaxonomyWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "删除分类并清空关联文章分类（开放接口）",
+        "operationId": "open_delete_category_api_v1_open_blog_categories__category_id__delete",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogBatchResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/tags": {
+      "get": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "分页查询标签列表（开放接口）",
+        "operationId": "open_list_tags_api_v1_open_blog_tags_get",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Page Size"
+            }
+          },
+          {
+            "name": "is_featured",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按首页推荐状态筛选",
+              "title": "Is Featured"
+            },
+            "description": "按首页推荐状态筛选"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_PageResult_TaxonomyRead__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "创建标签（开放接口）",
+        "operationId": "open_create_tag_api_v1_open_blog_tags_post",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTaxonomyWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
+    "/api/v1/open/blog/tags/ensure": {
+      "post": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "按名称批量匹配或自动创建标签（开放接口）",
+        "operationId": "open_ensure_tags_api_v1_open_blog_tags_ensure_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTagsEnsureInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_list_TaxonomyRead__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        },
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/open/blog/tags/{tag_id}": {
+      "put": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "权威覆盖更新标签（开放接口）",
+        "operationId": "open_update_tag_api_v1_open_blog_tags__tag_id__put",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tag Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTaxonomyWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_TaxonomyRead_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "开放接口"
+        ],
+        "summary": "删除标签并移除文章关联（开放接口）",
+        "operationId": "open_delete_tag_api_v1_open_blog_tags__tag_id__delete",
+        "security": [
+          {
+            "OpenAPIBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tag_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Tag Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseModel_BlogBatchResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少开放接口密钥或密钥无效"
+          },
+          "403": {
+            "description": "外部开放接口未启用或关联管理员已停用"
+          },
+          "404": {
+            "description": "目标文章、分类或标签不存在"
+          },
+          "409": {
+            "description": "名称、网址标识或资源状态冲突"
+          },
+          "422": {
+            "description": "输入参数或正文受控图片路径校验失败"
+          },
+          "429": {
+            "description": "超过开放接口每分钟请求速率上限"
+          },
+          "503": {
+            "description": "内容服务暂时不可用"
+          }
+        }
+      }
+    },
     "/api/v1/blog/pages": {
       "get": {
         "tags": [
@@ -8915,6 +10369,94 @@
         ],
         "title": "AdminLoginIn"
       },
+      "AdminOpenAPISettingRead": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "是否启用外部内容开放接口"
+          },
+          "api_key_configured": {
+            "type": "boolean",
+            "title": "Api Key Configured",
+            "description": "是否已生成开放接口密钥"
+          },
+          "api_key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key Hint",
+            "description": "脱敏后的开放密钥尾号提示"
+          },
+          "owner_admin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "当前有效密钥关联的签发管理员摘要"
+          },
+          "allowed_image_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Image Hosts",
+            "description": "允许拉取转存的 HTTPS 图床域名白名单"
+          },
+          "rate_limit_per_minute": {
+            "type": "integer",
+            "title": "Rate Limit Per Minute",
+            "description": "开放接口每分钟允许的最大请求次数"
+          },
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "description": "当前设置修订号"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "最后修改管理员摘要"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "api_key_configured",
+          "api_key_hint",
+          "owner_admin",
+          "allowed_image_hosts",
+          "rate_limit_per_minute",
+          "revision",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "AdminOpenAPISettingRead",
+        "description": "管理端读取外部开放接口配置的脱敏响应模型。"
+      },
       "AdminProfileUpdateIn": {
         "properties": {
           "display_name": {
@@ -9856,6 +11398,21 @@
         ],
         "title": "BlogCoverAIOptionsRead"
       },
+      "Body_open_upload_article_asset_api_v1_open_assets_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "需要上传的文章插图或封面图片（PNG、JPEG、WebP 或 GIF）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_open_upload_article_asset_api_v1_open_assets_upload_post"
+      },
       "Body_update_site_logo_api_v1_admin_settings_site_logo_put": {
         "properties": {
           "file": {
@@ -10421,6 +11978,417 @@
           "markdown"
         ],
         "title": "MarkdownPreviewInput"
+      },
+      "OpenAPIKeyRotateIn": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "description": "读取设置时获得的修订号"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "OpenAPIKeyRotateIn",
+        "description": "管理端生成或重置开放接口密钥的请求模型。"
+      },
+      "OpenAPIKeyRotateResult": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "title": "Api Key",
+            "description": "新生成的开放接口明文密钥，仅在本次响应返回一次，请立即复制保存"
+          },
+          "setting": {
+            "$ref": "#/components/schemas/AdminOpenAPISettingRead",
+            "description": "密钥更新后的开放接口设置状态"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "api_key",
+          "setting"
+        ],
+        "title": "OpenAPIKeyRotateResult",
+        "description": "生成或重置开放接口密钥的单次明文返回模型。"
+      },
+      "OpenAPISettingPatchIn": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "description": "读取设置时获得的修订号"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "是否启用外部内容开放接口"
+          },
+          "allowed_image_hosts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Image Hosts",
+            "description": "允许拉取转存的 HTTPS 图床域名白名单"
+          },
+          "rate_limit_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6000.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Limit Per Minute",
+            "description": "开放接口每分钟允许的最大请求次数"
+          },
+          "clear_api_key": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clear Api Key",
+            "description": "是否清除已生成的开放接口密钥"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "OpenAPISettingPatchIn",
+        "description": "管理端修改外部开放接口开关、域名白名单、限流或清除密钥的请求模型。"
+      },
+      "OpenAssetIngestInput": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 8,
+            "title": "Url",
+            "description": "允许拉取的自有 HTTPS 图床图片直链地址（域名须在后台开放接口白名单内）"
+          },
+          "crop_to_cover_ratio": {
+            "type": "boolean",
+            "title": "Crop To Cover Ratio",
+            "description": "是否按本站 2.35:1 文章封面比例自动居中裁切（仅静态 PNG、JPEG、WebP 支持，正文插图保持 false）",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "OpenAssetIngestInput",
+        "description": "通过后台白名单 HTTPS 图床地址拉取并转存文章图片的请求模型。"
+      },
+      "OpenPostCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Summary",
+            "default": ""
+          },
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Markdown"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "tag_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tag Ids"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "可选文章网址标识，留空时由服务端按标题自动提炼并查重生成"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "文章初始公开状态：public 公开或 hidden 隐藏",
+            "default": "public"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "markdown"
+        ],
+        "title": "OpenPostCreate",
+        "description": "开放接口创建文章请求：支持留空自动生成 slug，并允许指定初始公开或隐藏状态。"
+      },
+      "OpenPostRestoreInput": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "恢复后的文章状态，默认保持 hidden，也可显式传 public 直接恢复为公开",
+            "default": "hidden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OpenPostRestoreInput",
+        "description": "开放接口从回收站恢复文章的可选状态参数。"
+      },
+      "OpenPostStatusUpdate": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PostStatus",
+            "description": "目标公开状态：public 公开或 hidden 隐藏"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "OpenPostStatusUpdate",
+        "description": "开放接口权威切换文章公开状态请求。"
+      },
+      "OpenPostUpdate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Summary",
+            "default": ""
+          },
+          "markdown": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Markdown"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "tag_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tag Ids"
+          },
+          "cover_asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Asset Id"
+          },
+          "post_type": {
+            "$ref": "#/components/schemas/PostType",
+            "default": "normal"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "可选同步切换文章公开或隐藏状态，不传则保持当前公开状态"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "markdown"
+        ],
+        "title": "OpenPostUpdate",
+        "description": "开放接口权威覆盖更新文章请求：免传修订号，由服务端在写锁内直接覆盖并自增 revision。"
+      },
+      "OpenTagsEnsureInput": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Names",
+            "description": "需要对齐的标签名称列表（1 至 20 项，自动去除首尾空白并按首次出现顺序去重）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "names"
+        ],
+        "title": "OpenTagsEnsureInput",
+        "description": "按标签名称列表批量匹配现有标签或自动补齐缺失标签的请求模型。"
+      },
+      "OpenTaxonomyWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "分类或标签名称"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "可选网址标识；新建留空时自动提炼生成，更新留空时保持现有网址标识不变"
+          },
+          "color_theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColorTheme"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "分类预设配色主题标识（仅分类支持，标签须为空）"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": -9999.0,
+            "title": "Sort Order",
+            "description": "排序值，数字越小越靠前，范围 -9999 至 9999",
+            "default": 0
+          },
+          "is_featured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Featured",
+            "description": "是否推荐到公开站首页展示（仅标签支持，分类须为空）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "OpenTaxonomyWrite",
+        "description": "开放接口创建或权威覆盖分类与标签的统一输入契约。"
       },
       "PageChange": {
         "properties": {
@@ -12861,6 +14829,38 @@
         ],
         "title": "ResponseModel[AdminConfirmOut]"
       },
+      "ResponseModel_AdminOpenAPISettingRead_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AdminOpenAPISettingRead",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[AdminOpenAPISettingRead]"
+      },
       "ResponseModel_AdminRead_": {
         "properties": {
           "code": {
@@ -13244,6 +15244,38 @@
           "request_id"
         ],
         "title": "ResponseModel[MarkdownPreview]"
+      },
+      "ResponseModel_OpenAPIKeyRotateResult_": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OpenAPIKeyRotateResult",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[OpenAPIKeyRotateResult]"
       },
       "ResponseModel_PageLocation_": {
         "properties": {
@@ -14473,6 +16505,42 @@
           "request_id"
         ],
         "title": "ResponseModel[list[PublicPostSummary]]"
+      },
+      "ResponseModel_list_TaxonomyRead__": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "稳定程序代码"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "面向调用方的中文结果消息"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyRead"
+            },
+            "type": "array",
+            "title": "Data",
+            "description": "响应业务数据"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "用于定位本次请求的唯一标识"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "request_id"
+        ],
+        "title": "ResponseModel[list[TaxonomyRead]]"
       },
       "RevisionInput": {
         "properties": {
@@ -16134,6 +18202,13 @@
         ],
         "title": "ValidationError"
       }
+    },
+    "securitySchemes": {
+      "OpenAPIBearer": {
+        "type": "http",
+        "description": "在后台系统设置中生成的外部开放接口 Bearer 密钥（pbk_...）",
+        "scheme": "bearer"
+      }
     }
   },
   "tags": [
@@ -16144,6 +18219,10 @@
     {
       "name": "博客管理",
       "description": "文章、分类标签、回收站和安全 Markdown 预览。"
+    },
+    {
+      "name": "开放接口",
+      "description": "面向外部内容创建中心的文章、分类标签及图片资产权威同步接口。"
     },
     {
       "name": "用户认证",

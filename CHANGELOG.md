@@ -2,6 +2,7 @@
 
 ## 博客未发布
 
+- 新增面向外部内容创建中心的内容开放接口与单密钥摘要管理全栈能力：新增增量迁移 `20261224_01` 在 `system_settings` 初始化 `open_api` 分组及 `settings:open-api:read` / `settings:open-api:update` 权限，支持单把 `pbk_` Bearer 密钥域分离 HMAC-SHA256 摘要存储、单次明文展示、一键重置或清除及每分钟 Redis 速率限制；开放 `/api/v1/open/assets/upload`（文件流直传）与 `/api/v1/open/assets/ingest-url`（白名单 HTTPS 图床流式拉取转存，含 SSRF 防护、可选 `2.35:1` 居中裁切、WebP 转码与 SHA-256 去重）；开放 `/api/v1/open/blog/*` 文章、分类、标签查询与标准 `POST / PUT / PATCH / DELETE`、回收站恢复及 `POST /tags/ensure` 批量标签按名对齐接口，支持可选 `slug` 自动提炼生成，并在内容写锁与同事务审计内以外部提交为唯一权威直接覆盖当前记录且自增 `revision`；同步导出根 `openapi.json`、生成 `@pinjie/api-client`、在 Admin 系统设置页新增“开放接口”标签页、在 Admin `nginx.conf` 放行 `/api/v1/open/` 反代，并新增 ADR 0018。
 - 精简文章、分类和标签的手动 SEO 扩展与标签专题功能：移除后台「SEO 与分享设置」、分类/标签「主题介绍、精选文章/专题编排与 SEO」表单及公开站 `/series/{slug}` 路由；新增前向迁移 `20261222_01` 删除 `posts.seo`、`categories.seo`、`tags.seo` 与主题 `share_asset_id` 列，同步导出根 `openapi.json` 并重新生成 `@pinjie/api-client`。保留全部底层全自动 SEO 机制（`canonical`、JSON-LD、OG/Twitter 自动兜底分享卡片、`sitemap.xml` 分片、`robots.txt`、RSS、真实内容修改时间 `content_updated_at`、图片宽高、全量归档 `/archives` 及分类标签历史地址 301 跳转）。
 - 后台新增文章、分类和标签的搜索标题、描述、分享图片与索引设置。文章支持核心结论、参考资料、图注、封面替代文字、搜索与分享预览，以及同名和站内文章链接检查。
 - 公开站新增文章归档、主题介绍与精选、标签专题和章节链接。补充作者、面包屑、文章引用和合集结构化数据，统一分享信息、历史地址跳转、站点地图分片与索引控制。增加默认关闭的性能采集和手动 IndexNow 通知工具。

@@ -765,4 +765,9 @@ class AIImageService:
         return bytes(chunks)
 
 
-__all__ = ["AIImageService"]
+# 导出通用 IP 安全校验与 2.35:1 居中裁切纯函数，供同层开放资产拉取服务复用
+check_ip_allowed = _check_ip_allowed
+resolve_host_ips = _resolve_host_ips
+prepare_cover_bytes = _prepare_cover_bytes
+
+__all__ = ["AIImageService", "check_ip_allowed", "prepare_cover_bytes", "resolve_host_ips"]

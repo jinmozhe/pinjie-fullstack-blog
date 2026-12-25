@@ -19,6 +19,15 @@ from app.db.models import Category, Page, Post, Tag
 from app.db.repositories.asset import AssetRepository
 from app.db.repositories.blog import BlogRepository, TaxonomyModel, TaxonomyName
 from app.db.repositories.pages import PageRepository
+from app.domains.blog.open_schemas import (
+    OpenPostCreate,
+    OpenPostListQuery,
+    OpenPostRestoreInput,
+    OpenPostStatusUpdate,
+    OpenPostUpdate,
+    OpenTagsEnsureInput,
+    OpenTaxonomyWrite,
+)
 from app.domains.blog.page_html import PageFragment, render_page
 from app.domains.blog.page_schemas import (
     PageChange,
@@ -100,12 +109,14 @@ class BlogService:
         settings: Settings,
         metadata: RequestMetadata,
         actor_id: uuid.UUID,
+        via_open_api: bool = False,
     ) -> None:
         self._repository = BlogRepository(session)
         self._pages = PageRepository(session)
         self._assets = AssetRepository(session)
         self._settings = settings
         self._actor_id = actor_id
+        self._via_open_api = via_open_api
         self._audit_coordinator = AuditCoordinator(
             session=session, session_factory=session_factory, actor_id=actor_id, metadata=metadata
         )
@@ -152,12 +163,13 @@ class BlogService:
             await self._repository.lock_content()
             return await operation()
 
+        audit_fields = {**fields, "via": "open_api"} if self._via_open_api else fields
         return await self._database(
             lambda: self._audit_coordinator.execute(
                 action=action,
                 target_type=target_type,
                 target_id=target_id,
-                changed_fields=fields,
+                changed_fields=audit_fields,
                 operation=locked_operation,
             )
         )
@@ -769,3 +781,362 @@ class BlogService:
         return await self._write(
             f"{kind}:delete", f"{kind}_batch", None, {"target_ids": [str(id_) for id_ in payload.target_ids]}, operation
         )
+
+    async def _allocate_unique_slug_in_lock(
+        self,
+        source: str,
+        *,
+        target: SlugTarget,
+        fallback_id: uuid.UUID,
+        extra_taken: set[str] | None = None,
+        exclude_id: uuid.UUID | None = None,
+    ) -> str:
+        """在持有博客内容写锁的事务内按标题或名称提炼并选定唯一网址标识。"""
+        candidates = await asyncio.to_thread(build_slug_candidates, source, target=target)
+        if not candidates:
+            fallback_prefix = "post" if target == "posts" else ("cat" if target == "categories" else "tag")
+            candidates = [f"{fallback_prefix}-{fallback_id.hex[-8:]}"]
+        prefix = slug_lookup_prefix(candidates[0], target=target)
+        taken = await self._repository.existing_slugs(
+            target,
+            exact_candidates=candidates,
+            prefix=prefix,
+            exclude_id=exclude_id,
+        )
+        if extra_taken:
+            taken.update(extra_taken)
+        slug, _ = pick_unique_slug(candidates, taken, target=target)
+        return slug
+
+    @staticmethod
+    def _validate_open_taxonomy_kind(kind: TaxonomyName, payload: OpenTaxonomyWrite) -> None:
+        if kind == "tags" and payload.color_theme is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="标签不支持单独配置配色主题",
+            )
+        if kind == "categories" and payload.is_featured is not None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="分类不支持首页推荐设置",
+            )
+
+    async def open_list_posts(self, query: OpenPostListQuery) -> PostPage:
+        """面向外部开放接口分页查询文章或回收站，支持按 slug 精确反查。"""
+
+        async def operation() -> PostPage:
+            start, until = publication_range(query.published_from, query.published_to)
+            rows, total = await self._repository.list_posts(
+                page=query.page,
+                page_size=query.page_size,
+                deleted=query.deleted,
+                status=query.status,
+                post_type=query.post_type.value if query.post_type else None,
+                category_id=query.category_id,
+                tag_id=query.tag_id,
+                published_from=start,
+                published_until=until,
+                slug=query.slug,
+            )
+            details = await self._present(rows)
+            return PostPage.create(
+                items=[PostSummary(**item.model_dump(exclude={"markdown", "content_updated_at"})) for item in details],
+                page=query.page,
+                page_size=query.page_size,
+                total=total,
+            )
+
+        return await self._database(operation)
+
+    async def open_create_post(self, payload: OpenPostCreate) -> PostRead:
+        """通过开放接口创建文章：支持可选自动生成 slug 与指定初始公开或隐藏状态。"""
+        rendered = await self._render(payload.markdown, include_summary=not payload.summary.strip())
+        post_id = new_uuid7()
+
+        async def operation() -> PostRead:
+            resolved_slug = payload.slug or await self._allocate_unique_slug_in_lock(
+                payload.title,
+                target="posts",
+                fallback_id=post_id,
+            )
+            assets = await self._validate_content(payload, rendered)
+            now = datetime.now(UTC)
+            post = Post(
+                id=post_id,
+                content_updated_at=now,
+                slug=resolved_slug,
+                title=payload.title,
+                summary=payload.summary,
+                generated_summary=rendered.summary or None,
+                markdown=payload.markdown,
+                category_id=payload.category_id,
+                cover_asset_id=payload.cover_asset_id,
+                status=payload.status.value,
+                post_type=payload.post_type.value,
+                revision=1,
+                published_at=now,
+                created_at=now,
+                updated_at=now,
+            )
+            self._repository.add(post)
+            await self._repository.flush()
+            await self._repository.replace_tags(post.id, payload.tag_ids)
+            await self._repository.replace_assets(post.id, assets)
+            await self._repository.flush()
+            return (await self._present([post]))[0]
+
+        return await self._write(
+            "posts:create",
+            "post",
+            post_id,
+            {"status": payload.status.value, "post_type": payload.post_type.value},
+            operation,
+        )
+
+    async def open_update_post(self, post_id: uuid.UUID, payload: OpenPostUpdate) -> PostRead:
+        """以外部内容创建中心为唯一权威直接覆盖更新文章，免传修订号并自增 revision。"""
+        rendered = await self._render(payload.markdown, include_summary=not payload.summary.strip())
+
+        async def operation() -> PostRead:
+            post = await self._require_post(post_id, lock=True)
+            assets = await self._validate_content(payload, rendered, post_id=post.id)
+            now = datetime.now(UTC)
+            # 若目标此前在后台被移入回收站，按外部权威覆盖语义自动清除软删除状态
+            if post.deleted_at is not None:
+                post.deleted_at = None
+                post.deleted_by_id = None
+                post.deleted_by_type = None
+                post.deletion_reason = None
+            changed = any(
+                getattr(post, key) != getattr(payload, key)
+                for key in ("title", "summary", "markdown", "cover_asset_id")
+            )
+            if changed:
+                post.content_updated_at = now
+            for field in ("title", "summary", "markdown", "category_id", "cover_asset_id"):
+                setattr(post, field, getattr(payload, field))
+            if payload.status is not None:
+                post.status = payload.status.value
+            post.generated_summary = rendered.summary or None
+            post.post_type = payload.post_type.value
+            post.revision += 1
+            post.updated_at = now
+            await self._repository.replace_tags(post.id, payload.tag_ids)
+            await self._repository.replace_assets(post.id, assets)
+            await self._repository.flush()
+            return (await self._present([post]))[0]
+
+        return await self._write(
+            "posts:update",
+            "post",
+            post_id,
+            {
+                "fields": [
+                    "title",
+                    "summary",
+                    "markdown",
+                    "category_id",
+                    "tag_ids",
+                    "cover_asset_id",
+                    "post_type",
+                    *(["status"] if payload.status is not None else []),
+                ]
+            },
+            operation,
+        )
+
+    async def open_update_post_status(self, post_id: uuid.UUID, payload: OpenPostStatusUpdate) -> PostRead:
+        """通过开放接口权威切换未删除文章的公开或隐藏状态。"""
+
+        async def operation() -> PostRead:
+            post = await self._require_post(post_id, lock=True)
+            if post.deleted_at is not None:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.STATE_CONFLICT,
+                    message="文章当前位于回收站，请先调用恢复接口或全量覆盖更新",
+                )
+            if post.status != payload.status.value:
+                post.status = payload.status.value
+                post.revision += 1
+                post.updated_at = datetime.now(UTC)
+                await self._repository.flush()
+            return (await self._present([post]))[0]
+
+        return await self._write("posts:update", "post", post_id, {"status": payload.status.value}, operation)
+
+    async def open_delete_post(self, post_id: uuid.UUID) -> BlogBatchResult:
+        """通过开放接口将文章移入回收站（软删除）；已在回收站时幂等返回成功。"""
+
+        async def operation() -> BlogBatchResult:
+            post = await self._require_post(post_id, lock=True)
+            if post.deleted_at is None:
+                now = datetime.now(UTC)
+                post.deleted_at = now
+                post.deleted_by_id = self._actor_id
+                post.deleted_by_type = "admin"
+                post.updated_at = now
+                post.revision += 1
+                await self._repository.flush()
+            return BlogBatchResult(completed_count=1, target_ids=[post.id])
+
+        return await self._write("posts:delete", "post", post_id, {"post_ids": [str(post_id)]}, operation)
+
+    async def open_restore_post(self, post_id: uuid.UUID, payload: OpenPostRestoreInput) -> PostRead:
+        """通过开放接口从回收站恢复文章；若已处于正常状态则幂等对齐目标公开状态。"""
+
+        async def operation() -> PostRead:
+            post = await self._require_post(post_id, lock=True)
+            if post.deleted_at is not None or post.status != payload.status.value:
+                now = datetime.now(UTC)
+                post.deleted_at = None
+                post.deleted_by_id = None
+                post.deleted_by_type = None
+                post.deletion_reason = None
+                post.status = payload.status.value
+                post.updated_at = now
+                post.revision += 1
+                await self._repository.flush()
+            return (await self._present([post]))[0]
+
+        return await self._write("posts:restore", "post", post_id, {"status": payload.status.value}, operation)
+
+    async def open_create_taxonomy(self, kind: TaxonomyName, payload: OpenTaxonomyWrite) -> TaxonomyRead:
+        """通过开放接口创建分类或标签，支持留空自动生成唯一网址标识。"""
+        self._validate_open_taxonomy_kind(kind, payload)
+        id_ = new_uuid7()
+
+        async def operation() -> TaxonomyRead:
+            resolved_slug = payload.slug or await self._allocate_unique_slug_in_lock(
+                payload.name,
+                target=kind,
+                fallback_id=id_,
+            )
+            if kind == "categories":
+                row: TaxonomyModel = Category(
+                    id=id_,
+                    name=payload.name,
+                    slug=resolved_slug,
+                    color_theme=payload.color_theme.value if payload.color_theme else None,
+                    sort_order=payload.sort_order,
+                    revision=1,
+                )
+            else:
+                row = Tag(
+                    id=id_,
+                    name=payload.name,
+                    slug=resolved_slug,
+                    sort_order=payload.sort_order,
+                    is_featured=bool(payload.is_featured),
+                    revision=1,
+                )
+            if not await self._repository.claim_address(kind, resolved_slug, row.id):
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.BLOG_IDENTITY_CONFLICT,
+                    message="该网址或历史地址已被占用",
+                )
+            self._repository.add(row)
+            await self._repository.flush()
+            return _to_taxonomy_read(row)
+
+        return await self._write(f"{kind}:create", kind, id_, {"created": True}, operation)
+
+    async def open_update_taxonomy(
+        self,
+        kind: TaxonomyName,
+        id_: uuid.UUID,
+        payload: OpenTaxonomyWrite,
+    ) -> TaxonomyRead:
+        """通过开放接口权威覆盖更新分类或标签，免传修订号并保留历史地址跳转。"""
+        self._validate_open_taxonomy_kind(kind, payload)
+
+        async def operation() -> TaxonomyRead:
+            rows = await self._require_taxonomy(kind, [id_], lock=True)
+            row = rows[0]
+            target_slug = payload.slug or row.slug
+            if not await self._repository.claim_address(kind, target_slug, row.id):
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.BLOG_IDENTITY_CONFLICT,
+                    message="该网址或历史地址已被占用",
+                )
+            row.name = payload.name
+            row.slug = target_slug
+            row.sort_order = payload.sort_order
+            if isinstance(row, Category):
+                row.color_theme = payload.color_theme.value if payload.color_theme else None
+            elif payload.is_featured is not None:
+                row.is_featured = payload.is_featured
+            row.revision += 1
+            row.updated_at = datetime.now(UTC)
+            await self._repository.flush()
+            return _to_taxonomy_read(row)
+
+        fields = (
+            ["name", "slug", "color_theme", "sort_order"]
+            if kind == "categories"
+            else ["name", "slug", "sort_order", "is_featured"]
+        )
+        return await self._write(f"{kind}:update", kind, id_, {"fields": fields}, operation)
+
+    async def open_delete_taxonomy(self, kind: TaxonomyName, id_: uuid.UUID) -> BlogBatchResult:
+        """通过开放接口在单步写锁事务内解除文章关联并删除分类或标签。"""
+
+        async def operation() -> BlogBatchResult:
+            await self._require_taxonomy(kind, [id_], lock=True)
+            affected = await self._repository.affected_posts(kind, [id_])
+            now = datetime.now(UTC)
+            for post in affected:
+                if kind == "categories":
+                    post.category_id = None
+                post.revision += 1
+                post.updated_at = now
+            await self._repository.delete_taxonomy(kind, [id_])
+            return BlogBatchResult(completed_count=1, target_ids=[id_])
+
+        return await self._write(f"{kind}:delete", kind, id_, {"target_ids": [str(id_)]}, operation)
+
+    async def open_ensure_tags(self, payload: OpenTagsEnsureInput) -> list[TaxonomyRead]:
+        """按名称批量匹配已有标签，自动创建缺失标签并按输入顺序返回完整标签列表。"""
+
+        async def operation() -> list[TaxonomyRead]:
+            existing = await self._repository.tags_by_names(payload.names, lock=True)
+            by_name: dict[str, Tag] = {row.name: row for row in existing}
+            allocated_slugs: set[str] = set()
+            created_any = False
+            for name in payload.names:
+                if name in by_name:
+                    continue
+                tag_id = new_uuid7()
+                resolved_slug = await self._allocate_unique_slug_in_lock(
+                    name,
+                    target="tags",
+                    fallback_id=tag_id,
+                    extra_taken=allocated_slugs,
+                )
+                allocated_slugs.add(resolved_slug)
+                tag = Tag(
+                    id=tag_id,
+                    name=name,
+                    slug=resolved_slug,
+                    sort_order=0,
+                    is_featured=False,
+                    revision=1,
+                )
+                if not await self._repository.claim_address("tags", resolved_slug, tag.id):
+                    raise AppException(
+                        status_code=409,
+                        code=ErrorCode.BLOG_IDENTITY_CONFLICT,
+                        message="标签网址标识发生冲突，请重试",
+                    )
+                self._repository.add(tag)
+                by_name[name] = tag
+                created_any = True
+            if created_any:
+                await self._repository.flush()
+            return [_to_taxonomy_read(by_name[name]) for name in payload.names]
+
+        return await self._write("tags:create", "tags_batch", None, {"names_count": len(payload.names)}, operation)

@@ -88,6 +88,48 @@ export const handlers = [
     }
     return HttpResponse.json({ code: "REGISTRATION_CLOSED", message: "本博客不提供读者注册" }, { status: 403 });
   }),
+  http.get("http://127.0.0.1:3101/api/v1/admin/settings/open-api", () =>
+    ok({
+      enabled: false,
+      api_key_configured: false,
+      api_key_hint: null,
+      owner_admin: null,
+      allowed_image_hosts: [],
+      rate_limit_per_minute: 120,
+      revision: 1,
+      updated_at: now,
+      updated_by: null,
+    }),
+  ),
+  http.patch("http://127.0.0.1:3101/api/v1/admin/settings/open-api", () =>
+    ok({
+      enabled: true,
+      api_key_configured: true,
+      api_key_hint: "pbk_****1234",
+      owner_admin: { id: admin.id, display_name: admin.display_name },
+      allowed_image_hosts: ["img.example.com"],
+      rate_limit_per_minute: 120,
+      revision: 2,
+      updated_at: now,
+      updated_by: { id: admin.id, display_name: admin.display_name },
+    }),
+  ),
+  http.post("http://127.0.0.1:3101/api/v1/admin/settings/open-api/rotate-key", () =>
+    ok({
+      api_key: "pbk_fixture_0000",
+      setting: {
+        enabled: false,
+        api_key_configured: true,
+        api_key_hint: "pbk_****1234",
+        owner_admin: { id: admin.id, display_name: admin.display_name },
+        allowed_image_hosts: [],
+        rate_limit_per_minute: 120,
+        revision: 2,
+        updated_at: now,
+        updated_by: { id: admin.id, display_name: admin.display_name },
+      },
+    }),
+  ),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/login", () => ok({ principal: admin, session_id: admin.id, access_expires_at: now, idle_expires_at: now, absolute_expires_at: now })),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/logout", () => ok({ completed: true })),
   http.post("http://127.0.0.1:3101/api/v1/admin/auth/password", () => ok({ completed: true })),
